@@ -1,5 +1,27 @@
-\section{Formulación del Problema}
+\section{Formulación y Abstracción del Problema}
 \label{sec:formulacion}
+
+\subsection{Resumen de Entradas, Salidas, Variables, Restricciones y Propiedades}
+Para delimitar la abstracción computacional conforme al criterio AG-C7.3, la Tabla~\ref{tab:abstraccion_resumen} sintetiza los elementos estructurales del problema antes de desarrollar las ecuaciones formales y las instancias manuales de verificación.
+
+\begin{table}[H]
+    \centering
+    \fontsize{8.8}{10.8}\selectfont
+    \renewcommand{\arraystretch}{1.12}
+    \caption{Resumen formal de abstracción del problema de caminos mínimos en redes viales}
+    \label{tab:abstraccion_resumen}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Elemento} & \textbf{Especificación en el sistema} \\
+        \midrule
+        Entradas & Grafo dirigido $G=(V,E,w)$, origen $s \in V$, destino opcional $t \in V$, coordenadas $\mathcal{C}$ (opcionales para $A^*$) y factores uniformes $\Omega=(m_{\text{clima}}, c_{\text{tráfico}})$. \\
+        Salidas & Vector de distancias óptimas $d[v] \in \mathbb{R}_{\ge 0} \cup \{\infty\}$, predecesores $\pi[v]$, ruta simple $P(s,t)$, métricas de operaciones y certificado de optimalidad. \\
+        Variables y parámetros & Binarias de flujo $x_{uv} \in \{0,1\}$; parámetros físicos $L(u,v), v_{\text{nom}}, \theta(u,v), \alpha=2.5$ en el ámbito didáctico y \texttt{travel\_time\_sec} en OSM. \\
+        Restricciones y supuestos & No negatividad estricta $w(u,v) \ge 0$ finito, conservación de flujo unitario~\eqref{eq:flujo}, pesos estáticos por consulta y factores $\Omega \ge 1$ homogéneos. \\
+        Requisitos y propiedades & Equivalencia exacta entre las tres colas y $A^*$, rechazo previo de entradas fuera de dominio (código \texttt{2} / HTTP \texttt{422}) y reproducibilidad por semilla. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
 \subsection{Definición Formal del Grafo Vial Urbano}
 El problema de cálculo de rutas mínimas en la red vial urbana del Cusco se modela formalmente como la determinación de caminos de costo acumulado mínimo sobre un grafo dirigido y ponderado:
@@ -102,12 +124,13 @@ donde:
 \end{table}
 
 \subsubsection{Variables Meteorológicas}
-El multiplicador $m_{\text{clima}}$ procesa variables atmosféricas mediante el modelo de Open-Meteo consultado para las coordenadas del Cusco ($-13.5165, -71.9788$):
-\begin{equation}
-    m_{\text{clima}} = 1 + c_p \min\left(\frac{P}{P_{\text{ref}}}, 1\right) + c_h \max\left(0, \frac{H - H_0}{100 - H_0}\right) + c_v \left(1 - \min\left(\frac{V}{V_{\text{ref}}}, 1\right)\right) + c_w \min\left(\frac{W}{W_{\text{ref}}}, 1\right),
+El multiplicador $m_{\text{clima}}$ procesa variables atmosféricas mediante el modelo de Open-Meteo consultado para las coordenadas del Cusco ($-13.5165, -71.9788$), según la implementación de \texttt{weather\_contributions} y \texttt{weather\_multiplier} en \texttt{python/src/services/weather.py}:
+\begin{align}
+    m_{\text{clima}} = 1 &+ c_p \min\left(\frac{\max(P, 0)}{P_{\text{ref}}}, 1\right) + c_h \min\left(1, \max\left(0, \frac{H - H_0}{100 - H_0}\right)\right) \nonumber \\
+    &+ c_v \left(1 - \min\left(\frac{\max(V, 0)}{V_{\text{ref}}}, 1\right)\right) + c_w \min\left(\frac{\max(W, 0)}{W_{\text{ref}}}, 1\right),
     \label{eq:clima_integral}
-\end{equation}
-donde $P$ es la precipitación en mm por intervalo ($P_{\text{ref}}=10$ mm, $c_p=0.20$), $H$ es la humedad relativa en \% ($H_0=65\%$, $c_h=0.08$), $V$ es la visibilidad en metros ($V_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ es la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Los coeficientes son supuestos de sensibilidad, no calibración vial. La respuesta de modelo guardada en \texttt{applied\_results.json} indica 28/10/2026 a las 12:30 (hora de Lima), $P=0.1$ mm, $V=8920$ m y $W=40.7$ km/h. No contiene humedad medida: el cargador usa 50\% por defecto, sin efecto sobre el factor resultante $m_{\text{clima}}=1.0691$. El valor proviene de un punto de grilla de Open-Meteo, no de una estación en la ciudad.
+\end{align}
+donde $P$ es la precipitación en mm por intervalo ($P_{\text{ref}}=10$ mm, $c_p=0.20$), $H$ es la humedad relativa en \% ($H_0=65\%$, $c_h=0.08$), $V$ es la visibilidad en metros ($V_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ es la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Cada contribución normalizada queda acotada al intervalo $[0, 1]$ (en particular, la humedad solo penaliza por encima del umbral $H_0=65\%$ y se trunca en $1$ para $H \ge 100\%$) y el factor final se redondea a cuatro decimales en \texttt{weather.py}. Los coeficientes son supuestos de sensibilidad, no calibración vial. La respuesta de modelo guardada en \texttt{applied\_results.json} indica 28/10/2026 a las 12:30 (hora de Lima), $P=0.1$ mm, $V=8920$ m y $W=40.7$ km/h. No contiene humedad medida: el cargador usa 50\% por defecto, sin efecto sobre el factor resultante $m_{\text{clima}}=1.0691$. El valor proviene de un punto de grilla de Open-Meteo, no de una estación en la ciudad.
 
 \subsubsection{Modelo de Congestión Horaria Hipotético}
 El servicio \texttt{traffic.py} formula multiplicadores por franja y tipo de vía según supuestos analíticos:
@@ -118,7 +141,14 @@ El servicio \texttt{traffic.py} formula multiplicadores por franja y tipo de ví
 donde $c_{\text{base}}(t) \in \{1.00, 1.25, 1.65, 2.20\}$ representa niveles horarios supuestos; $s(\tau)$ vale 1.35 para calle céntrica, 1.15 para avenida y 0.95 para residencial; y $\gamma_{\text{sinergia}}=1+0.20\max(0,m_{\text{clima}}-1)$. La consulta OSM guardada usa solo \texttt{travel\_time\_sec} y sensibilidad climática uniforme: no incluye un resultado experimental de congestión.
 
 \subsubsection{Supuestos del Modelo}
-Las semillas y los archivos locales fijan los pesos de cada instancia, pero no sus tiempos de cómputo. Las velocidades de la tabla y el coeficiente de pendiente son supuestos didácticos. En OSM, los tiempos base proceden del \textit{snapshot}; el factor climático uniforme cambia el costo calculado sin cambiar el orden de los caminos. No se evaluó tráfico por tramo en esa consulta.
+El modelo computacional se apoya en cinco supuestos explícitos que delimitan la interpretación de cada resultado:
+\begin{enumerate}
+    \item \textbf{Pesos estáticos y reproducibles por instancia:} las semillas fijas y los archivos locales determinan por completo la topología y los pesos $w(u, v)$ de cada consulta, mientras que los tiempos de cómputo en microsegundos dependen del hardware y del estado del sistema operativo.
+    \item \textbf{Parámetros didácticos sin calibración de campo:} las velocidades nominales de la Tabla~\ref{tab:velocidades} y el coeficiente de pendiente $\alpha = 2.5$ corresponden a supuestos didácticos para la red de seis nodos y las cuadrículas sintéticas; no sustituyen límites legales ni velocidades medidas en campo.
+    \item \textbf{Tiempos base tomados del \textit{snapshot} OSM:} en la red vial real del Cusco (\path{python/data/processed/cusco_osm_drive.json}), el atributo \texttt{travel\_time\_sec} proviene directamente del recorte de OpenStreetMap generado con OSMnx y no incorpora pendientes longitudinales por tramo.
+    \item \textbf{Invariancia del camino óptimo bajo factor escalar uniforme:} el multiplicador climático global $m_{\text{clima}} \ge 1$ escala de forma proporcional todas las aristas, por lo que modifica el costo total calculado sin alterar el orden relativo ni la ruta óptima seleccionada.
+    \item \textbf{Alcance acotado del modelo de congestión:} la formulación horaria de \path{python/src/services/traffic.py} se emplea como análisis de sensibilidad por franja y tipo de vía; la consulta OSM guardada en \path{applied_results.json} no evalúa aforos de tráfico diferenciados por tramo.
+\end{enumerate}
 
 \subsection{Ejemplo Ilustrativo Resuelto Analíticamente (Red Nuclear de 6 Nodos)}
 Para validar analíticamente el comportamiento del algoritmo, se diseñó la instancia representativa del Centro Histórico del Cusco mostrada en la Figura~\ref{fig:grafo_tikz} y formalizada en la Tabla~\ref{tab:aristas_cusco}, con $|V|=6$ intersecciones y $|E|=9$ tramos viales dirigidos.
@@ -164,7 +194,7 @@ La Tabla~\ref{tab:aristas_cusco} y la Figura~\ref{fig:grafo_tikz} corresponden a
 \input{tablas/tabla_aristas_cusco.tex}
 
 \subsection{Traza Manual Paso a Paso del Algoritmo de Dijkstra ($k=0$ a $k=6$)}
-A continuación, se desarrolla analíticamente la traza paso a paso desde el origen $s = \text{A}$ (Plaza Mayor) bajo la métrica de distancia física para verificación determinista:
+A continuación, se desarrolla la traza paso a paso desde el origen $s = \text{A}$ (Plaza Mayor) bajo la métrica de distancia física para verificación determinista; la Tabla~\ref{tab:traza_detallada} resume el estado completo de distancias y predecesores en cada iteración:
 \begin{itemize}
     \item \textbf{Inicialización ($k=0$):} $d[\text{A}]=0$, $d[v]=\infty$ para todo $v \ne \text{A}$, $\pi[v]=\text{NIL}$, $S=\emptyset$. La cola contiene todos los vértices: $Q = \{(\text{A}, 0), (\text{B}, \infty), (\text{C}, \infty), (\text{D}, \infty), (\text{E}, \infty), (\text{F}, \infty)\}$.
     \item \textbf{Paso 1 ($k=1$):} Se extrae $u = \text{A}$ ($d[\text{A}]=0$). Vértice permanente: $S = \{\text{A}\}$. Relajación de aristas salientes:
@@ -196,17 +226,20 @@ A continuación, se desarrolla analíticamente la traza paso a paso desde el ori
 
 \input{tablas/tabla_traza_detallada.tex}
 
-Con el vector de predecesores $\pi = \{\text{A}: \text{NIL}, \text{B}: \text{A}, \text{C}: \text{A}, \text{D}: \text{B}, \text{E}: \text{D}, \text{F}: \text{C}\}$ se reconstruyen estas rutas mínimas desde A:
+Al cierre de la iteración $k=6$ (Tabla~\ref{tab:traza_detallada}), con el vector de predecesores $\pi = \{\text{A}: \text{NIL}, \text{B}: \text{A}, \text{C}: \text{A}, \text{D}: \text{B}, \text{E}: \text{D}, \text{F}: \text{C}\}$ se reconstruyen estas rutas mínimas desde A:
 \begin{align}
     \text{Ruta hacia Mercado San Pedro (E):} & \quad \text{A} \to \text{B} \to \text{D} \to \text{E} \quad (180 + 220 + 250 = 650.0\text{ m}), \\
     \text{Ruta hacia Plazoleta Limacpampa (F):} & \quad \text{A} \to \text{C} \to \text{F} \quad (450 + 350 = 800.0\text{ m}).
 \end{align}
-Bajo la métrica de tiempo efectivo con impedancia topográfica (Tabla~\ref{tab:aristas_cusco}), los costos son $165.33$ s y $144.45$ s, respectivamente, coincidiendo exactamente con la salida del software (Tabla~\ref{tab:resultados_distancias}).
+Bajo la métrica de tiempo efectivo con impedancia topográfica (Tabla~\ref{tab:aristas_cusco}), los costos son $165.33$ s y $144.45$ s, respectivamente, coincidiendo exactamente con la salida del software (Tabla~\ref{tab:resultados_distancias}). Por formato compacto de presentación, la Tabla~\ref{tab:resultados_distancias} muestra dichos tiempos redondeados a un decimal ($165.3$ s y $144.4$ s), mientras que \path{python/data/instances/cusco_centro.json} y la narrativa reportan los dos decimales exactos ($165.33$ s y $144.45$ s).
 
 \input{tablas/tabla_resultados_distancias.tex}
 
 \subsection{Instancia de verificación canónica de CLRS}
-Para comprobar la adhesión a la literatura clásica, el sistema incluye la instancia de caminos mínimos presentada por Cormen et al. (2022, figura 24.6, p. 659). El orden de extracción obtenido por el software es $\langle s, y, z, t, x \rangle$, con distancias definitivas $\langle 0, 5, 7, 8, 9 \rangle$, idénticas a la solución teórica.
+Para contrastar el solver con un ejemplo clásico de la literatura, el sistema incluye el archivo \path{python/data/instances/clrs_24_6.txt}, que conserva la numeración de la tercera edición (fig.~24.6) y equivale a la figura~22.6 de la cuarta edición de \textcite{cormen2022introduction}. El orden de extracción obtenido por el software es $\langle s, y, z, t, x \rangle$, con distancias definitivas $\langle 0, 5, 7, 8, 9 \rangle$, iguales a la solución analítica. Desde el directorio \path{python/}, esta comprobación se reproduce en consola mediante:
+\begin{lstlisting}[language=bash, caption={Comando reproducible para la instancia canónica de CLRS}]
+python main.py compare -i data/instances/clrs_24_6.txt -s s
+\end{lstlisting}
 
 \subsection{Red Vial Urbana Real de Cusco (OpenStreetMap)}
 El recorte OSM de conducción se descargó con OSMnx 2.1.1 alrededor de $(-13.5165,-71.9788)$, en un radio de 1,500 m. El \textit{snapshot} \texttt{cusco\_osm\_drive.json} guarda 891 nodos y 2,139 aristas dirigidas (2.40 aristas por vértice). El origen de la consulta es el nodo más próximo al centro indicado, no el centroide del grafo; el destino es el nodo alcanzable de mayor costo base desde ese origen. La ruta calculada contiene 17 vértices, suma 2,810.6 m y tiene un costo estimado de viaje de 387.197 s. Este costo no es el tiempo de cómputo de Dijkstra.
