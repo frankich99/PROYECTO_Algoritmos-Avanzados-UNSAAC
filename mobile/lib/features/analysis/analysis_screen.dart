@@ -393,8 +393,91 @@ class _CanonicalBenchmarksTab extends StatelessWidget {
               ),
             ),
           ],
+          if (repo.memoryProfile != null) ...[
+            const SizedBox(height: 12),
+            _MemoryProfileCard(
+              memoryProfile: repo.memoryProfile!,
+              profile: repo.profile,
+            ),
+          ],
         ],
       ],
+    );
+  }
+}
+
+class _MemoryProfileCard extends StatelessWidget {
+  const _MemoryProfileCard({
+    required this.memoryProfile,
+    required this.profile,
+  });
+
+  final Map<String, dynamic> memoryProfile;
+  final String profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final profiles = memoryProfile['profiles'] as Map<String, dynamic>? ?? const {};
+    final selected = profiles[profile] as Map<String, dynamic>? ?? const {};
+    final data = selected['data'] as Map<String, dynamic>? ?? const {};
+    final summary = memoryProfile['summary'] as Map<String, dynamic>? ?? const {};
+    final rows = <ResponsiveRowItem>[];
+
+    for (final q in const ['binary_heap', '4ary_heap', 'fibonacci_heap']) {
+      final qLabel = BenchmarkChart.queueLabels[q] ?? q;
+      final list = data[q] as List<dynamic>? ?? const [];
+      for (final raw in list) {
+        if (raw is! Map<String, dynamic>) continue;
+        final nodes = raw['nodes'] ?? 0;
+        final structKib = (raw['structure_peak_kib_median'] as num?)?.toDouble() ?? 0.0;
+        final solverKib = (raw['solver_peak_kib_median'] as num?)?.toDouble() ?? 0.0;
+        final bpn = (raw['structure_bytes_per_node'] as num?)?.toDouble() ?? 0.0;
+        final ratio = (raw['structure_ratio_vs_binary'] as num?)?.toDouble() ?? 1.0;
+        rows.add(
+          ResponsiveRowItem(
+            title: 'V = $nodes',
+            badge: qLabel,
+            mobileColumns: const [2, 3],
+            cells: [
+              '$nodes',
+              qLabel,
+              '${structKib.toStringAsFixed(1)} KiB',
+              '${solverKib.toStringAsFixed(1)} KiB',
+              '${bpn.toStringAsFixed(1)} B/v (${ratio.toStringAsFixed(2)}×)',
+            ],
+          ),
+        );
+      }
+    }
+
+    final fibSummary = summary['fibonacci_heap'] as Map<String, dynamic>?;
+    final binSummary = summary['binary_heap'] as Map<String, dynamic>?;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Perfil espacial medido (tracemalloc)',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              binSummary != null && fibSummary != null
+                  ? 'Mediana por vértice en cola: Binary ${binSummary['median_structure_bytes_per_node']} B/v vs Fibonacci ${fibSummary['median_structure_bytes_per_node']} B/v (${fibSummary['median_structure_ratio_vs_binary']}×).'
+                  : 'Memoria pico medida con tracemalloc en Python.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            ResponsiveDataView(
+              headers: const ['V', 'Cola', 'Cola (KiB)', 'Solver (KiB)', 'B/vértice'],
+              rows: rows,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

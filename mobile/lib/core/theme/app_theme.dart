@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Identidad visual UNSAAC definida en DESIGN.md:
+/// Paleta visual institucional UNSAAC usada en la aplicación móvil:
 /// granate #681C32, dorado oscuro #8A6418, tinta #1F1B1C y papel claro #F7F3EA.
 class AppTheme {
   const AppTheme._();

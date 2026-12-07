@@ -74,11 +74,9 @@ flutter:
   assets:
     - assets/icon/app_icon.png
     - assets/examples/catalog.json
-    - assets/data/benchmark_results.json
-    - assets/data/pilot_benchmark_results.json
+    - assets/data/
     - assets/docs/delivery_evidence.json
     - assets/docs/segunda_entrega.md
-    - assets/docs/bitacora_github.md
     - assets/docs/datos_y_modelo.md
     - assets/docs/contrato_movil_api.md
     - assets/docs/informe_final_unsaac.pdf
