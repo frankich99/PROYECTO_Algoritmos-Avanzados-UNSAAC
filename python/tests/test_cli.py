@@ -114,3 +114,68 @@ def test_astar_cli(capsys):
     out = capsys.readouterr().out
     assert "A* (scaled_euclidean)" in out
     assert "Corrección observada: costos idénticos" in out
+
+
+def test_validate_cli_valid_and_invalid(instances_dir, capsys):
+    assert cli(["validate", "-i", str(instances_dir / "cusco_centro.json")]) == 0
+    out = capsys.readouterr().out
+    assert "[OK] Instancia válida:" in out and "|V|=6" in out and "|E|=9" in out
+
+    assert cli(["validate", "-i", str(instances_dir / "invalidas" / "peso_negativo.txt")]) == 2
+    err = capsys.readouterr().err
+    assert "[ERROR] Entrada inválida:" in err
+
+
+def test_astar_cli_integer_ids_and_generated_road_grid(tmp_path, capsys):
+    int_graph = tmp_path / "int_ids.json"
+    int_graph.write_text(json.dumps({
+        "name": "grafo_enteros",
+        "source": 101,
+        "nodes": [
+            {"id": 101, "x": 0.0, "y": 0.0},
+            {"id": 102, "x": 100.0, "y": 0.0},
+            {"id": 103, "x": 200.0, "y": 0.0},
+            {"id": 104, "x": 100.0, "y": 100.0},
+        ],
+        "edges": [
+            [101, 102, 10.0],
+            [102, 103, 10.0],
+            [101, 104, 15.0],
+            [104, 103, 15.0],
+        ],
+    }), encoding="utf-8")
+
+    assert cli(["astar", "-i", str(int_graph), "-t", "103"]) == 0
+    out = capsys.readouterr().out
+    assert "101 -> 102 -> 103" in out
+    assert "A* (scaled_euclidean)" in out
+
+    assert cli(["astar", "-i", str(int_graph), "-t", "999"]) == 2
+    err = capsys.readouterr().err
+    assert "El vértice destino '999' no existe en la instancia." in err
+
+    road_grid = tmp_path / "road_grid.json"
+    assert cli(["generate", "--type", "road-grid", "--rows", "5", "--cols", "5", "--seed", "7", "-o", str(road_grid)]) == 0
+    assert cli(["astar", "-i", str(road_grid)]) == 0
+    out_grid = capsys.readouterr().out
+    assert "A* (scaled_euclidean)" in out_grid
+    assert "Corrección observada: costos idénticos" in out_grid
+
+
+def test_verify_checks_all_methods_in_compare_output(tmp_path, capsys):
+    report = tmp_path / "compare_report.json"
+    assert cli(["compare", "--metric", "distance", "-o", str(report)]) == 0
+    assert cli(["verify", "--metric", "distance", "-r", str(report)]) == 0
+    out_ok = capsys.readouterr().out
+    assert "OK: todos los métodos verificados (4/4)." in out_ok
+
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    methods = list(payload["results"])
+    second_method = methods[1]
+    target_node = next(k for k, v in payload["results"][second_method]["distances"].items() if v)
+    payload["results"][second_method]["distances"][target_node] *= 0.5
+    report.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert cli(["verify", "--metric", "distance", "-r", str(report)]) == 1
+    out_fail = capsys.readouterr().out
+    assert f"[FALLÓ] {second_method}" in out_fail

@@ -1,4 +1,4 @@
-# Instancia 03: Red Urbana Cusco Topografia y Relieve (12 Nodos)
+# Instancia 03: Red Urbana Cusco Topografia y Relieve (16 Nodos, 22 Aristas)
 # Formato: origen destino peso_tiempo_segundos
 # Tiempos calculados con pendientes reales y tipo de calzada
 directed

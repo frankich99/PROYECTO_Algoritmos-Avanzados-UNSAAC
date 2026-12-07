@@ -132,6 +132,7 @@ def grid_network(rows: int, cols: int, weight_mode: str = "unit", seed: int = 7,
     rng = random.Random(seed)
     name = lambda r, c: f"{r}_{c}"
     nodes = [name(r, c) for r in range(rows) for c in range(cols)]
+    coords = {name(r, c): (float(c * 100.0), float(r * 100.0)) for r in range(rows) for c in range(cols)}
     adj: Adj = {v: [] for v in nodes}
     for r in range(rows):
         for c in range(cols):
@@ -143,7 +144,7 @@ def grid_network(rows: int, cols: int, weight_mode: str = "unit", seed: int = 7,
                     adj[name(r, c)].append((name(rr, cc), w1))
                     adj[name(rr, cc)].append((name(r, c), w2))
     return GraphInstance(nodes=nodes, adj=adj, name=f"grid_{rows}x{cols}_{weight_mode}",
-                         default_source=nodes[0])
+                         default_source=nodes[0], coords=coords)
 
 
 def road_grid_network(rows: int, cols: int, seed: int = 7, metric: str = "time") -> GraphInstance:
@@ -154,6 +155,7 @@ def road_grid_network(rows: int, cols: int, seed: int = 7, metric: str = "time")
     types = ["calle_centro", "calle_centro", "calle_residencial", "avenida"]
     name = lambda r, c: f"{r}_{c}"
     nodes = [name(r, c) for r in range(rows) for c in range(cols)]
+    coords = {name(r, c): (float(c * 100.0), float(r * 100.0)) for r in range(rows) for c in range(cols)}
     adj: Adj = {v: [] for v in nodes}
     for r in range(rows):
         for c in range(cols):
@@ -167,4 +169,4 @@ def road_grid_network(rows: int, cols: int, seed: int = 7, metric: str = "time")
                     adj[a].append((b, CuscoCostModel.calculate_cost(RoadSegment(a, b, length, st, slope, ""), metric)))
                     adj[b].append((a, CuscoCostModel.calculate_cost(RoadSegment(b, a, length, st, -slope, ""), metric)))
     return GraphInstance(nodes=nodes, adj=adj, name=f"road_grid_{rows}x{cols}_s{seed}",
-                         default_source=nodes[0], metric=metric)
+                         default_source=nodes[0], metric=metric, coords=coords)

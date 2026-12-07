@@ -27,7 +27,7 @@ C      | F       | 36.45
 C      | E       | 151.20
 D      | E       | 63.75
 D      | C       | 120.00
-E      | F       | 157.50
+E      | F       | 72.00
 
 Resultado Optimo desde A hasta F:
 Costo: 144.45 s (Ruta: A -> C -> F)
