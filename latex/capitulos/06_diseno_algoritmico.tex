@@ -1,36 +1,52 @@
 \section{Diseño Algorítmico}
 \label{sec:diseno_algoritmico}
 
+\floatname{algorithm}{Algoritmo}
+\renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
+\renewcommand{\algorithmicensure}{\textbf{Salida:}}
+\renewcommand{\algorithmicend}{\textbf{fin}}
+\renewcommand{\algorithmicif}{\textbf{si}}
+\renewcommand{\algorithmicthen}{\textbf{entonces}}
+\renewcommand{\algorithmicelse}{\textbf{sino}}
+\renewcommand{\algorithmicelsif}{\algorithmicelse\ \algorithmicif}
+\renewcommand{\algorithmicendif}{\algorithmicend\ \algorithmicif}
+\renewcommand{\algorithmicfor}{\textbf{para}}
+\renewcommand{\algorithmicforall}{\textbf{para todo}}
+\renewcommand{\algorithmicdo}{\textbf{hacer}}
+\renewcommand{\algorithmicendfor}{\algorithmicend\ \algorithmicfor}
+\renewcommand{\algorithmicwhile}{\textbf{mientras}}
+\renewcommand{\algorithmicendwhile}{\algorithmicend\ \algorithmicwhile}
+\renewcommand{\algorithmicreturn}{\textbf{devolver}}
+
 \subsection{Algoritmo de Dijkstra con Cola de Prioridad Abstracta}
-El Algoritmo de Dijkstra es el método canónico para la resolución del problema de caminos mínimos desde un origen único en grafos con pesos no negativos. Su estructura lógica opera sobre una cola de prioridad genérica $Q$. El procedimiento detallado se formaliza en el Algoritmo~\ref{alg:dijkstra_generico}.
+El algoritmo de Dijkstra es el método canónico para resolver caminos mínimos desde un origen único en grafos con pesos no negativos \parencite{dijkstra1959note,cormen2022introduction}. Su estructura opera sobre una cola de prioridad genérica $Q$, formalizada en el Algoritmo~\ref{alg:dijkstra_generico}.
 
 \begin{algorithm}[H]
 \caption{Algoritmo de Dijkstra con cola de prioridad parametrizada}
 \label{alg:dijkstra_generico}
 \begin{algorithmic}[1]
-\REQUIRE Grafo dirigido $G=(V,E,w)$, Vértice origen $s\in V$, Cola de prioridad parametrizada $Q$
-\ENSURE Vector de distancias mínimas $d:V\to\mathbb{R}_{\ge0}\cup\{\infty\}$, Predecesores $\pi:V\to V\cup\{\text{NIL}\}$
-\STATE \textbf{// [L1-L6] Inicialización del estado algorítmico}
+\REQUIRE Grafo dirigido $G=(V,E,w)$, vértice origen $s\in V$, cola de prioridad $Q$
+\ENSURE Distancias mínimas $d:V\to\mathbb{R}_{\ge 0}\cup\{\infty\}$, predecesores $\pi:V\to V\cup\{\text{NIL}\}$
 \FORALL{$v\in V$}
     \STATE $d[v]\leftarrow\infty$
     \STATE $\pi[v]\leftarrow\text{NIL}$
 \ENDFOR
 \STATE $d[s]\leftarrow 0.0$
 \FORALL{$v\in V$}
-    \STATE $Q.\text{insert}(v, d[v])$ \COMMENT{La implementación inserta todos los vértices}
+    \STATE $Q.\text{insert}(v, d[v])$ \COMMENT{Inserción inicial de todos los vértices}
 \ENDFOR
-\STATE $S\leftarrow\emptyset$ \COMMENT{Conjunto de vértices con distancia permanente cerrada}
-\WHILE{\textbf{not} $Q.\text{is\_empty}()$}
-    \STATE $(d_u, u)\leftarrow Q.\text{extract\_min}()$ \COMMENT{// [L9-L10] Extracción del vértice con menor distancia tentativa}
+\STATE $S\leftarrow\emptyset$ \COMMENT{Conjunto de vértices con distancia permanente}
+\WHILE{\textbf{no} $Q.\text{is\_empty}()$}
+    \STATE $(d_u, u)\leftarrow Q.\text{extract\_min}()$ \COMMENT{Vértice con menor distancia tentativa}
     \IF{$d_u = \infty$}
-        \STATE \textbf{break} \COMMENT{// [L11-L13] Vértices restantes inalcanzables desde $s$}
+        \STATE \textbf{detener} \COMMENT{Vértices restantes inalcanzables desde $s$}
     \ENDIF
-    \STATE $S\leftarrow S\cup\{u\}$ \COMMENT{// [L14] Incorporación de $u$ al conjunto permanente}
+    \STATE $S\leftarrow S\cup\{u\}$
     \FORALL{$(u,v)\in E$}
-        \IF{$v\notin S$ \textbf{and} $d_u + w(u,v) < d[v]$}
-            \STATE $d[v]\leftarrow d_u + w(u,v)$ \COMMENT{// [L15-L18] Relajación voraz de la arista}
+        \IF{$v\notin S$ \textbf{y} $d_u + w(u,v) < d[v]$}
+            \STATE $d[v]\leftarrow d_u + w(u,v)$ \COMMENT{Relajación de la arista $(u,v)$}
             \STATE $\pi[v]\leftarrow u$
-            \STATE $Q.\text{decrease\_key}(v, d[v])$ \COMMENT{Disminución de prioridad en $Q$}
+            \STATE $Q.\text{decrease\_key}(v, d[v])$ \COMMENT{Actualización de prioridad en $Q$}
         \ENDIF
     \ENDFOR
 \ENDWHILE
@@ -39,7 +55,7 @@ El Algoritmo de Dijkstra es el método canónico para la resolución del problem
 \end{algorithm}
 
 \subsubsection{Correspondencia entre Pseudocódigo e Implementación}
-La Tabla~\ref{tab:pseudo_codigo} relaciona el pseudocódigo con \texttt{python/src/algorithms/dijkstra.py}. El solver también acepta una parada opcional al llegar al destino y puede reconstruir caminos después del intervalo principal.
+La Tabla~\ref{tab:pseudo_codigo} relaciona el pseudocódigo con \path{python/src/algorithms/dijkstra.py}. El solver también acepta una parada opcional al llegar al destino y puede reconstruir caminos después del ciclo principal.
 
 \begin{table}[H]
     \centering
@@ -53,10 +69,10 @@ La Tabla~\ref{tab:pseudo_codigo} relaciona el pseudocódigo con \texttt{python/s
         Inicialización & $d[v]\leftarrow\infty$, $\pi[v]\leftarrow\text{NIL}$, $d[s]\leftarrow0$ & Diccionarios \texttt{dist}, \texttt{prev} y asignación \texttt{dist[s]=0.0}. \\
         Construcción de $Q$ & Insertar cada $v\in V$ con clave $d[v]$ & \texttt{create\_queue(queue\_type)} y \texttt{heap.insert} para cada nodo. \\
         Extracción del mínimo & $(d_u,u)\leftarrow Q.\text{extract\_min}()$ & Invocación polimórfica \texttt{d\_u, u = heap.extract\_min()}. \\
-        Criterio de corte & \textbf{if} $d_u = \infty$ \textbf{then break} & \texttt{if d\_u == INF: break} (componentes disjuntas). \\
+        Criterio de corte & \textbf{si} $d_u = \infty$ \textbf{entonces detener} & \texttt{if d\_u == INF: break} (componentes disjuntas). \\
         Relajación voraz & $d_u + w(u,v) < d[v]$ & \texttt{candidate\_d = d\_u + weight}; comparar con \texttt{dist[v]}. \\
         Actualización de cola & \texttt{decrease\_key} & \texttt{heap.decrease\_key(v, candidate\_d)} para un nodo no visitado. \\
-        Reconstrucción & Retorno de $(d,\pi)$ y traza & Módulo \texttt{reconstruct\_path(prev, s, t)} y telemetría de operaciones. \\
+        Reconstrucción & Retorno de $(d,\pi)$ y traza & Función \texttt{reconstruct\_path(prev, dist, dest)} y telemetría de operaciones. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -93,20 +109,157 @@ El montículo binario indexado se representa sobre un arreglo contiguo en memori
 Con este esquema, localizar cualquier vértice toma $O(1)$ y el flotado recorre a lo sumo $\lfloor \log_2 |V| \rfloor$ niveles, logrando una complejidad estricta de $O(\log |V|)$ por decremento con un consumo de memoria lineal $O(|V|)$.
 
 \subsubsection{4-ary Heap Contiguo (\texttt{DAryHeap}, $d=4$)}
-El montículo 4-ario generaliza el heap binario adoptando un factor de ramificación $d=4$. La navegación entre niveles se realiza mediante aritmética entera directa sin punteros:
+El montículo 4-ario generaliza el heap binario adoptando un factor de ramificación configurable $d \ge 2$ (con $d=4$ por defecto). La navegación entre niveles se realiza mediante aritmética entera directa sin punteros:
 \begin{equation}
-    \text{padre}(i) = \left\lfloor \frac{i - 1}{4} \right\rfloor, \quad \text{hijo}_k(i) = 4i + k, \quad k \in \{1, 2, 3, 4\}
+    \text{padre}(i) = \left\lfloor \frac{i - 1}{d} \right\rfloor, \quad \text{hijo}_k(i) = d \cdot i + k, \quad k \in \{1, \ldots, d\}
     \label{eq:aritmetica_4ary}
 \end{equation}
-Esta formulación reduce aproximadamente a la mitad la profundidad del árbol: $\log_4 |V| = \tfrac{1}{2}\log_2 |V|$ (al redondear al entero superior, la igualdad exacta no siempre se conserva). \texttt{decrease\_key} puede recorrer menos niveles; \texttt{extract\_min} debe comparar hasta cuatro hijos por nivel. La disposición contigua es una propiedad del arreglo, pero no medimos los accesos a caché.
+Para $d=4$, esta formulación reduce aproximadamente a la mitad la profundidad del árbol: $\log_4 |V| = \tfrac{1}{2}\log_2 |V|$ (al redondear al entero superior, la igualdad exacta no siempre se conserva). Así, \texttt{decrease\_key} recorre menos niveles en \texttt{sift\_up}, mientras que \texttt{extract\_min} compara hasta cuatro hijos por nivel en \texttt{sift\_down}. La disposición contigua es una propiedad del arreglo, pero no medimos accesos a caché. El Algoritmo~\ref{alg:dary_ops} formaliza las dos rutinas internas con mantenimiento del índice inverso \texttt{pos} implementadas en \path{python/src/datastructures/d_ary_heap.py}.
 
-\subsubsection{Fibonacci Heap (\texttt{FibonacciHeap})}
+\begin{algorithm}[H]
+\caption{Rutinas \texttt{sift\_up} y \texttt{sift\_down} de \texttt{DAryHeap} con índice inverso \texttt{pos}}
+\label{alg:dary_ops}
+\begin{algorithmic}[1]
+\REQUIRE Arreglo \texttt{heap} de pares $(k, v)$ de longitud $n$, aridad $d \ge 2$, diccionario \texttt{pos} con $\text{pos}[v]=i \iff \text{heap}[i].\text{item}=v$
+\ENSURE Restablecimiento del invariante de min-heap $d$-ario y coherencia de \texttt{pos}
+\STATE \textbf{Procedimiento} \texttt{sift\_up}$(\text{idx})$:
+\WHILE{$\text{idx} > 0$}
+    \STATE $p \leftarrow \lfloor (\text{idx} - 1) / d \rfloor$
+    \IF{$\text{heap}[\text{idx}].\text{key} < \text{heap}[p].\text{key}$}
+        \STATE intercambiar $\text{heap}[\text{idx}] \leftrightarrow \text{heap}[p]$ y actualizar \texttt{pos} de ambos ítems
+        \STATE $\text{idx} \leftarrow p$
+    \ELSE
+        \STATE \textbf{detener}
+    \ENDIF
+\ENDWHILE
+\STATE \textbf{Procedimiento} \texttt{sift\_down}$(\text{idx})$:
+\WHILE{$d \cdot \text{idx} + 1 < n$}
+    \STATE $\text{first} \leftarrow d \cdot \text{idx} + 1$; \quad $\text{smallest} \leftarrow \text{first}$
+    \FOR{$c \leftarrow \text{first} + 1$ \textbf{hasta} $\min(\text{first} + d - 1,\, n - 1)$}
+        \IF{$\text{heap}[c].\text{key} < \text{heap}[\text{smallest}].\text{key}$}
+            \STATE $\text{smallest} \leftarrow c$
+        \ENDIF
+    \ENDFOR
+    \IF{$\text{heap}[\text{smallest}].\text{key} < \text{heap}[\text{idx}].\text{key}$}
+        \STATE intercambiar $\text{heap}[\text{idx}] \leftrightarrow \text{heap}[\text{smallest}]$ y actualizar \texttt{pos} de ambos ítems
+        \STATE $\text{idx} \leftarrow \text{smallest}$
+    \ELSE
+        \STATE \textbf{detener}
+    \ENDIF
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Fibonacci Heap (\texttt{FibonacciHeap}) y Análisis Amortizado}
 El Fibonacci Heap \parencite{fredman1987fibonacci} mantiene una colección de árboles con orden de montículo estructurados mediante listas circulares doblemente enlazadas con punteros \texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}, \texttt{degree} y el bit de marcado \texttt{marked}.
 \begin{itemize}
     \item \texttt{insert}: Inserta un nuevo árbol unitario en la lista de raíces en $O(1)$ peor caso.
-    \item \texttt{decrease\_key}: Si la clave relajada viola el orden de montículo con su padre, se corta el nodo hacia la lista de raíces en $O(1)$ amortizado. Si el padre ya estaba marcado, se propaga un corte en cascada recursivo (\textit{cascading cut}) garantizando que el grado de cualquier nodo satisfaga $D(n) \le \lfloor \log_\phi n \rfloor \approx 1.4404 \log_2 n$.
-    \item \texttt{extract\_min}: Elimina el nodo raíz mínimo, promueve todos sus hijos a la lista de raíces y ejecuta una consolidación sistemática uniendo árboles de igual grado mediante un arreglo dinámico dimensionado con la cota de la razón áurea $\lceil \log_\phi n \rceil + 2$.
+    \item \texttt{decrease\_key}: Si la clave relajada viola el orden de montículo con su padre, se corta el nodo hacia la lista de raíces en $O(1)$ amortizado. Si el padre ya estaba marcado, se propaga un corte en cascada iterativo (\textit{cascading cut}, sin riesgo de desborde de pila) garantizando que el grado de cualquier nodo satisfaga $D(n) \le \lfloor \log_\phi n \rfloor \approx 1.4404 \log_2 n$.
+    \item \texttt{extract\_min}: Elimina el nodo raíz mínimo, promueve todos sus hijos a la lista de raíces y ejecuta una consolidación uniendo árboles de igual grado mediante un arreglo dinámico dimensionado con la cota de la razón áurea $\lfloor \log_\phi n \rfloor + 2$ (con crecimiento bajo demanda en \texttt{\_consolidate}).
 \end{itemize}
+
+El Algoritmo~\ref{alg:fib_decrease_key} formaliza la disminución de clave y el corte en cascada iterativo implementados en \path{python/src/datastructures/fibonacci_heap.py}. La rutina auxiliar \texttt{\_cut}$(H,x,y)$ separa $x$ de la lista circular de hijos de $y$, decrementa $y.\text{degree}$, limpia $x.\text{parent}$ y $x.\text{marked}$, e inserta $x$ en la lista de raíces.
+
+\begin{algorithm}[H]
+\caption{Rutinas \texttt{decrease\_key} y \texttt{\_cascading\_cut} iterativo de \texttt{FibonacciHeap}}
+\label{alg:fib_decrease_key}
+\begin{algorithmic}[1]
+\REQUIRE Montículo $H$ con mapa \texttt{nodes\_map} y puntero \texttt{min\_node}, vértice $v$, nueva clave $k$
+\ENSURE Clave actualizada en $H$, corte perezoso y corte en cascada iterativo sin recursión
+\STATE \textbf{Procedimiento} \texttt{decrease\_key}$(H, v, k)$:
+\STATE $x \leftarrow H.\text{nodes\_map}.\text{get}(v)$
+\IF{$x = \text{NIL}$ \textbf{o} $k \ge x.\text{key}$}
+    \STATE \textbf{detener} \COMMENT{Ausente o sin mejora estricta}
+\ENDIF
+\STATE $x.\text{key} \leftarrow k$; \quad $y \leftarrow x.\text{parent}$
+\IF{$y \neq \text{NIL}$ \textbf{y} $x.\text{key} < y.\text{key}$}
+    \STATE \texttt{\_cut}$(H, x, y)$ \COMMENT{Desliga $x$ de $y$ y pasa a raíces}
+    \STATE \texttt{\_cascading\_cut}$(H, y)$
+\ENDIF
+\IF{$x.\text{key} < H.\text{min\_node}.\text{key}$}
+    \STATE $H.\text{min\_node} \leftarrow x$
+\ENDIF
+\STATE \textbf{Procedimiento} \texttt{\_cascading\_cut}$(H, y)$:
+\WHILE{$y.\text{parent} \neq \text{NIL}$}
+    \STATE $z \leftarrow y.\text{parent}$
+    \IF{\textbf{no} $y.\text{marked}$}
+        \STATE $y.\text{marked} \leftarrow \text{verdadero}$
+        \STATE \textbf{detener} \COMMENT{Primera pérdida de hijo}
+    \ELSE
+        \STATE \texttt{\_cut}$(H, y, z)$ \COMMENT{Segunda pérdida: corta $y$}
+        \STATE $y \leftarrow z$ \COMMENT{Avanza al ancestro sin recursión}
+    \ENDIF
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\noindent\textbf{Bosquejo de análisis amortizado por método del potencial.}
+Siguiendo a \textcite{fredman1987fibonacci} y \textcite{tarjan1983data}, se define la función de potencial:
+\begin{equation}
+    \Phi(H) = t(H) + 2\,m(H)
+    \label{eq:potencial_fib}
+\end{equation}
+donde $t(H)$ es el número de árboles en la lista de raíces y $m(H)$ el número de nodos marcados en $H$. Inicialmente $\Phi(H_0)=0$ y $\Phi(H_i) \ge 0$ para todo estado válido, por lo que la suma de costos amortizados $\hat{c}_i = c_i + \Phi(H_i) - \Phi(H_{i-1})$ acota superiormente el costo real acumulado:
+\begin{itemize}
+    \item \texttt{insert}: tiene costo real $O(1)$, agrega una raíz no marcada ($\Delta t = +1$, $\Delta m = 0$), luego $\hat{c} = O(1) + 1 = O(1)^*$.
+    \item \texttt{decrease\_key}: si no corta nodos, cuesta $O(1)$ con $\Delta\Phi = 0$. Si ejecuta un corte inicial y $k$ cortes en cascada, su costo real es $O(1 + k)$; cada corte en cascada desmarca un nodo y lo agrega a la lista de raíces, y a lo sumo un ancestro no marcado pasa a marcado. Así $\Delta t = k + 1$ y $\Delta m \le 1 - k$, de donde $\Delta\Phi = \Delta t + 2\Delta m \le (k+1) + 2(1-k) = 3 - k$. Al escalar las unidades de potencial, el término lineal en $k$ se cancela y resulta $\hat{c} = O(1)^*$.
+    \item \texttt{extract\_min}: promueve a lo sumo $D(n) \le \lfloor \log_\phi n \rfloor$ hijos a la lista de raíces y recorre a lo sumo $t(H) + D(n) - 1$ raíces durante la consolidación, con costo real $O(D(n) + t(H))$. Al concluir, queda a lo sumo un árbol por grado, de modo que $t'(H) \le D(n) + 1$ y $\Delta m \le 0$. Por tanto $\Delta\Phi \le (D(n) + 1) - t(H)$; el término $t(H)$ se cancela y se obtiene $\hat{c} = O(D(n)) = O(\log n)^*$.
+\end{itemize}
+
+\subsubsection{Demostración Operativa de \texttt{Decrease-Key} en las Tres Colas}
+Cuando una relajación en Dijkstra mejora la distancia tentativa de un vértice $v$ ($d_u + w(u,v) < d[v]$), el solver invoca la misma interfaz \path{Q.decrease_key(v, k)} sobre las tres estructuras, pero cada cola ejecuta una secuencia interna distinta:
+\begin{enumerate}
+    \item \textbf{\texttt{IndexedMinHeap} (búsqueda en \texttt{pos} y flotado binario):} consulta $i = \text{pos}[v]$ en $O(1)$ dentro de \path{python/src/datastructures/indexed_min_heap.py}. Si la nueva clave $k$ es estrictamente menor que la clave en \path{heap[i]}, reemplaza el par en \path{heap[i]} y ejecuta \path{_sift_up(i)} comparando contra el padre $\lfloor (i-1)/2 \rfloor$ e intercambiando arreglo e índice \path{pos} según~\eqref{eq:swap}, con hasta $\lfloor \log_2 |V| \rfloor$ niveles ($O(\log |V|)$ peor caso).
+    \item \textbf{\texttt{DAryHeap} con $d=4$ (flotado 4-ario a mitad de altura):} repite el acceso directo $i = \text{pos}[v]$ en $O(1)$ (\path{python/src/datastructures/d_ary_heap.py}), pero en \path{_sift_up(i)} asciende hacia el padre $\lfloor (i-1)/4 \rfloor$ (Algoritmo~\ref{alg:dary_ops}). Al reducir aproximadamente a la mitad la profundidad del árbol ($\log_4 |V| = \tfrac{1}{2}\log_2 |V|$), ejecuta menos comparaciones por decremento. La prueba de decrementos intensivos en \path{python/tests/test_dary_specialized.py} verifica este comportamiento al insertar $n=512$ elementos y aplicar 512 llamadas consecutivas a \path{decrease_key} en orden inverso, comprobando menos comparaciones en $d=4$ frente a $d=2$ (\texttt{h4.comparisons < h2.comparisons}).
+    \item \textbf{\texttt{FibonacciHeap} (corte perezoso y corte en cascada iterativo):} obtiene el nodo $x = \text{nodes\_map}[v]$ en $O(1)$ (\path{python/src/datastructures/fibonacci_heap.py}) y actualiza $x.\text{key} \leftarrow k$. Si $x$ ya es raíz o mantiene $x.\text{key} \ge x.\text{parent}.\text{key}$, solo revisa si $x$ pasa a ser \path{min_node}. Si rompe el orden frente a su padre $y$, corta $x$ hacia la lista de raíces y propaga \path{_cascading_cut(y)} de forma iterativa (Algoritmo~\ref{alg:fib_decrease_key}), evitando desbordes de pila. La prueba \path{test_fibonacci_exercises_cascading_cuts} en \path{python/tests/test_priority_queues.py} valida esta mecánica con $n=512$ elementos tras una consolidación inicial y decrementos descendentes, verificando \texttt{cuts > 0}, \texttt{cascading\_cuts > 0}, \path{check_invariants()} y la extracción ordenada completa.
+\end{enumerate}
+En las tres estructuras, intentar incrementar una clave o actualizar un vértice ausente se descarta sin modificar el estado, regla verificada de forma uniforme por las pruebas parametrizadas de \path{test_priority_queues.py}.
+
+\subsection{Búsqueda Heurística $A^*$ Consistente y Prueba de Monotonicidad}
+\label{sec:astar_consistente}
+Para consultas punto a punto $(s, t)$ con coordenadas conocidas $\mathcal{C}(v)=x_v \in \mathbb{R}^2$, el solver \path{python/src/algorithms/a_star.py} ejecuta búsqueda informada $A^*$ \parencite{hart1968formal} reutilizando las mismas colas de prioridad indexadas (Algoritmo~\ref{alg:astar_consistente}).
+
+\begin{algorithm}[H]
+\caption{Búsqueda heurística $A^*$ con escala euclidiana admisible}
+\label{alg:astar_consistente}
+\begin{algorithmic}[1]
+\REQUIRE Grafo dirigido $G=(V,E,w)$ con $w \ge 0$, origen $s$, destino $t$, coordenadas $\mathcal{C}$, cola $Q$
+\ENSURE Distancia óptima $g[t]$ y ruta reconstruida desde $s$ hasta $t$
+\STATE $\lambda \leftarrow \min\{\,w(u,v)/\|x_u-x_v\| : (u,v)\in E,\ \|x_u-x_v\|>0\,\}$ (o $0$ si faltan coordenadas)
+\STATE Definir $h(v) \leftarrow \lambda \cdot \|x_v - x_t\|$ para todo $v\in V$ y verificar consistencia
+\FORALL{$v\in V$}
+    \STATE $g[v] \leftarrow \infty$; \quad $f[v] \leftarrow \infty$; \quad $\pi[v] \leftarrow \text{NIL}$
+\ENDFOR
+\STATE $g[s] \leftarrow 0.0$; \quad $f[s] \leftarrow h(s)$; \quad $Q.\text{insert}(s, f[s])$; \quad $\text{closed} \leftarrow \emptyset$
+\WHILE{\textbf{no} $Q.\text{is\_empty}()$}
+    \STATE $(\_, u) \leftarrow Q.\text{extract\_min}()$; \quad $\text{closed} \leftarrow \text{closed} \cup \{u\}$
+    \IF{$u = t$}
+        \STATE \textbf{detener}
+    \ENDIF
+    \FORALL{$(u,v)\in E$}
+        \IF{$v \notin \text{closed}$ \textbf{y} $g[u] + w(u,v) < g[v]$}
+            \STATE $\pi[v] \leftarrow u$; \quad $g[v] \leftarrow g[u] + w(u,v)$; \quad $f[v] \leftarrow g[v] + h(v)$
+            \IF{$v \in Q$}
+                \STATE $Q.\text{decrease\_key}(v, f[v])$
+            \ELSE
+                \STATE $Q.\text{insert}(v, f[v])$
+            \ENDIF
+        \ENDIF
+    \ENDFOR
+\ENDWHILE
+\RETURN $(g[t], \pi)$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent\textbf{Demostración de consistencia de la heurística.}
+Sea $\lambda = \min_{(a,b)\in E,\ \|x_a-x_b\|>0} \frac{w(a,b)}{\|x_a-x_b\|} \ge 0$ y $h(u) = \lambda \|x_u - x_t\|$:
+\begin{enumerate}
+    \item En el destino se cumple $h(t) = \lambda \|x_t - x_t\| = 0$, y $h(u) \ge 0$ para todo $u \in V$.
+    \item Para toda arista $(u,v) \in E$, la definición de $\lambda$ implica $\lambda \|x_u - x_v\| \le w(u,v)$ si $\|x_u - x_v\| > 0$, y $\lambda \|x_u - x_v\| = 0 \le w(u,v)$ cuando $\|x_u - x_v\| = 0$ por ser $w(u,v) \ge 0$.
+    \item Por la desigualdad triangular euclidiana, $\|x_u - x_t\| \le \|x_u - x_v\| + \|x_v - x_t\|$.
+    \item Multiplicando por $\lambda \ge 0$ y sustituyendo el paso~(2) se obtiene $h(u) = \lambda\|x_u - x_t\| \le \lambda\|x_u - x_v\| + \lambda\|x_v - x_t\| \le w(u,v) + h(v)$.
+\end{enumerate}
+Al ser consistente y cumplir $h(t)=0$, $h$ resulta admisible ($h(u) \le \delta(u,t)$), garantizando que cada vértice se expanda a lo sumo una vez y que $A^*$ devuelva exactamente el mismo costo óptimo que Dijkstra \parencite{hart1968formal}.
 
 \subsection{Análisis Comparativo de Complejidades Teóricas}
 La Tabla~\ref{tab:complejidades} expone la comparación de cotas asintóticas temporales y espaciales entre las tres estructuras analizadas y la referencia elemental de arreglo no ordenado.
@@ -132,30 +285,34 @@ La Tabla~\ref{tab:complejidades} expone la comparación de cotas asintóticas te
     \raggedright\fontsize{8.5}{10.5}\selectfont\textit{Nota.} $^*$Cota amortizada. Para $d$ fijo, $\log_d |V| = O(\log |V|)$; la tabla no determina por sí sola los tiempos observados.
 \end{table}
 
-Las cotas temporales de la Tabla~\ref{tab:complejidades} consideran hasta $|V|$ inserciones y extracciones y hasta $|E|$ relajaciones: son cotas de peor caso para los montículos binario y 4-ario, y amortizadas para Fibonacci (una extracción aislada puede costar $O(|V|)$). No se asigna una cota de caso promedio sin definir una distribución de grafos y costos. La columna de espacio corresponde a la \emph{cola}: Dijkstra requiere además $O(|V|)$ de memoria auxiliar para distancias, predecesores y visitados, sobre una entrada de $O(|V|+|E|)$. La implementación reconstruye por defecto la ruta a cada destino; almacenar y construir todas esas rutas puede añadir $O(|V|^2)$ espacio y tiempo en el peor caso. Las cotas temporales de la tabla describen el núcleo sin esa reconstrucción (\texttt{build\_paths=False}); la traza opcional también incrementa la memoria utilizada.
+Las cotas temporales de la Tabla~\ref{tab:complejidades} consideran hasta $|V|$ inserciones y extracciones y hasta $|E|$ relajaciones: son cotas de peor caso para los montículos binario y 4-ario, y amortizadas para Fibonacci (una extracción aislada puede costar $O(|V|)$). No se asigna una cota de caso promedio sin definir una distribución de grafos y costos. La columna de espacio corresponde a la \emph{cola}: Dijkstra requiere además $O(|V|)$ de memoria auxiliar para distancias, predecesores y visitados, sobre una entrada de $O(|V|+|E|)$. La implementación reconstruye por defecto la ruta a cada destino; almacenar y construir todas esas rutas puede añadir $O(|V|^2)$ espacio y tiempo en el peor caso. Las cotas temporales y de memoria medida describen el núcleo sin esa reconstrucción (\texttt{build\_paths=False}); la traza opcional también incrementa la memoria utilizada.
+
+\subsection{Precondiciones, Poscondiciones y Costo Espacial por Nodo}
+Antes de invocar el núcleo algorítmico se verifican precondiciones explícitas (\texttt{validate\_graph} y \path{validate_heuristic_consistency}): vértice origen $s \in V$, pesos finitos $w(u,v) \ge 0$ para toda arista y, en $A^*$, $h(t)=0$ junto con $h(u) \le w(u,v) + h(v)$. Al concluir, las poscondiciones se verifican mediante \texttt{verify\_shortest\_paths}: $d[s]=0$, ausencia de aristas relajables y validez del árbol de predecesores $\pi$. En cuanto al espacio real en CPython 3.12, aunque las tres colas son $O(|V|)$, \texttt{IndexedMinHeap} y \texttt{DAryHeap} almacenan tuplas \texttt{(clave, nodo)} en una lista más un diccionario \texttt{pos} ($\approx 132.6$--$134.8$~B/vértice medidos con \texttt{tracemalloc}), mientras que \texttt{FibonacciHeap} instancia un objeto \texttt{FibNode} con \texttt{\_\_slots\_\_} (8 referencias) más \texttt{nodes\_map} ($\approx 153.7$~B/vértice).
 
 \subsection{Guía Práctica de Selección según el Escenario}
-La Tabla~\ref{tab:guia_seleccion} sintetiza el marco de selección tecnológica deducido a partir de los fundamentos algorítmicos y el perfil de la red vial.
+La Tabla~\ref{tab:guia_seleccion} sintetiza la guía de selección práctica, incorporando los requisitos de dominio, las contraindicaciones operativas y la evidencia recogida en el proyecto.
 
 \begin{table}[H]
     \centering
-    \fontsize{9}{11}\selectfont
-    \renewcommand{\arraystretch}{1.15}
+    \fontsize{8.3}{10.1}\selectfont
+    \renewcommand{\arraystretch}{1.13}
+    \setlength{\tabcolsep}{3.5pt}
     \caption{Guía de selección práctica de algoritmos y estructuras en redes viales}
     \label{tab:guia_seleccion}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{3.85cm} >{\raggedright\arraybackslash}p{4.25cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Alternativa} & \textbf{Escenario Recomendado} & \textbf{Justificación Técnica y Evidencia} \\
+        \textbf{Alternativa} & \textbf{Requisitos y escenario} & \textbf{Contraindicaciones y límites} & \textbf{Evidencia en el proyecto} \\
         \midrule
-        Dijkstra + Heap Binario & Opción inicial para esta implementación; contrastar con la red de interés. & Menor mediana en la consulta OSM de Cusco (15.65 ms) y en 3 de 10 escalas sintéticas. \\
+        Dijkstra + Heap Binario & Pesos $w(e) \ge 0$ finitos y vértices \textit{hashables}. Opción inicial para redes viales dispersas y consultas SSSP generales. & No admite pesos negativos (derivar a Bellman-Ford); si $|E| \gg |V|$, su mayor altura frente a $d=4$ implica más pasos en \path{sift_up}. & Menor mediana en la consulta OSM de Cusco (15.65~ms) y en 3 de 10 escalas sintéticas; cola $\approx 132.6$~B/vértice. \\
         \addlinespace
-        Dijkstra + Heap 4-ario & Alternativa para repetir la comparación con otras escalas y grafos. & Menor mediana en 7 de 10 escalas sintéticas; los IQR frente al binario se solapan en todas. \\
+        Dijkstra + Heap 4-ario & Pesos $w(e) \ge 0$ finitos y aridad $d=4$. Útil cuando aumentan los decrementos respecto a las extracciones. & No admite pesos negativos (usar Bellman-Ford); cada \path{extract_min} compara hasta 4 hijos por nivel y en CPython sus IQR se solapan con el binario. & Menor mediana en 7 de 10 escalas sintéticas y menos comparaciones en 512 decrementos frente a $d=2$; cola $\approx 134.8$~B/vértice. \\
         \addlinespace
-        Dijkstra + Fibonacci & Interés teórico por su cota amortizada; falta evaluar otras implementaciones. & En estas 10 escalas fue entre 1.05 y 1.59 veces más lento que el binario; no se midieron las causas de hardware. \\
+        Dijkstra + Fibonacci & Pesos $w(e) \ge 0$ finitos. Referencia teórica por su cota amortizada $O(|E|+|V|\log |V|)$ en grafos muy densos. & No admite pesos negativos; la sobrecarga de punteros y objetos \path{FibNode} (8 referencias) en CPython penaliza tiempo y memoria frente a arreglos contiguos. & Fue 1.05--1.59$\times$ más lento que el binario en las 10 escalas y $1.666\times$ en Cusco OSM (26.09~ms); cola $\approx 153.7$~B/vértice. \\
         \addlinespace
-        $A^*$ con heurística consistente & Consultas punto a punto con coordenadas y pesos compatibles. & En el par OSM probado expandió 7.2\% menos vértices con el mismo costo; no se comparó su tiempo con las tres colas. \\
+        $A^*$ consistente ($\lambda$-escalado) & Consulta punto a punto $(s,t)$, $w(e) \ge 0$ y coordenadas $\mathcal{C}(v)$ completas para calibrar $\lambda > 0$ consistente. & No admite pesos negativos; sin coordenadas válidas decae a $h=0$ (equivale a Dijkstra); un $\lambda$ global mínimo por arista limita la poda en redes heterogéneas. & En Cusco OSM mantuvo el costo óptimo (387.20~s) expandiendo 7.2\% menos vértices (823 vs.\ 887); no se cronometró en el banco de colas. \\
         \addlinespace
-        Bellman-Ford & Oráculo de validación cruzada y verificación de ausencia de ciclos negativos. & Complejidad $O(|V||E|)$; opera como juez independiente para validar la suite de pruebas unitarias. \\
+        Bellman-Ford & Grafos dirigidos con pesos positivos o negativos; detección de ciclos negativos alcanzables y oráculo independiente. & Contraindicado para consultas interactivas a gran escala por su complejidad $O(|V||E|)$; no aprovecha la no negatividad de redes viales reales. & Valida 40 grafos aleatorios crecientes en \path{test_equivalence.py} y diagnostica ciclos negativos en la suite de casos adversos. \\
         \bottomrule
     \end{tabularx}
 \end{table}
