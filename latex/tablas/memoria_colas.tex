@@ -1,0 +1,31 @@
+\begin{table}[H]
+    \centering
+    \fontsize{8.6}{10.5}\selectfont
+    \renewcommand{\arraystretch}{1.12}
+    \setlength{\tabcolsep}{4pt}
+    \caption{Memoria pico medida con \texttt{tracemalloc} por estructura de cola y núcleo de Dijkstra (mediana en KiB y bytes/vértice)}
+    \label{tab:memoria_colas}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
+        \toprule
+        \textbf{Escenario} & \multicolumn{2}{c}{\textbf{Binary Heap}} & \multicolumn{2}{c}{\textbf{4-ary Heap}} & \multicolumn{2}{c}{\textbf{Fibonacci Heap}} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+        \textbf{(Perfil, $|V|$)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} \\
+        \midrule
+        Disperso ($|V|=100$) & 12.8 & 28.8 & 12.9 & 29.0 & 15.6 & 32.6 \\
+        Disperso ($|V|=500$) & 63.2 & 119.9 & 64.3 & 120.1 & 72.0 & 137.4 \\
+        Disperso ($|V|=1,000$) & 133.1 & 210.2 & 136.1 & 211.2 & 143.3 & 228.2 \\
+        Disperso ($|V|=2,500$) & 328.0 & 544.2 & 336.9 & 544.8 & 344.3 & 599.7 \\
+        Disperso ($|V|=5,000$) & 663.1 & 1177.0 & 681.8 & 1177.1 & 688.0 & 1531.3 \\
+        \midrule
+        Denso ($|V|=50$) & 6.5 & 12.0 & 6.6 & 12.2 & 7.9 & 14.4 \\
+        Denso ($|V|=100$) & 12.6 & 28.7 & 12.7 & 28.9 & 15.4 & 32.5 \\
+        Denso ($|V|=200$) & 24.8 & 47.3 & 24.9 & 47.5 & 30.3 & 53.8 \\
+        Denso ($|V|=400$) & 51.6 & 111.4 & 52.3 & 111.6 & 60.2 & 126.3 \\
+        Denso ($|V|=800$) & 110.0 & 193.6 & 112.3 & 193.9 & 119.8 & 211.2 \\
+        \midrule
+        OSM Cusco ($|V|=891$) & 131.1 & 223.2 & 133.8 & 224.6 & 141.0 & 246.7 \\
+        \midrule
+        \textbf{Mediana (B/vértice, cola)} & \multicolumn{2}{c}{\textbf{132.6 B/v (1.00$\times$)}} & \multicolumn{2}{c}{\textbf{134.8 B/v (1.02$\times$)}} & \multicolumn{2}{c}{\textbf{153.7 B/v (1.15$\times$)}} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
