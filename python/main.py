@@ -86,8 +86,11 @@ def run_demo_pipeline(run_benchmark: bool = True, make_figures: bool = True) -> 
     if run_benchmark:
         from src.benchmarks.scalability_benchmark import export_benchmark_latex_table, run_scalability_experiment
         bench = run_scalability_experiment(scales=[10, 25, 50, 100, 250], num_runs=5)
-        with open(data_dir / "benchmark_results.json", "w", encoding="utf-8") as f:
+        demo_bench_path = CURRENT_DIR / "results" / "demo_benchmark_results.json"
+        demo_bench_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(demo_bench_path, "w", encoding="utf-8") as f:
             json.dump(bench, f, indent=2)
+        print(f"      benchmark de demostración en {demo_bench_path.relative_to(CURRENT_DIR)}")
         export_benchmark_latex_table(bench, str(tables_dir / "tabla_benchmark_escalabilidad.tex"))
 
     if make_figures:
