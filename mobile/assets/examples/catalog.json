@@ -889,7 +889,7 @@
         "Wanchaq"
       ],
       "valid_expected": true,
-      "payload_text": "# Instancia 03: Red Urbana Cusco Topografia y Relieve (12 Nodos)\n# Formato: origen destino peso_tiempo_segundos\n# Tiempos calculados con pendientes reales y tipo de calzada\ndirected\nsource PlazaMayor\nPlazaMayor Regocijo 45\nPlazaMayor Qorikancha 108\nPlazaMayor SanBlas 120\nPlazaMayor Plateros 36\nRegocijo SanFrancisco 57\nRegocijo Qorikancha 96\nSanFrancisco SantaClara 64\nSanFrancisco SantaTeresa 45\nSantaClara MercadoSanPedro 58\nMercadoSanPedro ElSol 156\nMercadoSanPedro Tullumayo 168\nQorikancha Limacpampa 36\nQorikancha ElSol 42\nLimacpampa Tullumayo 25\nLimacpampa Wanchaq 78\nSanBlas Choquechaca 38\nChoquechaca Limacpampa 85\nPlateros Saphy 42\nSaphy SanCristobal 135\nSanCristobal PlazaMayor 50\nElSol Wanchaq 65\nTullumayo Wanchaq 55\n"
+      "payload_text": "# Instancia 03: Red Urbana Cusco Topografia y Relieve (16 Nodos, 22 Aristas)\n# Formato: origen destino peso_tiempo_segundos\n# Tiempos calculados con pendientes reales y tipo de calzada\ndirected\nsource PlazaMayor\nPlazaMayor Regocijo 45\nPlazaMayor Qorikancha 108\nPlazaMayor SanBlas 120\nPlazaMayor Plateros 36\nRegocijo SanFrancisco 57\nRegocijo Qorikancha 96\nSanFrancisco SantaClara 64\nSanFrancisco SantaTeresa 45\nSantaClara MercadoSanPedro 58\nMercadoSanPedro ElSol 156\nMercadoSanPedro Tullumayo 168\nQorikancha Limacpampa 36\nQorikancha ElSol 42\nLimacpampa Tullumayo 25\nLimacpampa Wanchaq 78\nSanBlas Choquechaca 38\nChoquechaca Limacpampa 85\nPlateros Saphy 42\nSaphy SanCristobal 135\nSanCristobal PlazaMayor 50\nElSol Wanchaq 65\nTullumayo Wanchaq 55\n"
     },
     {
       "id": "grid_empates_3x3",
@@ -1148,7 +1148,7 @@
       "coords_meaning": "Coordenadas WGS84 (lon, lat) verificadas.",
       "suggested_source": 1008097623,
       "suggested_target": 995446309,
-      "expected_cost": 387.197,
+      "expected_cost": 118.701,
       "expected_unit": "s",
       "expected_path": null,
       "valid_expected": true

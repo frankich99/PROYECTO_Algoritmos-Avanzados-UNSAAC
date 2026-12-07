@@ -79,6 +79,9 @@ class DeliveryEvidence {
     required this.pythonFailed,
     required this.webPassed,
     required this.webTotal,
+    this.mobilePassed,
+    this.mobileFailed,
+    this.mobileTotal,
     required this.pilotGeneratedAtUtc,
     required this.pilotRows,
     required this.contributors,
@@ -92,16 +95,31 @@ class DeliveryEvidence {
   final int pythonFailed;
   final int webPassed;
   final int webTotal;
+  final int? mobilePassed;
+  final int? mobileFailed;
+  final int? mobileTotal;
   final String pilotGeneratedAtUtc;
   final List<DeliveryPilotRow> pilotRows;
   final List<DeliveryContributor> contributors;
   final List<DeliveryCommit> commits;
+
+  bool get hasMobileTests {
+    final total = mobileTotal;
+    return mobilePassed != null && total != null && total > 0;
+  }
 
   factory DeliveryEvidence.fromJson(Map<String, dynamic> json) {
     final git = json['git'] as Map<String, dynamic>? ?? const {};
     final tests = json['tests'] as Map<String, dynamic>? ?? const {};
     final py = tests['python'] as Map<String, dynamic>? ?? const {};
     final web = tests['web'] as Map<String, dynamic>? ?? const {};
+    final mobileRaw = tests['mobile'];
+    final mobile = mobileRaw is Map ? mobileRaw : null;
+    final mobilePassed = (mobile?['passed'] as num?)?.toInt();
+    final mobileFailed = (mobile?['failed'] as num?)?.toInt();
+    final mobileTotal =
+        (mobile?['total'] as num?)?.toInt() ??
+        (mobilePassed != null ? mobilePassed + (mobileFailed ?? 0) : null);
     final pilot = json['pilot'] as Map<String, dynamic>? ?? const {};
 
     return DeliveryEvidence(
@@ -112,6 +130,9 @@ class DeliveryEvidence {
       pythonFailed: (py['failed'] as num?)?.toInt() ?? 0,
       webPassed: (web['passed'] as num?)?.toInt() ?? 0,
       webTotal: (web['total'] as num?)?.toInt() ?? 0,
+      mobilePassed: mobilePassed,
+      mobileFailed: mobileFailed,
+      mobileTotal: mobileTotal,
       pilotGeneratedAtUtc: pilot['generated_at_utc']?.toString() ?? '',
       pilotRows: (pilot['rows'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()

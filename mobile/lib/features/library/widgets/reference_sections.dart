@@ -56,6 +56,7 @@ class ReferenceSections extends StatelessWidget {
                 'Python: ${evidence.pythonPassed} pruebas aprobadas, '
                 '${evidence.pythonFailed} fallidas. '
                 'Web: ${evidence.webPassed} de ${evidence.webTotal} aprobadas. '
+                '${evidence.hasMobileTests ? 'Móvil: ${evidence.mobilePassed} de ${evidence.mobileTotal} aprobadas. ' : ''}'
                 'Estos conteos no son porcentajes de cobertura de código.',
               ),
               const SizedBox(height: 16),
@@ -93,6 +94,24 @@ class ReferenceSections extends StatelessWidget {
                 ],
               ),
             ],
+          ],
+        ),
+        const ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.only(bottom: 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          title: Text('Correspondencia modelo-código (AG-C7.3)'),
+          subtitle: Text('Vínculo entre el modelo G=(V,E,w) y los módulos Python'),
+          children: [
+            Text(
+              '• Grafo y validación w(u,v) ≥ 0: python/src/io/graph_io.py (GraphInstance, validate_graph).\n'
+              '• Costo ilustrativo con pendiente: python/src/utils/cost_model.py (CuscoCostModel).\n'
+              '• Snapshots OSM Cusco: python/src/io/osm_loader.py (load_snapshot) con caché en python/web_api.py.\n'
+              '• Colas de prioridad Q: python/src/datastructures/ (IndexedMinHeap, DAryHeap, FibonacciHeap).\n'
+              '• Solvers y heurística h: python/src/algorithms/dijkstra.py y a_star.py.\n'
+              '• Certificado O(|V|+|E|): python/src/verification/certificate.py (verify_shortest_paths).\n'
+              '• Perfilado espacial: python/src/benchmarks/memory_benchmark.py (tracemalloc).',
+            ),
           ],
         ),
       ],

@@ -38,17 +38,55 @@ def python_summary(path):
             "modules": sorted(modules.values(), key=lambda row: row["name"])}
 
 
+def mobile_summary(report_path=None, passed=None, failed=0):
+    if report_path is not None:
+        text = report_path.read_text(encoding="utf-8").strip()
+        if not text:
+            raise ValueError("El reporte móvil está vacío.")
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            passed_count = 0
+            failed_count = 0
+            for raw_line in text.splitlines():
+                line = raw_line.strip()
+                if not line:
+                    continue
+                event = json.loads(line)
+                if event.get("type") == "testDone" and not event.get("hidden") and not event.get("skipped"):
+                    if event.get("result") == "success":
+                        passed_count += 1
+                    else:
+                        failed_count += 1
+            return {"passed": passed_count, "failed": failed_count, "total": passed_count + failed_count}
+        if isinstance(payload, dict):
+            p = int(payload.get("passed", payload.get("numPassedTests", 0)))
+            f = int(payload.get("failed", payload.get("numFailedTests", 0)))
+            t = int(payload.get("total", payload.get("numTotalTests", p + f)))
+            return {"passed": p, "failed": f, "total": t}
+        raise ValueError("Formato de reporte móvil no soportado.")
+    if passed is not None:
+        return {"passed": passed, "failed": failed, "total": passed + failed}
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--python-report", type=Path, default=ROOT / "python/test-results/junit.xml")
     parser.add_argument("--web-report", type=Path, default=ROOT / "web/test-results/results.json")
+    parser.add_argument("--mobile-report", type=Path, default=None, help="Reporte opcional de pruebas Flutter (JSON resumen o salida --machine).")
+    parser.add_argument("--mobile-passed", type=int, default=None, help="Cantidad opcional de pruebas Flutter aprobadas.")
+    parser.add_argument("--mobile-failed", type=int, default=0, help="Cantidad opcional de pruebas Flutter fallidas.")
     parser.add_argument("--github-check", action="store_true", help="Comprueba la rama remota vía GitHub, sin credenciales.")
     args = parser.parse_args()
     python_tests = python_summary(args.python_report)
     web_results = json.loads(args.web_report.read_text(encoding="utf-8"))
     web_tests = {"passed": web_results["numPassedTests"], "failed": web_results["numFailedTests"], "total": web_results["numTotalTests"]}
+    mobile_tests = mobile_summary(args.mobile_report, args.mobile_passed, args.mobile_failed)
     if python_tests["failed"] or web_tests["failed"] or not web_tests["total"] or not web_results.get("success"):
         raise ValueError("No se publica una evidencia exitosa cuando la ejecución tiene fallos o no tiene pruebas.")
+    if mobile_tests is not None and (mobile_tests["failed"] or not mobile_tests["total"]):
+        raise ValueError("No se publica una evidencia exitosa cuando las pruebas móviles fallan o están vacías.")
     pilot = run_canonical_benchmark(sparse_scales=[30, 100], dense_scales=[30, 60], runs=5, instances_per_size=2, seed=12345, verbose=False)
     pilot["kind"] = "second_delivery_review_pilot"
     pilot["protocol"]["timing_scope"] = "Solo núcleo, sin validación, I/O, trazas ni reconstrucción de caminos"
@@ -91,18 +129,22 @@ def main():
         response.raise_for_status()
         remote_head = response.json()["sha"]
         remote_date = datetime.now(timezone.utc).isoformat()
+    tests_block = {"python": python_tests, "web": web_tests}
+    if mobile_tests is not None:
+        tests_block["mobile"] = mobile_tests
     report = {
         "schema_version": 1, "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "git": {"head": git("rev-parse", "HEAD"), "branch": branch, "dirty": bool(git("status", "--porcelain")),
+        "git": {"head": git("rev-parse", "HEAD"), "branch": branch, "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
                 "github_head": remote_head, "github_checked_at": remote_date},
-        "tests": {"python": python_tests, "web": web_tests},
+        "tests": tests_block,
         "pilot": {"generated_at_utc": pilot["generated_at_utc"], "protocol": pilot["protocol"], "environment": pilot["environment"],
                   "rows": sorted(rows, key=lambda row: (row["profile"], row["nodes"], row["queue"]))},
         "contributors": [{"name": name, "count": count} for name, count in Counter(commit["author"] for commit in commits).most_common()],
         "commits": commits,
         "source_sha256": {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                          for folder in ("python/src", "python/tests", "web/src", "web/tests")
-                          for path in sorted((ROOT / folder).rglob("*")) if path.suffix in (".py", ".ts", ".tsx", ".css")},
+                          for folder in ("python/src", "python/tests", "web/src", "web/tests", "mobile/lib", "mobile/test")
+                          if (ROOT / folder).exists()
+                          for path in sorted((ROOT / folder).rglob("*")) if path.suffix in (".py", ".ts", ".tsx", ".css", ".dart")},
     }
     bitacora = ["# Bitácora de aportes verificables en GitHub", "", f"Generada: {report['generated_at_utc']}.",
                 f"Rama `{branch}`; base `{report['git']['head']}`. Incluye solo commits alcanzables desde esa base.",
@@ -112,21 +154,25 @@ def main():
     bitacora += [f"| {row['name']} | {row['count']} |" for row in report["contributors"]]
     bitacora += ["", "## Cronología", "", "| Fecha del autor | Rama | Cambio | Evidencia |", "| --- | --- | --- | --- |"]
     bitacora += [f"| {c['date']} | {c['author']} | {c['subject'].replace('|', '/')} | [{c['hash'][:7]}]({REPO}/commit/{c['hash']}) |" for c in commits]
-    bitacora += ["", "## Correcciones de esta revisión (aún sin commit)", "", "- Se retiran afirmaciones de cobertura al 100 %, superioridad universal y reducción fija de A*.",
-                 "- Se rechazan valores no finitos en el modelo; la calibración de A* deja de almacenar O(E) cocientes.",
-                 "- Se añaden referencia exhaustiva, flujo HTTP con semillas y pruebas de componentes web.",
-                 "- Se separan pruebas, piloto de revisión, banco histórico y contribuciones de Git.",
-                 "- Pendientes: actas y reflexiones individuales auténticas, instalación limpia, PDF recompilado y defensa."]
+    bitacora += ["", "## Alcance y verificación", "",
+                 "- Registro generado automáticamente desde el historial Git y los reportes de pruebas de Python, Web y Flutter (cuando se adjunta).",
+                 "- Mantiene separados los conteos de pruebas, el piloto de revisión, el banco histórico, el perfil de memoria con `tracemalloc` y el informe compilado en PDF."]
     bitacora_text = "\n".join(bitacora) + "\n"
     (ROOT / "docs/BITACORA_GITHUB.md").write_text(bitacora_text, encoding="utf-8")
+    segunda_entrega_text = (ROOT / "docs/SEGUNDA_ENTREGA.md").read_text(encoding="utf-8")
     for folder in (ROOT / "python/data/processed", ROOT / "web/public/data", ROOT / "data", ROOT / "web/dist/data"):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "delivery_evidence.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         (folder / "delivery_pilot.json").write_text(json.dumps(pilot, ensure_ascii=False, indent=2), encoding="utf-8")
     for folder in (ROOT / "web/public/data", ROOT / "data", ROOT / "web/dist/data"):
         (folder / "bitacora_github.md").write_text(bitacora_text, encoding="utf-8")
-        (folder / "segunda_entrega.md").write_text((ROOT / "docs/SEGUNDA_ENTREGA.md").read_text(encoding="utf-8"), encoding="utf-8")
-    print(f"Evidencia guardada: {python_tests['passed']} Python, {web_tests['passed']} web; {sum(row['sample_count'] for row in rows)} tiempos piloto; {len(commits)} commits.")
+        (folder / "segunda_entrega.md").write_text(segunda_entrega_text, encoding="utf-8")
+    mobile_docs = ROOT / "mobile/assets/docs"
+    mobile_docs.mkdir(parents=True, exist_ok=True)
+    (mobile_docs / "delivery_evidence.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    (mobile_docs / "segunda_entrega.md").write_text(segunda_entrega_text, encoding="utf-8")
+    mobile_msg = f", {mobile_tests['passed']} móvil" if mobile_tests is not None else ""
+    print(f"Evidencia guardada: {python_tests['passed']} Python, {web_tests['passed']} web{mobile_msg}; {sum(row['sample_count'] for row in rows)} tiempos piloto; {len(commits)} commits.")
 
 
 if __name__ == "__main__":
