@@ -1,0 +1,923 @@
+{
+  "schema_version": 1,
+  "kind": "canonical_memory_profile_tracemalloc",
+  "generated_at_utc": "2026-12-06T03:46:50.950532+00:00",
+  "protocol": {
+    "tool": "tracemalloc (stdlib Python)",
+    "metric": "peak allocated bytes (get_traced_memory()[1])",
+    "instances_per_size": 3,
+    "seed": 12345,
+    "gc_before_sample": true,
+    "scope": "Estructura aislada (|V| inserciones) y núcleo de Dijkstra sin validación ni reconstrucción de caminos"
+  },
+  "environment": {
+    "python": "3.12.8",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64"
+  },
+  "profiles": {
+    "sparse": {
+      "profile": "sparse",
+      "scales": [
+        100,
+        500,
+        1000,
+        2500,
+        5000
+      ],
+      "data": {
+        "binary_heap": [
+          {
+            "nodes": 100,
+            "edges": 400.0,
+            "instance_seeds": [
+              15445,
+              15446,
+              15447
+            ],
+            "solver_peak_bytes_median": 29516.0,
+            "solver_peak_kib_median": 28.82,
+            "solver_bytes_per_node": 295.16,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 13112.0,
+            "structure_peak_kib_median": 12.8,
+            "structure_bytes_per_node": 131.12,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              29524,
+              29460,
+              29516
+            ],
+            "structure_samples_bytes": [
+              13176,
+              13112,
+              13096
+            ]
+          },
+          {
+            "nodes": 500,
+            "edges": 2000.0,
+            "instance_seeds": [
+              27845,
+              27846,
+              27847
+            ],
+            "solver_peak_bytes_median": 122820.0,
+            "solver_peak_kib_median": 119.94,
+            "solver_bytes_per_node": 245.64,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 64704.0,
+            "structure_peak_kib_median": 63.19,
+            "structure_bytes_per_node": 129.41,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              122820,
+              122588,
+              122884
+            ],
+            "structure_samples_bytes": [
+              64728,
+              64704,
+              64688
+            ]
+          },
+          {
+            "nodes": 1000,
+            "edges": 4000.0,
+            "instance_seeds": [
+              43345,
+              43346,
+              43347
+            ],
+            "solver_peak_bytes_median": 215292.0,
+            "solver_peak_kib_median": 210.25,
+            "solver_bytes_per_node": 215.29,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 136304.0,
+            "structure_peak_kib_median": 133.11,
+            "structure_bytes_per_node": 136.3,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              215292,
+              215440,
+              215168
+            ],
+            "structure_samples_bytes": [
+              136320,
+              136304,
+              136280
+            ]
+          },
+          {
+            "nodes": 2500,
+            "edges": 10000.0,
+            "instance_seeds": [
+              89845,
+              89846,
+              89847
+            ],
+            "solver_peak_bytes_median": 557292.0,
+            "solver_peak_kib_median": 544.23,
+            "solver_bytes_per_node": 222.92,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 335864.0,
+            "structure_peak_kib_median": 327.99,
+            "structure_bytes_per_node": 134.35,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              557064,
+              557660,
+              557292
+            ],
+            "structure_samples_bytes": [
+              335880,
+              335864,
+              335848
+            ]
+          },
+          {
+            "nodes": 5000,
+            "edges": 20000.0,
+            "instance_seeds": [
+              167345,
+              167346,
+              167347
+            ],
+            "solver_peak_bytes_median": 1205260.0,
+            "solver_peak_kib_median": 1177.01,
+            "solver_bytes_per_node": 241.05,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 679056.0,
+            "structure_peak_kib_median": 663.14,
+            "structure_bytes_per_node": 135.81,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              1205260,
+              1205164,
+              1205260
+            ],
+            "structure_samples_bytes": [
+              679056,
+              679056,
+              679056
+            ]
+          }
+        ],
+        "4ary_heap": [
+          {
+            "nodes": 100,
+            "edges": 400.0,
+            "instance_seeds": [
+              15445,
+              15446,
+              15447
+            ],
+            "solver_peak_bytes_median": 29682.0,
+            "solver_peak_kib_median": 28.99,
+            "solver_bytes_per_node": 296.82,
+            "solver_ratio_vs_binary": 1.006,
+            "structure_peak_bytes_median": 13224.0,
+            "structure_peak_kib_median": 12.91,
+            "structure_bytes_per_node": 132.24,
+            "structure_ratio_vs_binary": 1.009,
+            "solver_samples_bytes": [
+              29690,
+              29626,
+              29682
+            ],
+            "structure_samples_bytes": [
+              13240,
+              13224,
+              13208
+            ]
+          },
+          {
+            "nodes": 500,
+            "edges": 2000.0,
+            "instance_seeds": [
+              27845,
+              27846,
+              27847
+            ],
+            "solver_peak_bytes_median": 122986.0,
+            "solver_peak_kib_median": 120.1,
+            "solver_bytes_per_node": 245.97,
+            "solver_ratio_vs_binary": 1.001,
+            "structure_peak_bytes_median": 65820.0,
+            "structure_peak_kib_median": 64.28,
+            "structure_bytes_per_node": 131.64,
+            "structure_ratio_vs_binary": 1.017,
+            "solver_samples_bytes": [
+              122986,
+              122754,
+              123050
+            ],
+            "structure_samples_bytes": [
+              65844,
+              65820,
+              65804
+            ]
+          },
+          {
+            "nodes": 1000,
+            "edges": 4000.0,
+            "instance_seeds": [
+              43345,
+              43346,
+              43347
+            ],
+            "solver_peak_bytes_median": 216322.0,
+            "solver_peak_kib_median": 211.25,
+            "solver_bytes_per_node": 216.32,
+            "solver_ratio_vs_binary": 1.005,
+            "structure_peak_bytes_median": 139388.0,
+            "structure_peak_kib_median": 136.12,
+            "structure_bytes_per_node": 139.39,
+            "structure_ratio_vs_binary": 1.023,
+            "solver_samples_bytes": [
+              216322,
+              216442,
+              216210
+            ],
+            "structure_samples_bytes": [
+              139404,
+              139388,
+              139364
+            ]
+          },
+          {
+            "nodes": 2500,
+            "edges": 10000.0,
+            "instance_seeds": [
+              89845,
+              89846,
+              89847
+            ],
+            "solver_peak_bytes_median": 557914.0,
+            "solver_peak_kib_median": 544.84,
+            "solver_bytes_per_node": 223.17,
+            "solver_ratio_vs_binary": 1.001,
+            "structure_peak_bytes_median": 344980.0,
+            "structure_peak_kib_median": 336.89,
+            "structure_bytes_per_node": 137.99,
+            "structure_ratio_vs_binary": 1.027,
+            "solver_samples_bytes": [
+              557626,
+              558258,
+              557914
+            ],
+            "structure_samples_bytes": [
+              344996,
+              344980,
+              344964
+            ]
+          },
+          {
+            "nodes": 5000,
+            "edges": 20000.0,
+            "instance_seeds": [
+              167345,
+              167346,
+              167347
+            ],
+            "solver_peak_bytes_median": 1205394.0,
+            "solver_peak_kib_median": 1177.14,
+            "solver_bytes_per_node": 241.08,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 698196.0,
+            "structure_peak_kib_median": 681.83,
+            "structure_bytes_per_node": 139.64,
+            "structure_ratio_vs_binary": 1.028,
+            "solver_samples_bytes": [
+              1205394,
+              1205298,
+              1205394
+            ],
+            "structure_samples_bytes": [
+              698196,
+              698196,
+              698196
+            ]
+          }
+        ],
+        "fibonacci_heap": [
+          {
+            "nodes": 100,
+            "edges": 400.0,
+            "instance_seeds": [
+              15445,
+              15446,
+              15447
+            ],
+            "solver_peak_bytes_median": 33407.0,
+            "solver_peak_kib_median": 32.62,
+            "solver_bytes_per_node": 334.07,
+            "solver_ratio_vs_binary": 1.132,
+            "structure_peak_bytes_median": 15976.0,
+            "structure_peak_kib_median": 15.6,
+            "structure_bytes_per_node": 159.76,
+            "structure_ratio_vs_binary": 1.218,
+            "solver_samples_bytes": [
+              33415,
+              33351,
+              33407
+            ],
+            "structure_samples_bytes": [
+              15992,
+              15976,
+              15960
+            ]
+          },
+          {
+            "nodes": 500,
+            "edges": 2000.0,
+            "instance_seeds": [
+              27845,
+              27846,
+              27847
+            ],
+            "solver_peak_bytes_median": 140719.0,
+            "solver_peak_kib_median": 137.42,
+            "solver_bytes_per_node": 281.44,
+            "solver_ratio_vs_binary": 1.146,
+            "structure_peak_bytes_median": 73772.0,
+            "structure_peak_kib_median": 72.04,
+            "structure_bytes_per_node": 147.54,
+            "structure_ratio_vs_binary": 1.14,
+            "solver_samples_bytes": [
+              140719,
+              140487,
+              140783
+            ],
+            "structure_samples_bytes": [
+              73796,
+              73772,
+              73756
+            ]
+          },
+          {
+            "nodes": 1000,
+            "edges": 4000.0,
+            "instance_seeds": [
+              43345,
+              43346,
+              43347
+            ],
+            "solver_peak_bytes_median": 233679.0,
+            "solver_peak_kib_median": 228.2,
+            "solver_bytes_per_node": 233.68,
+            "solver_ratio_vs_binary": 1.085,
+            "structure_peak_bytes_median": 146700.0,
+            "structure_peak_kib_median": 143.26,
+            "structure_bytes_per_node": 146.7,
+            "structure_ratio_vs_binary": 1.076,
+            "solver_samples_bytes": [
+              233679,
+              233799,
+              233591
+            ],
+            "structure_samples_bytes": [
+              146716,
+              146700,
+              146676
+            ]
+          },
+          {
+            "nodes": 2500,
+            "edges": 10000.0,
+            "instance_seeds": [
+              89845,
+              89846,
+              89847
+            ],
+            "solver_peak_bytes_median": 614063.0,
+            "solver_peak_kib_median": 599.67,
+            "solver_bytes_per_node": 245.63,
+            "solver_ratio_vs_binary": 1.102,
+            "structure_peak_bytes_median": 352580.0,
+            "structure_peak_kib_median": 344.32,
+            "structure_bytes_per_node": 141.03,
+            "structure_ratio_vs_binary": 1.05,
+            "solver_samples_bytes": [
+              613791,
+              614423,
+              614063
+            ],
+            "structure_samples_bytes": [
+              352596,
+              352580,
+              352572
+            ]
+          },
+          {
+            "nodes": 5000,
+            "edges": 20000.0,
+            "instance_seeds": [
+              167345,
+              167346,
+              167347
+            ],
+            "solver_peak_bytes_median": 1568007.0,
+            "solver_peak_kib_median": 1531.26,
+            "solver_bytes_per_node": 313.6,
+            "solver_ratio_vs_binary": 1.301,
+            "structure_peak_bytes_median": 704460.0,
+            "structure_peak_kib_median": 687.95,
+            "structure_bytes_per_node": 140.89,
+            "structure_ratio_vs_binary": 1.037,
+            "solver_samples_bytes": [
+              1568007,
+              1567935,
+              1568007
+            ],
+            "structure_samples_bytes": [
+              704460,
+              704460,
+              704460
+            ]
+          }
+        ]
+      }
+    },
+    "dense": {
+      "profile": "dense",
+      "scales": [
+        50,
+        100,
+        200,
+        400,
+        800
+      ],
+      "data": {
+        "binary_heap": [
+          {
+            "nodes": 50,
+            "edges": 196.0,
+            "instance_seeds": [
+              23895,
+              23896,
+              23897
+            ],
+            "solver_peak_bytes_median": 12316.0,
+            "solver_peak_kib_median": 12.03,
+            "solver_bytes_per_node": 246.32,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 6656.0,
+            "structure_peak_kib_median": 6.5,
+            "structure_bytes_per_node": 133.12,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              12316,
+              12316,
+              12292
+            ],
+            "structure_samples_bytes": [
+              6656,
+              6656,
+              6656
+            ]
+          },
+          {
+            "nodes": 100,
+            "edges": 792.0,
+            "instance_seeds": [
+              25445,
+              25446,
+              25447
+            ],
+            "solver_peak_bytes_median": 29396.0,
+            "solver_peak_kib_median": 28.71,
+            "solver_bytes_per_node": 293.96,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 12912.0,
+            "structure_peak_kib_median": 12.61,
+            "structure_bytes_per_node": 129.12,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              29396,
+              29396,
+              29396
+            ],
+            "structure_samples_bytes": [
+              12912,
+              12912,
+              12912
+            ]
+          },
+          {
+            "nodes": 200,
+            "edges": 3184.0,
+            "instance_seeds": [
+              28545,
+              28546,
+              28547
+            ],
+            "solver_peak_bytes_median": 48428.0,
+            "solver_peak_kib_median": 47.29,
+            "solver_bytes_per_node": 242.14,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 25344.0,
+            "structure_peak_kib_median": 24.75,
+            "structure_bytes_per_node": 126.72,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              48452,
+              48428,
+              48404
+            ],
+            "structure_samples_bytes": [
+              25344,
+              25344,
+              25344
+            ]
+          },
+          {
+            "nodes": 400,
+            "edges": 12768.0,
+            "instance_seeds": [
+              34745,
+              34746,
+              34747
+            ],
+            "solver_peak_bytes_median": 114100.0,
+            "solver_peak_kib_median": 111.43,
+            "solver_bytes_per_node": 285.25,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 52800.0,
+            "structure_peak_kib_median": 51.56,
+            "structure_bytes_per_node": 132.0,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              114100,
+              114100,
+              114100
+            ],
+            "structure_samples_bytes": [
+              52800,
+              52800,
+              52800
+            ]
+          },
+          {
+            "nodes": 800,
+            "edges": 51136.0,
+            "instance_seeds": [
+              47145,
+              47146,
+              47147
+            ],
+            "solver_peak_bytes_median": 198196.0,
+            "solver_peak_kib_median": 193.55,
+            "solver_bytes_per_node": 247.75,
+            "solver_ratio_vs_binary": 1.0,
+            "structure_peak_bytes_median": 112688.0,
+            "structure_peak_kib_median": 110.05,
+            "structure_bytes_per_node": 140.86,
+            "structure_ratio_vs_binary": 1.0,
+            "solver_samples_bytes": [
+              198196,
+              198188,
+              198208
+            ],
+            "structure_samples_bytes": [
+              112688,
+              112688,
+              112688
+            ]
+          }
+        ],
+        "4ary_heap": [
+          {
+            "nodes": 50,
+            "edges": 196.0,
+            "instance_seeds": [
+              23895,
+              23896,
+              23897
+            ],
+            "solver_peak_bytes_median": 12442.0,
+            "solver_peak_kib_median": 12.15,
+            "solver_bytes_per_node": 248.84,
+            "solver_ratio_vs_binary": 1.01,
+            "structure_peak_bytes_median": 6792.0,
+            "structure_peak_kib_median": 6.63,
+            "structure_bytes_per_node": 135.84,
+            "structure_ratio_vs_binary": 1.02,
+            "solver_samples_bytes": [
+              12442,
+              12442,
+              12418
+            ],
+            "structure_samples_bytes": [
+              6792,
+              6792,
+              6792
+            ]
+          },
+          {
+            "nodes": 100,
+            "edges": 792.0,
+            "instance_seeds": [
+              25445,
+              25446,
+              25447
+            ],
+            "solver_peak_bytes_median": 29586.0,
+            "solver_peak_kib_median": 28.89,
+            "solver_bytes_per_node": 295.86,
+            "solver_ratio_vs_binary": 1.006,
+            "structure_peak_bytes_median": 13048.0,
+            "structure_peak_kib_median": 12.74,
+            "structure_bytes_per_node": 130.48,
+            "structure_ratio_vs_binary": 1.011,
+            "solver_samples_bytes": [
+              29586,
+              29586,
+              29586
+            ],
+            "structure_samples_bytes": [
+              13048,
+              13048,
+              13048
+            ]
+          },
+          {
+            "nodes": 200,
+            "edges": 3184.0,
+            "instance_seeds": [
+              28545,
+              28546,
+              28547
+            ],
+            "solver_peak_bytes_median": 48618.0,
+            "solver_peak_kib_median": 47.48,
+            "solver_bytes_per_node": 243.09,
+            "solver_ratio_vs_binary": 1.004,
+            "structure_peak_bytes_median": 25480.0,
+            "structure_peak_kib_median": 24.88,
+            "structure_bytes_per_node": 127.4,
+            "structure_ratio_vs_binary": 1.005,
+            "solver_samples_bytes": [
+              48642,
+              48618,
+              48594
+            ],
+            "structure_samples_bytes": [
+              25480,
+              25480,
+              25480
+            ]
+          },
+          {
+            "nodes": 400,
+            "edges": 12768.0,
+            "instance_seeds": [
+              34745,
+              34746,
+              34747
+            ],
+            "solver_peak_bytes_median": 114290.0,
+            "solver_peak_kib_median": 111.61,
+            "solver_bytes_per_node": 285.73,
+            "solver_ratio_vs_binary": 1.002,
+            "structure_peak_bytes_median": 53540.0,
+            "structure_peak_kib_median": 52.29,
+            "structure_bytes_per_node": 133.85,
+            "structure_ratio_vs_binary": 1.014,
+            "solver_samples_bytes": [
+              114290,
+              114290,
+              114290
+            ],
+            "structure_samples_bytes": [
+              53540,
+              53540,
+              53540
+            ]
+          },
+          {
+            "nodes": 800,
+            "edges": 51136.0,
+            "instance_seeds": [
+              47145,
+              47146,
+              47147
+            ],
+            "solver_peak_bytes_median": 198594.0,
+            "solver_peak_kib_median": 193.94,
+            "solver_bytes_per_node": 248.24,
+            "solver_ratio_vs_binary": 1.002,
+            "structure_peak_bytes_median": 114996.0,
+            "structure_peak_kib_median": 112.3,
+            "structure_bytes_per_node": 143.75,
+            "structure_ratio_vs_binary": 1.02,
+            "solver_samples_bytes": [
+              198594,
+              198594,
+              198594
+            ],
+            "structure_samples_bytes": [
+              114996,
+              114996,
+              114996
+            ]
+          }
+        ],
+        "fibonacci_heap": [
+          {
+            "nodes": 50,
+            "edges": 196.0,
+            "instance_seeds": [
+              23895,
+              23896,
+              23897
+            ],
+            "solver_peak_bytes_median": 14751.0,
+            "solver_peak_kib_median": 14.41,
+            "solver_bytes_per_node": 295.02,
+            "solver_ratio_vs_binary": 1.198,
+            "structure_peak_bytes_median": 8064.0,
+            "structure_peak_kib_median": 7.88,
+            "structure_bytes_per_node": 161.28,
+            "structure_ratio_vs_binary": 1.212,
+            "solver_samples_bytes": [
+              14751,
+              14751,
+              14727
+            ],
+            "structure_samples_bytes": [
+              8064,
+              8064,
+              8064
+            ]
+          },
+          {
+            "nodes": 100,
+            "edges": 792.0,
+            "instance_seeds": [
+              25445,
+              25446,
+              25447
+            ],
+            "solver_peak_bytes_median": 33319.0,
+            "solver_peak_kib_median": 32.54,
+            "solver_bytes_per_node": 333.19,
+            "solver_ratio_vs_binary": 1.133,
+            "structure_peak_bytes_median": 15808.0,
+            "structure_peak_kib_median": 15.44,
+            "structure_bytes_per_node": 158.08,
+            "structure_ratio_vs_binary": 1.224,
+            "solver_samples_bytes": [
+              33319,
+              33319,
+              33319
+            ],
+            "structure_samples_bytes": [
+              15808,
+              15808,
+              15808
+            ]
+          },
+          {
+            "nodes": 200,
+            "edges": 3184.0,
+            "instance_seeds": [
+              28545,
+              28546,
+              28547
+            ],
+            "solver_peak_bytes_median": 55071.0,
+            "solver_peak_kib_median": 53.78,
+            "solver_bytes_per_node": 275.36,
+            "solver_ratio_vs_binary": 1.137,
+            "structure_peak_bytes_median": 31056.0,
+            "structure_peak_kib_median": 30.33,
+            "structure_bytes_per_node": 155.28,
+            "structure_ratio_vs_binary": 1.225,
+            "solver_samples_bytes": [
+              55127,
+              55071,
+              55047
+            ],
+            "structure_samples_bytes": [
+              31056,
+              31056,
+              31056
+            ]
+          },
+          {
+            "nodes": 400,
+            "edges": 12768.0,
+            "instance_seeds": [
+              34745,
+              34746,
+              34747
+            ],
+            "solver_peak_bytes_median": 129319.0,
+            "solver_peak_kib_median": 126.29,
+            "solver_bytes_per_node": 323.3,
+            "solver_ratio_vs_binary": 1.133,
+            "structure_peak_bytes_median": 61660.0,
+            "structure_peak_kib_median": 60.21,
+            "structure_bytes_per_node": 154.15,
+            "structure_ratio_vs_binary": 1.168,
+            "solver_samples_bytes": [
+              129319,
+              129319,
+              129319
+            ],
+            "structure_samples_bytes": [
+              61660,
+              61660,
+              61660
+            ]
+          },
+          {
+            "nodes": 800,
+            "edges": 51136.0,
+            "instance_seeds": [
+              47145,
+              47146,
+              47147
+            ],
+            "solver_peak_bytes_median": 216311.0,
+            "solver_peak_kib_median": 211.24,
+            "solver_bytes_per_node": 270.39,
+            "solver_ratio_vs_binary": 1.091,
+            "structure_peak_bytes_median": 122636.0,
+            "structure_peak_kib_median": 119.76,
+            "structure_bytes_per_node": 153.29,
+            "structure_ratio_vs_binary": 1.088,
+            "solver_samples_bytes": [
+              216311,
+              216311,
+              216311
+            ],
+            "structure_samples_bytes": [
+              122636,
+              122636,
+              122636
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "osm_center": {
+    "name": "OSM Cusco Centro (1.5 km)",
+    "nodes": 891,
+    "edges": 2139,
+    "queues": {
+      "binary_heap": {
+        "solver_peak_bytes_median": 228524.0,
+        "solver_peak_kib_median": 223.17,
+        "solver_bytes_per_node": 256.48,
+        "solver_ratio_vs_binary": 1.0,
+        "structure_peak_bytes_median": 134212.0,
+        "structure_peak_kib_median": 131.07,
+        "structure_bytes_per_node": 150.63,
+        "structure_ratio_vs_binary": 1.0
+      },
+      "4ary_heap": {
+        "solver_peak_bytes_median": 229962.0,
+        "solver_peak_kib_median": 224.57,
+        "solver_bytes_per_node": 258.09,
+        "solver_ratio_vs_binary": 1.006,
+        "structure_peak_bytes_median": 137004.0,
+        "structure_peak_kib_median": 133.79,
+        "structure_bytes_per_node": 153.76,
+        "structure_ratio_vs_binary": 1.021
+      },
+      "fibonacci_heap": {
+        "solver_peak_bytes_median": 252591.0,
+        "solver_peak_kib_median": 246.67,
+        "solver_bytes_per_node": 283.49,
+        "solver_ratio_vs_binary": 1.105,
+        "structure_peak_bytes_median": 144356.0,
+        "structure_peak_kib_median": 140.97,
+        "structure_bytes_per_node": 162.02,
+        "structure_ratio_vs_binary": 1.076
+      }
+    }
+  },
+  "summary": {
+    "binary_heap": {
+      "label": "Binary Heap",
+      "median_structure_bytes_per_node": 132.56,
+      "median_structure_ratio_vs_binary": 1.0,
+      "median_solver_ratio_vs_binary": 1.0
+    },
+    "4ary_heap": {
+      "label": "4-ary Heap",
+      "median_structure_bytes_per_node": 134.84,
+      "median_structure_ratio_vs_binary": 1.018,
+      "median_solver_ratio_vs_binary": 1.003
+    },
+    "fibonacci_heap": {
+      "label": "Fibonacci Heap",
+      "median_structure_bytes_per_node": 153.72,
+      "median_structure_ratio_vs_binary": 1.154,
+      "median_solver_ratio_vs_binary": 1.133
+    }
+  }
+}
