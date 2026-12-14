@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-12T14:16:06.264902+00:00",
+  "generated_at_utc": "2026-12-14T20:31:45.143268+00:00",
   "git": {
-    "head": "adbaa59c9dc17c7255c35e8e13d9c516f734fb3c",
+    "head": "8c3af8c745b98f1b5c3fc92df5d1c665817d0dce",
     "branch": "main",
-    "dirty": true,
+    "dirty": false,
     "github_head": null,
     "github_checked_at": null
   },
   "tests": {
     "python": {
-      "passed": 347,
+      "passed": 380,
       "failed": 0,
       "skipped": 0,
-      "seconds": 46.17,
+      "seconds": 31.99,
       "modules": [
         {
           "name": "python.tests.test_a_star",
@@ -35,7 +35,13 @@
         },
         {
           "name": "python.tests.test_cli",
-          "passed": 25,
+          "passed": 28,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "python.tests.test_dary_specialized",
+          "passed": 15,
           "failed": 0,
           "skipped": 0
         },
@@ -88,6 +94,18 @@
           "skipped": 0
         },
         {
+          "name": "python.tests.test_memory_benchmark",
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "python.tests.test_model_validation",
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
           "name": "python.tests.test_osm_loader",
           "passed": 4,
           "failed": 0,
@@ -101,7 +119,7 @@
         },
         {
           "name": "python.tests.test_provider_keys",
-          "passed": 1,
+          "passed": 2,
           "failed": 0,
           "skipped": 0
         },
@@ -131,20 +149,31 @@
         },
         {
           "name": "python.tests.test_web_api",
-          "passed": 27,
+          "passed": 29,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "python.tests.test_web_api_perf",
+          "passed": 4,
           "failed": 0,
           "skipped": 0
         }
       ]
     },
     "web": {
-      "passed": 42,
+      "passed": 44,
       "failed": 0,
-      "total": 42
+      "total": 44
+    },
+    "mobile": {
+      "passed": 40,
+      "failed": 0,
+      "total": 40
     }
   },
   "pilot": {
-    "generated_at_utc": "2026-11-12T14:16:05.929185+00:00",
+    "generated_at_utc": "2026-12-14T20:31:44.767602+00:00",
     "protocol": {
       "clock": "time.perf_counter_ns",
       "gc": "desactivado durante cada muestra",
@@ -167,9 +196,9 @@
         "queue": "4ary_heap",
         "nodes": 30,
         "edges": 70,
-        "median_us": 250.75,
-        "q1_us": 247.875,
-        "q3_us": 255.7,
+        "median_us": 404.05,
+        "q1_us": 313.475,
+        "q3_us": 465.875,
         "sample_count": 10,
         "instance_seeds": [
           23275,
@@ -181,9 +210,9 @@
         "queue": "binary_heap",
         "nodes": 30,
         "edges": 70,
-        "median_us": 252.25,
-        "q1_us": 234.3,
-        "q3_us": 253.775,
+        "median_us": 337.95,
+        "q1_us": 298.55,
+        "q3_us": 412.5,
         "sample_count": 10,
         "instance_seeds": [
           23275,
@@ -195,9 +224,9 @@
         "queue": "fibonacci_heap",
         "nodes": 30,
         "edges": 70,
-        "median_us": 386.5,
-        "q1_us": 378.1,
-        "q3_us": 388.7,
+        "median_us": 439.05,
+        "q1_us": 429.45,
+        "q3_us": 564.45,
         "sample_count": 10,
         "instance_seeds": [
           23275,
@@ -209,9 +238,9 @@
         "queue": "4ary_heap",
         "nodes": 60,
         "edges": 283,
-        "median_us": 585.55,
-        "q1_us": 575.225,
-        "q3_us": 601.825,
+        "median_us": 881.2,
+        "q1_us": 660.55,
+        "q3_us": 1047.9,
         "sample_count": 10,
         "instance_seeds": [
           24205,
@@ -223,9 +252,9 @@
         "queue": "binary_heap",
         "nodes": 60,
         "edges": 283,
-        "median_us": 605.7,
-        "q1_us": 592.875,
-        "q3_us": 625.925,
+        "median_us": 817.95,
+        "q1_us": 777.575,
+        "q3_us": 898.8,
         "sample_count": 10,
         "instance_seeds": [
           24205,
@@ -237,9 +266,9 @@
         "queue": "fibonacci_heap",
         "nodes": 60,
         "edges": 283,
-        "median_us": 973.2,
-        "q1_us": 960.275,
-        "q3_us": 988.325,
+        "median_us": 1350.0,
+        "q1_us": 1192.8,
+        "q3_us": 1487.175,
         "sample_count": 10,
         "instance_seeds": [
           24205,
@@ -251,9 +280,9 @@
         "queue": "4ary_heap",
         "nodes": 30,
         "edges": 120,
-        "median_us": 258.25,
-        "q1_us": 254.35,
-        "q3_us": 261.8,
+        "median_us": 483.6,
+        "q1_us": 453.575,
+        "q3_us": 518.475,
         "sample_count": 10,
         "instance_seeds": [
           13275,
@@ -265,9 +294,9 @@
         "queue": "binary_heap",
         "nodes": 30,
         "edges": 120,
-        "median_us": 266.85,
-        "q1_us": 262.05,
-        "q3_us": 271.8,
+        "median_us": 371.25,
+        "q1_us": 328.3,
+        "q3_us": 447.175,
         "sample_count": 10,
         "instance_seeds": [
           13275,
@@ -279,9 +308,9 @@
         "queue": "fibonacci_heap",
         "nodes": 30,
         "edges": 120,
-        "median_us": 397.1,
-        "q1_us": 389.225,
-        "q3_us": 399.9,
+        "median_us": 665.45,
+        "q1_us": 629.05,
+        "q3_us": 691.825,
         "sample_count": 10,
         "instance_seeds": [
           13275,
@@ -293,9 +322,9 @@
         "queue": "4ary_heap",
         "nodes": 100,
         "edges": 400,
-        "median_us": 973.5,
-        "q1_us": 961.475,
-        "q3_us": 1046.45,
+        "median_us": 1163.0,
+        "q1_us": 1112.325,
+        "q3_us": 1374.075,
         "sample_count": 10,
         "instance_seeds": [
           15445,
@@ -307,9 +336,9 @@
         "queue": "binary_heap",
         "nodes": 100,
         "edges": 400,
-        "median_us": 994.2,
-        "q1_us": 991.275,
-        "q3_us": 1000.6,
+        "median_us": 1281.25,
+        "q1_us": 1186.525,
+        "q3_us": 1576.425,
         "sample_count": 10,
         "instance_seeds": [
           15445,
@@ -321,9 +350,9 @@
         "queue": "fibonacci_heap",
         "nodes": 100,
         "edges": 400,
-        "median_us": 1616.95,
-        "q1_us": 1591.15,
-        "q3_us": 1653.625,
+        "median_us": 2104.7,
+        "q1_us": 1696.175,
+        "q3_us": 2437.9,
         "sample_count": 10,
         "instance_seeds": [
           15445,
@@ -335,22 +364,162 @@
   "contributors": [
     {
       "name": "ramaFRANKI",
-      "count": 70
+      "count": 80
     },
     {
       "name": "ramaAldo",
-      "count": 22
+      "count": 26
     },
     {
       "name": "RamaRomario",
-      "count": 19
+      "count": 22
     },
     {
       "name": "ramaYeni",
-      "count": 10
+      "count": 13
+    },
+    {
+      "name": "porroayeni",
+      "count": 1
+    },
+    {
+      "name": "RomarioLABS",
+      "count": 1
     }
   ],
   "commits": [
+    {
+      "hash": "8c3af8c745b98f1b5c3fc92df5d1c665817d0dce",
+      "date": "2026-12-07T18:32:01-05:00",
+      "author": "ramaFRANKI",
+      "subject": "build(release): compilar informe PDF final, sincronizar assets Web/Movil y bundle Pages"
+    },
+    {
+      "hash": "baea7e12acfdd251701542570fb0c735a23def60",
+      "date": "2026-12-14T14:58:55-05:00",
+      "author": "porroayeni",
+      "subject": "Merge pull request #4 from frankich99/ramaYeni"
+    },
+    {
+      "hash": "d2e64a57ed3f1c3e4446b772b14dd200e548529a",
+      "date": "2026-12-14T13:43:16-05:00",
+      "author": "ramaYeni",
+      "subject": "Merge remote-tracking branch 'origin/main' into ramaYeni"
+    },
+    {
+      "hash": "04cde33d3a31ab51f9983eef5c99f9849a1c907f",
+      "date": "2026-12-14T12:53:50-05:00",
+      "author": "ramaAldo",
+      "subject": "Merge pull request #3 from frankich99/ramaAldo"
+    },
+    {
+      "hash": "2ebc2682ace07c23e72da70f549d8d9628895f65",
+      "date": "2026-12-10T23:11:32-05:00",
+      "author": "RomarioLABS",
+      "subject": "Merge pull request #2 from frankich99/RamaRomario (Avance 10)"
+    },
+    {
+      "hash": "d096164c985cc76860bc55afd14541143d11494d",
+      "date": "2026-12-07T16:42:18-05:00",
+      "author": "ramaFRANKI",
+      "subject": "Merge branch 'ramaFRANKI' into main (Avance 8: API, Web/Movil y modelo formal)"
+    },
+    {
+      "hash": "1364f909a108723089658fdb261a4a348dc7afe2",
+      "date": "2026-12-07T16:19:33-05:00",
+      "author": "ramaAldo",
+      "subject": "docs(latex): actualizar formulacion, 464 pruebas, bibliografia APA y anexos de defensa (Av. 11)"
+    },
+    {
+      "hash": "9c33d28480ddec9e2f62ded91256abec86c55af7",
+      "date": "2026-12-07T15:44:17-05:00",
+      "author": "ramaAldo",
+      "subject": "fix(colab): sincronizar cuaderno Colab con consolidacion iterativa y limpiar README duplicado"
+    },
+    {
+      "hash": "66e7970ee3a0e4173ebf942eb69c94466a8ebf6e",
+      "date": "2026-12-07T15:11:52-05:00",
+      "author": "ramaAldo",
+      "subject": "fix(cli): corregir astar OSM/grid, agregar validate/verify multimodo y sanear 9/9 instancias"
+    },
+    {
+      "hash": "4747be2b4487381114c07c39c7ee5f8204bcdd76",
+      "date": "2026-12-07T14:33:09-05:00",
+      "author": "RamaRomario",
+      "subject": "docs(latex): consolidar metodologia experimental, validez, contraste cuantitativo y conclusiones (Av. 10)"
+    },
+    {
+      "hash": "b0ea67e3153b8c87865a892d49833a66d6d5e7ce",
+      "date": "2026-12-07T13:51:26-05:00",
+      "author": "RamaRomario",
+      "subject": "feat(benchmark): perfil espacial tracemalloc, pruebas de memoria y tablas APA 7"
+    },
+    {
+      "hash": "5065c7ea3f4154432187a98ba16aa3ddd1e557a0",
+      "date": "2026-12-07T13:12:48-05:00",
+      "author": "RamaRomario",
+      "subject": "fix(services): retirar claves embebidas en provider_keys y validar lectura de entorno"
+    },
+    {
+      "hash": "91ff6cddc46159457db4ccbfb0a4c12c47f74868",
+      "date": "2026-12-07T12:08:14-05:00",
+      "author": "ramaYeni",
+      "subject": "docs(latex): ampliar fundamentos, requisitos de tecnicas y pseudocodigo avanzado (Av. 9)"
+    },
+    {
+      "hash": "a2ab160708d290865d875498a36ed54550689601",
+      "date": "2026-12-07T11:24:37-05:00",
+      "author": "ramaYeni",
+      "subject": "test(heaps): agregar pruebas especializadas de aridad DAryHeap y tabla modelo-codigo"
+    },
+    {
+      "hash": "4efeb931331050a0d2e545af64c92ee925e53021",
+      "date": "2026-12-07T10:52:19-05:00",
+      "author": "ramaFRANKI",
+      "subject": "docs(latex): formalizar modelo computacional, instancia CUSCO-6 y TikZ (Av. 8)"
+    },
+    {
+      "hash": "6a1e78f5a6fb99fe6491c3f5ea8e348d592a796e",
+      "date": "2026-12-07T10:18:42-05:00",
+      "author": "ramaFRANKI",
+      "subject": "chore(repo): consolidar documentacion operativa en README, CI Node 22 y lanzador"
+    },
+    {
+      "hash": "0fcbfe74856f90a99c018ca3f88a79488e6d2363",
+      "date": "2026-12-07T09:47:11-05:00",
+      "author": "ramaFRANKI",
+      "subject": "feat(web,mobile): integrar perfil espacial en UI React y app Flutter standalone"
+    },
+    {
+      "hash": "a954bee8671c8878fd7eb1a59fe42f00c4889dc9",
+      "date": "2026-12-07T09:14:23-05:00",
+      "author": "ramaFRANKI",
+      "subject": "perf(api): cachear snapshots OSM por mtime, actualizar OpenAPI y pruebas API"
+    },
+    {
+      "hash": "f2edc401c652e735a53fd485e32d2acfb6fa7910",
+      "date": "2026-11-14T10:10:20-05:00",
+      "author": "ramaFRANKI",
+      "subject": "feat(mobile): agregar carpeta apk-mobile con instaladores directos v1.2 Pro y documentacion de instalacion"
+    },
+    {
+      "hash": "e8a899c4c3543c6affe068b96e0b504c1aed6110",
+      "date": "2026-11-14T09:00:31-05:00",
+      "author": "ramaFRANKI",
+      "subject": "feat(mobile): integrar aplicacion Rutas Cusco Pro v1.2 Pro, icono cusqueno, suite de 40 pruebas y documentacion maestra"
+    },
+    {
+      "hash": "7ba0e7c6574260b7188f549192faf1365d5268b9",
+      "date": "2026-11-14T07:06:27-05:00",
+      "author": "ramaFRANKI",
+      "subject": "docs(latex): corregir autores en bitacora, ajustar indices a negro y documentar ampliacion 1.5 vs 3 km con condiciones dinamicas"
+    },
+    {
+      "hash": "2984d33384dc665b9da7033e3a177ecd89ea55df",
+      "date": "2026-11-12T09:16:52-05:00",
+      "author": "ramaFRANKI",
+      "subject": "docs(evidence): actualizar bitacora de GitHub, evidencias JSON y normalizacion de ramas"
+    },
     {
       "hash": "adbaa59c9dc17c7255c35e8e13d9c516f734fb3c",
       "date": "2026-11-12T09:15:57-05:00",
@@ -1087,8 +1256,9 @@
     "python/src/algorithms/registry.py": "aa0c3d3092e33002279878c147ec1a2e970b9a8901060eee96fc9673f1db39d3",
     "python/src/benchmarks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "python/src/benchmarks/applied_analysis.py": "8a924ace040dcd8baf1a4570d87e974da30ed4f9bb4a3c14c1968cb153139d71",
-    "python/src/benchmarks/scalability_benchmark.py": "143796b09192608f0280536cf8be5f78cba6358047218fb0c7a6bed29bf84523",
-    "python/src/cli.py": "ad2c992f342f47b3953abd519b6e470d3134c2986b9f6497c5a12de7ad9d5a43",
+    "python/src/benchmarks/memory_benchmark.py": "20b56cc3a614b8080fdaf96e5eba10fce7e9f9614d2ec3da68bb02f19909348a",
+    "python/src/benchmarks/scalability_benchmark.py": "3dca969e447d05cae6180e4298f05fed74cbe6f5f644e3557ee727550f811065",
+    "python/src/cli.py": "02f04bdf70e44a69b45b620645e903bf3ab4ad61b0c09faa5f69e0c03e7bd5d2",
     "python/src/datastructures/__init__.py": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
     "python/src/datastructures/base.py": "1d90c273fd9f95e0980916e481120630f588a5cb7cb758f10bed319555ccd5e4",
     "python/src/datastructures/d_ary_heap.py": "e75d7d101ff4ec78a4f32e186cf712b08800400dfd52df2a3c4e7b2ffc061f30",
@@ -1096,7 +1266,7 @@
     "python/src/datastructures/indexed_min_heap.py": "1cd82f04a7d17d68d67f977d139da36addd56f82347ad816010199b2123e4894",
     "python/src/datastructures/registry.py": "f6a2a4ae087f5892d81ad28f0c16f7e02c8350f494ad5bcd5cd72414beb3d221",
     "python/src/generators/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "python/src/generators/instance_generator.py": "1ef5d7987c1f3d6fe46e68734bee1e9fe2e98623ef3a0fd61db1b713ec20ba50",
+    "python/src/generators/instance_generator.py": "2566d23b4258dd6a4f2789f889e0299ee634450fe7a325f51d72e0a911f7d711",
     "python/src/io/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "python/src/io/graph_io.py": "ddcdacb4f04a7ef84ba6caad234331c7c48693ecbfa8e6a9fd7625733cf35572",
     "python/src/io/osm_loader.py": "0914d47535f3419244bca625f0c68c9219aa1848c80dc558d6df54600b7c54ae",
@@ -1104,14 +1274,14 @@
     "python/src/models/__init__.py": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
     "python/src/models/cusco_network.py": "fae29feb81d952a84764f1ff2fd0fae9539c7790270577d866b93872144300f0",
     "python/src/services/__init__.py": "cc130ec97677a930c0fe5d5343b5a8fd9a40ea385e667245d69c35c7a2eadc57",
-    "python/src/services/provider_keys.py": "4a60db8877b2052a97ab0b4eefdee83106f443507514e1089d8e0197f8b3b570",
+    "python/src/services/provider_keys.py": "49d0a2d0e52ee8a1b1e879e600cd169815a2b862d70fa885bc4fe5e3d81ab410",
     "python/src/services/traffic.py": "d447f404a19dd5816309e9e14bac6966f7600633960353f08c1ebc87d4dacf98",
     "python/src/services/weather.py": "c50c534d55612f3eec6b69e0aa0e29d33acb171bb1bd9e29945dd685ecab6d5e",
     "python/src/utils/__init__.py": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
     "python/src/utils/cost_model.py": "61d0872aa6e0538617a93a4f7d7aead462e8220a3e86d1d222b74ca52494d772",
     "python/src/utils/latex_exporter.py": "dbfb7e615201eb8e172d71c61b771f6cc138dd60ba82c743c472ac75d08f059e",
     "python/src/utils/measurement.py": "e49ba8510a56ddf454f2135686e49978fbbd9d1bbdef12e8bcc64743df5da0d0",
-    "python/src/utils/presentation.py": "d4c963290599f4a48d753c6e0f84f83a66205058cc389d60cc93aa791a98b717",
+    "python/src/utils/presentation.py": "33687f1d598f3b68bb15a8976cd235a152677d3871e950b8d8525830c76fa9ea",
     "python/src/verification/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "python/src/verification/certificate.py": "154b4f60a041973d132d68963da0ee0359181ed617e1eeacae9e742476cf8369",
     "python/src/visualization/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1121,30 +1291,34 @@
     "python/tests/test_a_star.py": "7c1fa2ed4c8479d15eb6aef1b1fa39c7c3487ce0866c63dc3c8a465719b3e9a7",
     "python/tests/test_applied_analysis.py": "aab051f9d90bc778ca13b80134c64e0bd1b2bead8766259dae532e26efb47c39",
     "python/tests/test_benchmark_protocol.py": "61209319a1527041cfb5f02a9cdd4a2b462c046d4de5a4d448c9dbca6d89101d",
-    "python/tests/test_cli.py": "c319870d1ece011a8e111ea536c9252a84abd7d466287c11607b3cb41cb44c94",
+    "python/tests/test_cli.py": "5a1fcd417baf8dead536d6bce9eced24acb32a6e399ac2dd9ce9068acd995a6b",
+    "python/tests/test_dary_specialized.py": "d0d27b456414614e6b775a5b2edd1d2e2455446813e272b20d05a521adf1a65a",
     "python/tests/test_delivery_pipeline.py": "bf5e20b848a97c0efd2e32b5bba5b567b651abd6efca46623bef5c88ebe65a5c",
     "python/tests/test_delivery_report.py": "6e7636d3a5040cbd0a3f612fe770571b0520580d9b4224de2ccd9c808fb9f9d5",
     "python/tests/test_dijkstra.py": "68c91c8f9a056780d82588b6477ec3c86bffbf7bb3ad79b1877810629bd27af9",
     "python/tests/test_dijkstra_manual.py": "492f063400c8c4f136e9e1a04acb2940262bdac30469de4b49c5a3cde483bd82",
     "python/tests/test_equivalence.py": "a32f73c10570d98992a8098fd3f477b4d92d4c1bd3c13a051451009a2db82a59",
+    "python/tests/test_memory_benchmark.py": "d267face7f186f1a9ad32557c74b4a2bbb6799dd5014e413c82c1b37e3c62d39",
+    "python/tests/test_model_validation.py": "23b902f7047e77c329ac3ed78e86c14c86e05b7f43f6a7e25860a440d75a2c77",
     "python/tests/test_osm_loader.py": "51dc7eca812466faf8fac1a2708bd420058d2c2a46d724e1ba8ce91af9830c1f",
     "python/tests/test_priority_queues.py": "71c2bc9b5dac6178b9c39e5093859310dac49da67b528baabec54d69f6faf7b9",
-    "python/tests/test_provider_keys.py": "52b6b93f86833361dd1a0c9142be7236dc30a61d22125c644fdfcc1ecd7094c6",
+    "python/tests/test_provider_keys.py": "cace7c6388c9249f8e82a18daebdcdda3a0370344a90f165619416b4671535ff",
     "python/tests/test_runtime_deploy.py": "36a4e66988312e939ef22635ba5cd1ba7a19babf0f1e21c7d40c0336e632aba6",
     "python/tests/test_traffic.py": "d6c3932be17ff8b2ed0bb8be2fcebad6ef136987e031fe54c01987a0cbbd4aee",
     "python/tests/test_validation_io.py": "82a8a3309b65abd464827a6fad49305fee31c5524d7b74159dd25b7e1f426558",
     "python/tests/test_weather.py": "6b09bce81b078975c5e7b778109abc6276618498ac4a0a6b79d9644f72de0d41",
     "python/tests/test_web_api.py": "62953fa0daa5c7bebfca60296b009dc53ad073c0dfea77f68814e1aa8a1fb873",
-    "web/src/api.ts": "b5cef32947f420d3df03cbb2127db262ac3515f78c1cd6adc06fe8a468418814",
-    "web/src/clientFallback.ts": "697661ba84eca67e1e553c2b05c7f4794ba24a5b7e3febaccbf6ef9258d61faa",
-    "web/src/ComplexityTable.tsx": "812cde1a9b3051b72fe4041d977675d9d0f58ef040d7df8fc7a9b37be3b5fdc5",
-    "web/src/EvidencePage.tsx": "65587e5dc1292bbadbdc3dd6852f5be59c70bb58926586806369e13652f05f4f",
+    "python/tests/test_web_api_perf.py": "1ec2262589a2607bef9db71a79db62d35fdf858aa3303839984348081c50769f",
+    "web/src/api.ts": "a692f368d3f2e9d1c1e5a859d06dcb0184c740a4b0bb2d8cb07cdeb36b36e842",
+    "web/src/clientFallback.ts": "a2514a9d84844e2f202faf58c2734d6dedd88a7daf2cdbd3bbdabf84e7b70d82",
+    "web/src/ComplexityTable.tsx": "4b56bb20503d0e4c09c67c6eb7e91e85f7fd6498b16216cd2a1762da1b962d4a",
+    "web/src/EvidencePage.tsx": "698de091460c512d0dd21559c3a30387c2a5a13acafcd35beab27705f0566122",
     "web/src/experimentInput.ts": "1647b32c9c22a5e81cbf03da33bb427cfe071a9b50c9f6ab6092b7b27a90a00f",
     "web/src/format.ts": "93b1f857984bb050f54d3a47095554f1588550eac1d101a68a6755f4ae323f0b",
     "web/src/GraphView.tsx": "abfc33a1d5734ac9d4e5f24b3d61ccf590ee100ccda28c2ad62b097a5c57537e",
     "web/src/InstanceGenerator.tsx": "67677444c61591ade519f7d4b6868b03a65b21dd0432058869d080237a6c59d4",
-    "web/src/localSettings.ts": "d26451d6336200c73f090809375f8e4e9d1934bad311456c59f7502509dae4d6",
-    "web/src/main.tsx": "cd29e8f7559281207095e6d7df39328f0a966760a3aa85367171feee928309ed",
+    "web/src/localSettings.ts": "a2b7fc3f68574561345d821ec47eb298d1a657f7590302ac7d5165444dbe863d",
+    "web/src/main.tsx": "5a3baab03468c9352bc3eed6e254e3410baae49aad098c5fb19b7d92aa5d5115",
     "web/src/style.css": "9d6b1bfd0f6cd03fbb5beef7966ba82f1fd72ea5dcfdef166725896dd292e675",
     "web/src/TrafficReading.tsx": "1dcaadf1182995767a66708208c553642fd1dac744b56ab03a6366ed9e82467f",
     "web/src/vite-env.d.ts": "f1f4b49a6b306663b424a59c59f018fc5e7d0abdcd260940447ba10dacb86b88",
@@ -1153,6 +1327,61 @@
     "web/tests/evidence.test.tsx": "7cf8339e4a270db48620ac055c17b4e05a889506444f0aa11b6e79123f8378cd",
     "web/tests/experimentInput.test.ts": "5d84e02a3eeab6906b49412d077f9fcb6beebfd54f844888d06e458e630afa12",
     "web/tests/fallback.test.ts": "4bf41936727f457b3c811a1ac106a98f2d3b571eb64f46eaf1deac10750bee61",
-    "web/tests/setup.ts": "1b32a82cb1d6a83205ae927108abc190030707bbf31f4e4e0353c868562b70d3"
+    "web/tests/setup.ts": "1b32a82cb1d6a83205ae927108abc190030707bbf31f4e4e0353c868562b70d3",
+    "mobile/lib/app/app_shell.dart": "39162c22d33c88528d4567f6f15350005da048b40eb8b1cf2ed2e3fa50b7c533",
+    "mobile/lib/app/router.dart": "30916bd19d0b796d8a48251559453cdfb1bf8854c0fca437f819eba10fb8f2d6",
+    "mobile/lib/core/config/app_config.dart": "ae46b86f4485cbe6995ad8253f37f182df8cca19b43d8a60815e7701a1a1c277",
+    "mobile/lib/core/network/api_client.dart": "0bb4cfc9175a14862096b7068608410c3caebc5ab9dc600fa8b97bdd7d4c6334",
+    "mobile/lib/core/network/api_exception.dart": "df72152803927416ff1f84725983625b36c2d379de38722b516af1cc4710189e",
+    "mobile/lib/core/network/request_guard.dart": "1e8ce282fa67c5d22f990cc9b6829aa489229cb684c14a9922e4ffb21a4888ae",
+    "mobile/lib/core/services/device_files_service.dart": "68254db93ae7e747a54896d67c04bf19d4deff820f40b7413771fdf0daca5659",
+    "mobile/lib/core/services/location_service.dart": "86f8418ef33907259e96adb8d0d33cf7421dfdc686629a3d06c69d18875916f2",
+    "mobile/lib/core/theme/app_theme.dart": "c826460433ca146da5d9797d704daacb8805cb3192a5ebf51606816e1cd07daf",
+    "mobile/lib/core/widgets/app_select_field.dart": "5dd51175f87b5e5e81263b775cbca249fd1856a8a0d059b02f829c8f1f70e57b",
+    "mobile/lib/core/widgets/responsive_data_view.dart": "f5b8e95e6061f56412c542f84d0f88a94a7a1c203ce9908078c094d7029d0ed3",
+    "mobile/lib/core/widgets/state_views.dart": "0fbadd87d2f66e716cfac65f6d2264489f39e891863584637023d155cd72968b",
+    "mobile/lib/data/examples/example_catalog.dart": "986539b18deb09f7ea996bcef50336287832beee1f6b7540ec33cb408cc56eca",
+    "mobile/lib/data/local/app_database.dart": "22ba49a180dc5526654d4a338f78356b68d975add376a4cdccb8d719cbfdd2ca",
+    "mobile/lib/data/models/analysis_models.dart": "b7870027544ebc8c3c33b64740fd6ded6a2b4bcfdb16c09944804bef6a39785b",
+    "mobile/lib/data/models/catalog_models.dart": "47d7ca1547ebbf5c172d1a8f12fa0e42ca4e693bf11d8787b1114713975cfde8",
+    "mobile/lib/data/models/editable_graph.dart": "af4b3b63fd57def86b871bdab7230e28ff816a10773d16961ae3d423a2cc727e",
+    "mobile/lib/data/models/evidence_models.dart": "80b3f141364ba79305b1b430ff828d6246615e36917bbd99799d01c9a4202fa4",
+    "mobile/lib/data/models/instance_models.dart": "cc91997a4ffd25d8324864ec8e86044f1f14f8171d57cf567ff9439643dbd155",
+    "mobile/lib/data/models/route_models.dart": "a7eb3292b2d86438f6def3e7c863d587f094f6f655c76d7333941dde2ed1e60e",
+    "mobile/lib/data/models/version_info.dart": "4ff1de38821efeeac0c7187ebcf4e58d1941a4a1343772994b0ee1acb2a9010e",
+    "mobile/lib/data/repositories/analysis_repository.dart": "5eb5bd81d76754ae5022e7396bf0d691fb11304bb0b827c40269ddb6e8aa35ea",
+    "mobile/lib/data/repositories/conditions_repository.dart": "2fd66fa1722eb8b26cb60ab681cacd85d43f63e87ba38118efc4fc49228a30ef",
+    "mobile/lib/data/repositories/docs_repository.dart": "5f464794ce5f840b924cbcdcb51a3a020ea5a28966df3688384ef96f880e797c",
+    "mobile/lib/data/repositories/instance_repository.dart": "5f38fa7c35fddea5afb9025e29b3a64e5fb78d0f8e5da03c067bef2524ef16a6",
+    "mobile/lib/data/repositories/route_repository.dart": "252bf09ffbc6b827ab6f2b442ff8b51a8a41919bc42bf93072ac977c78d0bf78",
+    "mobile/lib/data/repositories/server_repository.dart": "cf3514a0f0935e7adc2073e58bdcb127deb3a1003836dd214bd9b1c399fa2bee",
+    "mobile/lib/data/repositories/settings_repository.dart": "6cb1c4517a3a268d08c8fee6672af4fc7c84e154ce4e85bce4536e6d4be3d2a4",
+    "mobile/lib/features/analysis/analysis_screen.dart": "9f74bab6f79b6e0a742ebca08bc00ae21438c6968536a270db051d2604c3c1a9",
+    "mobile/lib/features/analysis/widgets/benchmark_chart.dart": "a1283b858fe763f7c73e6fda37d63a44562d7f52d207bab70cf9c0560b198e70",
+    "mobile/lib/features/instances/instances_screen.dart": "2e7932bc7854717151f209aed24ecc6ff9dc84818454340018cf4e5af889f31f",
+    "mobile/lib/features/instances/widgets/editor_tab.dart": "239492c16ea441a0c4fe31a877463629aa9c20aeec0fcd69e2b2c76fca3be86c",
+    "mobile/lib/features/instances/widgets/examples_tab.dart": "d0aa4c747d87943465bacb0048ffb66fbc616c5a33c2b5ede5d92db327410378",
+    "mobile/lib/features/instances/widgets/import_generate_tab.dart": "3afe56becc002840db2f0f2e59aa1a0abc9df65a39b560450c4dccb40bc50688",
+    "mobile/lib/features/library/library_screen.dart": "2ae2e7b5f2c9ab106ea695c98b1c5f56f057ea4aa0522667aeca02901741caf2",
+    "mobile/lib/features/library/widgets/reference_sections.dart": "bbb2175d93db742d4c01d2d503183ba32702ff9ed279bbfe3aea03137cab39dd",
+    "mobile/lib/features/routes/routes_screen.dart": "b3332bcd00d1ebffcb8a7fb5e32d5a894fdba49993b1b917be10ed4553d4ba3e",
+    "mobile/lib/features/routes/widgets/conditions_panel.dart": "6ca8f80e8223f47725348ce6a7ebbfadd79e4cc7986f852430f078b600ae8dc9",
+    "mobile/lib/features/routes/widgets/cusco_map_view.dart": "b44e68221859aeb85a28e760c2b5b5eb420ee97bccc2227464bf1ab971d117fa",
+    "mobile/lib/features/routes/widgets/graph_canvas.dart": "e939f751d22100ada4e5080da64e91ddf932efcf854246e11f73b48a810f5b85",
+    "mobile/lib/features/routes/widgets/node_picker_sheet.dart": "5fa3e8a4f1a4f0db2e14612f5ce633e9898cd6007fa66ee73d5d2a193908bece",
+    "mobile/lib/features/settings/project_settings_screen.dart": "7d36b090901deb8c22cd9aa6e4727a0288d54440a2d2964a53b8613e67d25e90",
+    "mobile/lib/features/settings/widgets/about_app_section.dart": "07d574c9a749fa374aafd72609aaa1f8f4bf652760fb405ba2724e6454fe19f2",
+    "mobile/lib/main.dart": "c1916996dc30412af53d0f752db88f290484f980a1504bccb17e6c612bff19b0",
+    "mobile/test/about_app_section_test.dart": "238047d4e7b26e7d4a73f67444c607c4f63dac790dd96dcc8b04cbb63de7591e",
+    "mobile/test/analysis_and_conditions_test.dart": "01f016c0fb02b2646d929b98dd9d2c1a3266e1f652ae339daba6a1383077b61b",
+    "mobile/test/api_contract_test.dart": "f7975069757568e34009a754fbe69178b28e164bd22b1f9a37ead9100c564078",
+    "mobile/test/app_responsive_test.dart": "7176ce137121e5390ac4d2b9787a414ee83f923675552fc770aab2c5b75c5ac8",
+    "mobile/test/docs_and_equivalence_test.dart": "778b1a9c878bcb93b49a1b049a09c67c38ee7e5a37ec2117e5471694171e577a",
+    "mobile/test/editable_graph_and_examples_test.dart": "bd2fad9e00a0b48164c77828c70d0a4bedd358fd770b28cece5cf01835da1e2c",
+    "mobile/test/responsive_data_view_test.dart": "c3a3bbd9d80eafcd2c9144b97ad7defee3151d8497da654f93c0fa0317cce826",
+    "mobile/test/route_flow_test.dart": "101fe28c8076144b244e4f9ee6f33f42637fb3956eccbda841cb4553ddac99d1",
+    "mobile/test/server_repository_test.dart": "fff165dbd19c19cbc35db25d0bb393f97e7d9e416fc60f891e16d78b0816b2aa",
+    "mobile/test/settings_connection_test.dart": "8ffe20798c641b9f721d64b749556f5bebd8c3243c9ae1408fa7be689f5c6802",
+    "mobile/test/sqlite_persistence_test.dart": "dc981de1ee209b00dadf512c75df177a3b1ad069a0b05d84ff22cf8c49e9ae40"
   }
 }

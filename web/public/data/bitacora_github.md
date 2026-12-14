@@ -1,7 +1,7 @@
 # Bitácora de aportes verificables en GitHub
 
-Generada: 2026-11-12T14:16:06.264902+00:00.
-Rama `main`; base `adbaa59c9dc17c7255c35e8e13d9c516f734fb3c`. Incluye solo commits alcanzables desde esa base.
+Generada: 2026-12-14T20:31:45.143268+00:00.
+Rama `main`; base `8c3af8c745b98f1b5c3fc92df5d1c665817d0dce`. Incluye solo commits alcanzables desde esa base.
 HEAD remoto consultado: `no consultado`.
 
 La autoría de un commit no prueba dedicación, aprendizaje individual ni asistencia a reuniones. Los cambios se agrupan por rama de trabajo correspondiente. Las fechas son las declaradas en Git, no actas ni fechas de recepción.
@@ -10,15 +10,39 @@ La autoría de un commit no prueba dedicación, aprendizaje individual ni asiste
 
 | Rama | Commits |
 | --- | ---: |
-| ramaFRANKI | 70 |
-| ramaAldo | 22 |
-| RamaRomario | 19 |
-| ramaYeni | 10 |
+| ramaFRANKI | 80 |
+| ramaAldo | 26 |
+| RamaRomario | 22 |
+| ramaYeni | 13 |
+| porroayeni | 1 |
+| RomarioLABS | 1 |
 
 ## Cronología
 
 | Fecha del autor | Rama | Cambio | Evidencia |
 | --- | --- | --- | --- |
+| 2026-12-07T18:32:01-05:00 | ramaFRANKI | build(release): compilar informe PDF final, sincronizar assets Web/Movil y bundle Pages | [8c3af8c](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/8c3af8c745b98f1b5c3fc92df5d1c665817d0dce) |
+| 2026-12-14T14:58:55-05:00 | porroayeni | Merge pull request #4 from frankich99/ramaYeni | [baea7e1](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/baea7e12acfdd251701542570fb0c735a23def60) |
+| 2026-12-14T13:43:16-05:00 | ramaYeni | Merge remote-tracking branch 'origin/main' into ramaYeni | [d2e64a5](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/d2e64a57ed3f1c3e4446b772b14dd200e548529a) |
+| 2026-12-14T12:53:50-05:00 | ramaAldo | Merge pull request #3 from frankich99/ramaAldo | [04cde33](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/04cde33d3a31ab51f9983eef5c99f9849a1c907f) |
+| 2026-12-10T23:11:32-05:00 | RomarioLABS | Merge pull request #2 from frankich99/RamaRomario (Avance 10) | [2ebc268](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/2ebc2682ace07c23e72da70f549d8d9628895f65) |
+| 2026-12-07T16:42:18-05:00 | ramaFRANKI | Merge branch 'ramaFRANKI' into main (Avance 8: API, Web/Movil y modelo formal) | [d096164](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/d096164c985cc76860bc55afd14541143d11494d) |
+| 2026-12-07T16:19:33-05:00 | ramaAldo | docs(latex): actualizar formulacion, 464 pruebas, bibliografia APA y anexos de defensa (Av. 11) | [1364f90](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/1364f909a108723089658fdb261a4a348dc7afe2) |
+| 2026-12-07T15:44:17-05:00 | ramaAldo | fix(colab): sincronizar cuaderno Colab con consolidacion iterativa y limpiar README duplicado | [9c33d28](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/9c33d28480ddec9e2f62ded91256abec86c55af7) |
+| 2026-12-07T15:11:52-05:00 | ramaAldo | fix(cli): corregir astar OSM/grid, agregar validate/verify multimodo y sanear 9/9 instancias | [66e7970](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/66e7970ee3a0e4173ebf942eb69c94466a8ebf6e) |
+| 2026-12-07T14:33:09-05:00 | RamaRomario | docs(latex): consolidar metodologia experimental, validez, contraste cuantitativo y conclusiones (Av. 10) | [4747be2](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/4747be2b4487381114c07c39c7ee5f8204bcdd76) |
+| 2026-12-07T13:51:26-05:00 | RamaRomario | feat(benchmark): perfil espacial tracemalloc, pruebas de memoria y tablas APA 7 | [b0ea67e](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/b0ea67e3153b8c87865a892d49833a66d6d5e7ce) |
+| 2026-12-07T13:12:48-05:00 | RamaRomario | fix(services): retirar claves embebidas en provider_keys y validar lectura de entorno | [5065c7e](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/5065c7ea3f4154432187a98ba16aa3ddd1e557a0) |
+| 2026-12-07T12:08:14-05:00 | ramaYeni | docs(latex): ampliar fundamentos, requisitos de tecnicas y pseudocodigo avanzado (Av. 9) | [91ff6cd](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/91ff6cddc46159457db4ccbfb0a4c12c47f74868) |
+| 2026-12-07T11:24:37-05:00 | ramaYeni | test(heaps): agregar pruebas especializadas de aridad DAryHeap y tabla modelo-codigo | [a2ab160](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/a2ab160708d290865d875498a36ed54550689601) |
+| 2026-12-07T10:52:19-05:00 | ramaFRANKI | docs(latex): formalizar modelo computacional, instancia CUSCO-6 y TikZ (Av. 8) | [4efeb93](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/4efeb931331050a0d2e545af64c92ee925e53021) |
+| 2026-12-07T10:18:42-05:00 | ramaFRANKI | chore(repo): consolidar documentacion operativa en README, CI Node 22 y lanzador | [6a1e78f](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/6a1e78f5a6fb99fe6491c3f5ea8e348d592a796e) |
+| 2026-12-07T09:47:11-05:00 | ramaFRANKI | feat(web,mobile): integrar perfil espacial en UI React y app Flutter standalone | [0fcbfe7](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/0fcbfe74856f90a99c018ca3f88a79488e6d2363) |
+| 2026-12-07T09:14:23-05:00 | ramaFRANKI | perf(api): cachear snapshots OSM por mtime, actualizar OpenAPI y pruebas API | [a954bee](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/a954bee8671c8878fd7eb1a59fe42f00c4889dc9) |
+| 2026-11-14T10:10:20-05:00 | ramaFRANKI | feat(mobile): agregar carpeta apk-mobile con instaladores directos v1.2 Pro y documentacion de instalacion | [f2edc40](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/f2edc401c652e735a53fd485e32d2acfb6fa7910) |
+| 2026-11-14T09:00:31-05:00 | ramaFRANKI | feat(mobile): integrar aplicacion Rutas Cusco Pro v1.2 Pro, icono cusqueno, suite de 40 pruebas y documentacion maestra | [e8a899c](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/e8a899c4c3543c6affe068b96e0b504c1aed6110) |
+| 2026-11-14T07:06:27-05:00 | ramaFRANKI | docs(latex): corregir autores en bitacora, ajustar indices a negro y documentar ampliacion 1.5 vs 3 km con condiciones dinamicas | [7ba0e7c](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/7ba0e7c6574260b7188f549192faf1365d5268b9) |
+| 2026-11-12T09:16:52-05:00 | ramaFRANKI | docs(evidence): actualizar bitacora de GitHub, evidencias JSON y normalizacion de ramas | [2984d33](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/2984d33384dc665b9da7033e3a177ecd89ea55df) |
 | 2026-11-12T09:15:57-05:00 | ramaFRANKI | feat(mobile): incorporar cliente movil Flutter, contrato unificado de API y pruebas multiplataforma | [adbaa59](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/adbaa59c9dc17c7255c35e8e13d9c516f734fb3c) |
 | 2026-11-12T06:31:14-05:00 | ramaFRANKI | build(deploy): configurar despliegue unificado con Dockerfile y render.yaml | [3280038](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/3280038256c701bff368b5f8bc03de5e55785732) |
 | 2026-11-11T09:15:11-05:00 | ramaFRANKI | fix(tests): corregir selector de filtro en evidence.test para pase de Vitest | [0b7e9d9](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/0b7e9d955fdb5580da439f6846214363a7b0b766) |
@@ -141,10 +165,7 @@ La autoría de un commit no prueba dedicación, aprendizaje individual ni asiste
 | 2026-10-02T22:34:26-05:00 | ramaFRANKI | feat(core): arquitectura modular, modelo vial Cusco, IndexedMinHeap y algoritmo de Dijkstra | [24e526f](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/24e526f35ce7c02784d22d19d87490188843b400) |
 | 2026-10-02T22:33:47-05:00 | ramaFRANKI | chore: inicializar repositorio de investigacion | [41f6a3a](https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commit/41f6a3a714e44f4decb3cfa9fc5aa2a9a8c1da44) |
 
-## Correcciones de esta revisión (aún sin commit)
+## Alcance y verificación
 
-- Se retiran afirmaciones de cobertura al 100 %, superioridad universal y reducción fija de A*.
-- Se rechazan valores no finitos en el modelo; la calibración de A* deja de almacenar O(E) cocientes.
-- Se añaden referencia exhaustiva, flujo HTTP con semillas y pruebas de componentes web.
-- Se separan pruebas, piloto de revisión, banco histórico y contribuciones de Git.
-- Pendientes: actas y reflexiones individuales auténticas, instalación limpia, PDF recompilado y defensa.
+- Registro generado automáticamente desde el historial Git y los reportes de pruebas de Python, Web y Flutter (cuando se adjunta).
+- Mantiene separados los conteos de pruebas, el piloto de revisión, el banco histórico, el perfil de memoria con `tracemalloc` y el informe compilado en PDF.
