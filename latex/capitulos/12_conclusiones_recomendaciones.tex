@@ -6,8 +6,8 @@ El trabajo permite resumir los cuatro objetivos así:
 \begin{enumerate}
     \item \textbf{OE1 (Modelar):} Se implementaron dos ámbitos distintos: una instancia didáctica con pendientes supuestas y un \textit{snapshot} OSM sin pendientes medidas ni congestión por arista. El escenario climático escala de manera uniforme los tiempos base.
     \item \textbf{OE2 (Implementar):} Dijkstra utiliza tres colas intercambiables en Python; $A^*$ se evalúa aparte para la consulta punto a punto.
-    \item \textbf{OE3 (Verificar):} La suite documentada reúne 349 pruebas Python (complementadas por 44 pruebas web y 40 pruebas móviles Flutter). El banco compara las tres colas y NetworkX antes de medir, y certifica una solución por instancia; Bellman-Ford se usa en las pruebas independientes. La ejecución de la suite debe comprobarse en el entorno en que se presente el sistema.
-    \item \textbf{OE4 (Evaluar):} El banco conservado tiene 1,350 muestras temporales y diez escalas sintéticas. La consulta OSM añade 30 mediciones por cola para un par origen--destino. Los resultados no permiten extrapolar el orden de rendimiento a otras máquinas o redes.
+    \item \textbf{OE3 (Verificar):} La suite automatizada reúne 380 pruebas Python (incluyendo pruebas especializadas de aridad en \texttt{DAryHeap}, perfilado espacial \texttt{tracemalloc}, caché OSM y validación formal del modelo), 44 pruebas web y 40 pruebas móviles Flutter (464 pruebas aprobadas). El banco compara las tres colas y NetworkX antes de medir, y certifica una solución por instancia; Bellman-Ford se usa como oráculo independiente.
+    \item \textbf{OE4 (Evaluar):} El banco conservado tiene 1,350 muestras temporales en diez escalas sintéticas, 30 réplicas por cola en el caso OSM y un perfil espacial reproducible con \texttt{tracemalloc} (Binary 132.6~B/v, 4-ary 134.8~B/v, Fibonacci 153.7~B/v). Los resultados describen Python 3.12 y no se extrapolan sin repetir el experimento en otro lenguaje.
 \end{enumerate}
 
 \subsection*{Respuesta a las Preguntas de Investigación}
@@ -15,7 +15,7 @@ El trabajo permite resumir los cuatro objetivos así:
 El 4-ario registró la menor mediana en 7 de 10 escalas sintéticas; el binario, en 3 de 10 y en la consulta OSM (15.65 ms). Los IQR de ambos se solapan en todas las escalas y en OSM. Ni el tamaño por sí solo ni la cota asintótica permiten fijar un ganador general. No se midieron fallos de caché.
 
 \noindent\textbf{PI2. ¿Se traduce la ventaja asintótica del Fibonacci Heap en tiempo de pared?}\\[0.15cm]
-No en las escalas evaluadas con esta implementación Python. La mediana del Fibonacci Heap fue entre 1.05 y 1.59 veces la del binario. Con 5,000 vértices dispersos contó 19.5\% menos comparaciones de claves, pero eso no bastó para reducir el tiempo de cómputo. El origen exacto de la diferencia requiere perfilado adicional.
+No en las escalas evaluadas con esta implementación Python. La mediana temporal del Fibonacci Heap fue entre 1.05 y 1.59 veces la del binario y su memoria pico con \texttt{tracemalloc} fue 1.15$\times$ en cola aislada y hasta $+30.1\%$ en el solver con $|V|=5\,000$ (1\,531.3 frente a 1\,177.0~KiB). Con 5\,000 vértices dispersos contó 19.5\% menos comparaciones de claves, pero la sobrecarga de objetos enlazados en CPython superó esa reducción.
 
 \noindent\textbf{PI3. ¿Qué aportan la extensión $A^*$ y el análisis de sensibilidad climática?}\\[0.15cm]
 En el par OSM evaluado, $A^*$ expandió 7.2\% menos vértices y conservó el costo de ruta de Dijkstra. El factor climático uniforme aumentó el tiempo de viaje calculado un 6.91\% sin cambiar la ruta; no representa congestión observada por tramo.
@@ -25,7 +25,8 @@ Los tiempos observados dependen de la implementación, la instancia y el equipo 
 \begin{itemize}
     \item Un núcleo algorítmico desacoplado, modular y reproducible en Python 3.12 con tres colas intercambiables y extensión $A^*$.
     \item Un certificado de optimalidad que comprueba aristas y predecesores; su costo es $O(|V|+|E|+L)$ si también se verifican caminos explícitos de longitud total $L$.
-    \item Una suite de 349 pruebas unitarias y de integración en \texttt{python/tests/}, junto con 44 pruebas web en \texttt{web/tests/} y 40 pruebas móviles en \texttt{mobile/test/} (433 pruebas automatizadas en total).
+    \item Una suite de 380 pruebas unitarias, especializadas y de validación del modelo en \texttt{python/tests/}, junto con 44 pruebas web en \texttt{web/tests/} y 40 pruebas móviles en \texttt{mobile/test/} (464 pruebas automatizadas en total).
+    \item Un perfilado espacial reproducible con \texttt{tracemalloc} (\texttt{memory\_benchmark.py}) expuesto en la API REST, la interfaz web y la aplicación móvil.
     \item Una aplicación web React/TypeScript desplegada en GitHub Pages conectada a la API FastAPI (\texttt{v1.5.0}) en Render con visores MapLibre.
     \item Una aplicación móvil Flutter/Dart (\texttt{mobile/}) para Android (y estructura compatible con iOS) que consume el mismo contrato FastAPI, integra ejemplos, editor táctil, mapa/grafo, experimentos, documentación sin conexión y almacenamiento interno SQLite en el dispositivo.
 \end{itemize}
@@ -38,12 +39,22 @@ Los tiempos observados dependen de la implementación, la instancia y el equipo 
 \end{enumerate}
 
 \subsection*{Líneas de Trabajo Futuro y Posibles Extensiones}
+Conviene distinguir los ítems de cierre a corto plazo previos a la entrega del curso, verificados y consolidados en el Anexo~F (integración final de ramas, suites automatizadas multiplataforma, regeneración reproducible de tablas y entrega externa de fichas administrativas), de las extensiones técnicas a mediano y largo plazo posteriores a la asignatura, que requieren compiladores nativos, instrumentación de hardware o levantamiento de datos en campo:
 \begin{enumerate}
-    \item Repetir el banco con implementaciones en otros lenguajes y equipos para comprobar si se mantiene el orden de tiempos observado en Python.
-    \item Perfilar asignaciones y accesos a memoria, y medir fallos de caché con herramientas apropiadas antes de atribuirles una diferencia de rendimiento.
-    \item Calibrar coeficientes de impedancia meteorológica y congestión diferenciados por segmento vial a partir de aforos de tránsito en tiempo real en la ciudad del Cusco.
+    \item Repetir el banco con implementaciones nativas (por ejemplo, en C++ o Rust) y en otros equipos para comprobar si se mantiene el orden de tiempos observado en Python.
+    \item Medir contadores físicos de caché L1/L2/L3 mediante herramientas de hardware (\texttt{perf} en Linux) y evaluar inserción perezosa en consultas punto a punto e índices espaciales $k$-d para \textit{snapping}.
+    \item Calibrar coeficientes de impedancia meteorológica y congestión diferenciados por segmento vial a partir de aforos vehiculares en tiempo real en la ciudad del Cusco.
     \item Completar la compilación, firma y distribución de la variante iOS de \texttt{mobile/} en un entorno macOS con Xcode, además de pruebas de campo adicionales sobre teléfonos Android físicos mediante ADB.
 \end{enumerate}
 
-\subsection*{Lecciones Aprendidas}
-El análisis separa corrección, tiempo de cómputo y costo estimado de viaje. Los contadores de operaciones ayudan a interpretar los resultados, pero no reemplazan mediciones de memoria o caché. El aprendizaje de cada integrante requiere registros propios.
+\subsection*{Lecciones Técnicas}
+Separar explícitamente la formulación del modelo, el contrato de las colas, las pruebas de validación y las mediciones evitó atribuir propiedades del ejemplo didáctico a la red OSM real. Incorporar \texttt{tracemalloc} confirmó empíricamente el mayor costo espacial de los nodos enlazados de Fibonacci frente a los arreglos indexados, mientras que el caché de \textit{snapshots} en FastAPI mostró el valor de revisar cuellos de botella de E/S fuera del núcleo algorítmico.
+
+\subsection*{Reflexión de aprendizaje individual y necesidades futuras (AG\_C06)}
+Como cierre del proceso de aprendizaje autónomo del Grupo~5, cada integrante identifica lo aprendido durante el proyecto y el tema técnico que proyecta profundizar en etapas posteriores:
+\begin{itemize}
+    \item \textbf{Choquenaira Quispe, Noe Franklin:} Aprendí a desacoplar el motor de rutas (Dijkstra y $A^*$) de la carga de grafos OSM y a servirlo con una API FastAPI cacheada hacia interfaces React/MapLibre y Flutter/SQLite sin duplicar lógica algorítmica. Como siguiente paso, necesito profundizar en técnicas de aceleración sobre redes viales extensas (\textit{Contraction Hierarchies} y heurísticas ALT) y en el empaquetado nativo para iOS.
+    \item \textbf{Porroa Sivana, Yeni Ruth:} Aprendí a contrastar el análisis teórico de altura y ramificación de un montículo $d$-ario (\texttt{DAryHeap}) con pruebas de aridad y mediciones reales, además de documentar la correspondencia directa entre el modelo matemático y el código. A futuro, planeo profundizar en estructuras conscientes de la memoria caché y en la implementación de colas de prioridad en C++ para medir contadores físicos de rendimiento.
+    \item \textbf{Quispe Rimachi, Romario:} Aprendí a depurar invariantes delicados de listas circulares y cortes en cascada en \texttt{FibonacciHeap}, y a complementar los tiempos de ejecución con perfilado espacial en \texttt{tracemalloc} y escenarios dinámicos de clima y congestión. Como necesidad futura, busco profundizar en pruebas estadísticas no paramétricas para experimentos algorítmicos y en la calibración de velocidades urbanas con datos reales de tráfico en Cusco.
+    \item \textbf{Yaranga Achahui, Aldo:} Aprendí a diseñar suites de verificación reproducibles bajo el patrón AAA, combinar oráculos independientes con certificados de optimalidad en $O(|V|+|E|)$ y validar entradas fuera de dominio antes de ejecutar el solver. En adelante, planeo profundizar en pruebas basadas en propiedades (\textit{property-based testing}) y en automatización de verificación continua para software científico.
+\end{itemize}

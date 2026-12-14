@@ -57,7 +57,11 @@ Por escala y perfil se generan tres instancias con semillas fijas. Cada cola se 
         \item Tiempo de cómputo con reloj de pared, almacenado en microsegundos ($\mu$s) y expresado en milisegundos (ms) cuando se indica.
         \item Estadísticos de tendencia central y dispersión: Mediana e Intervalo Intercuartílico (IQR), seleccionados por su robustez frente a distribuciones asimétricas y ruido del sistema operativo.
         \item Conteo unívoco de primitivas algorítmicas: inserciones (\texttt{Insert}), extracciones (\texttt{Extract-Min}), decrementos efectivos de prioridad (\texttt{Decrease-Key}), intentos totales de relajación y comparaciones de clave ejecutadas.
+        \item Memoria pico asignada en el heap de Python (\texttt{tracemalloc}), reportada en KiB totales y en bytes por vértice (B/v) tanto para la cola aislada como para el núcleo de Dijkstra.
+        \item Calidad y exactitud de la solución: igualdad de costo mínimo y vector de distancias entre las tres colas, coincidencia exacta frente a los oráculos independientes NetworkX (\texttt{single\_source\_dijkstra\_path\_length}) y Bellman-Ford, y validez del certificado de optimalidad $O(|V|+|E|)$ (condiciones de relajación, árbol de predecesores y consistencia de caminos reconstruidos).
     \end{itemize}
+    \item \textbf{Variables controladas:} Semilla base fija (\texttt{12345}), exactamente el mismo grafo y los mismos pesos para las tres colas en cada instancia y réplica, dos ejecuciones de calentamiento descartadas en el banco sintético (tres en el caso OSM), recolector de basura (\texttt{gc}) desactivado durante cada muestra cronometrada, orden permutado reproducible de evaluación entre colas por instancia, y verificación previa frente a NetworkX y al certificado de optimalidad antes de cronometrar.
+    \item \textbf{Variables no controladas:} Planificador de hilos e interrupciones de Windows 11, frecuencia turbo dinámica (3.3--4.2 GHz) y comportamiento térmico del procesador AMD Ryzen 5 5600H, procesos y servicios en segundo plano del sistema operativo, fragmentación del asignador de memoria de CPython y estado previo de las cachés físicas L1/L2/L3 (no instrumentadas con contadores de hardware).
 \end{itemize}
 
 \subsection{Entorno Experimental Controlado e Instrumentación de Precisión}
@@ -66,21 +70,26 @@ El banco guardado registra Python y plataforma. La Tabla~\ref{tab:entorno} descr
 \begin{table}[H]
     \centering
     \fontsize{9.5}{11.5}\selectfont
+    \renewcommand{\arraystretch}{1.22}
+    \setlength{\tabcolsep}{10pt}
     \caption{Especificaciones del entorno experimental de medición}
     \label{tab:entorno}
     \begin{tabular}{@{}ll@{}}
         \toprule
         \textbf{Componente / Parámetro} & \textbf{Especificación Técnica} \\
         \midrule
-        Sistema Operativo & Microsoft Windows 11 Pro 64-bit (Build 10.0.26300) \\
-        Procesador (CPU) & AMD Ryzen 5 5600H @ 3.30 GHz (Turbo hasta 4.2 GHz) \\
+        Procesador (CPU) & AMD Ryzen 5 5600H @ 3.30~GHz (Turbo hasta 4.2~GHz) \\
         Configuración de núcleos & 6 núcleos físicos, 12 subprocesos lógicos \\
-        Jerarquía de Caché & L1: 384 KB, L2: 3 MB, L3: 16 MB compartida \\
-        Memoria RAM & 24 GB DDR4 @ 3200 MHz \\
-        Plataforma de Software & Python 3.12.8 (64-bit) \\
-        Frameworks Auxiliares & pytest 9.1.1, NetworkX 3.7, OSMnx 2.1.1 \\
+        Jerarquía de caché & L1: 384~KB, L2: 3~MB, L3: 16~MB compartida \\
+        Memoria RAM & 24~GB DDR4 @ 3200~MHz \\
+        \addlinespace[5pt]
+        Sistema operativo & Microsoft Windows 11 Pro 64-bit (Build 10.0.26300) \\
+        Intérprete principal & Python 3.12.8 (64-bit, CPython) \\
+        Bibliotecas auxiliares & \texttt{pytest} 9.1.1, \texttt{NetworkX} 3.7, \texttt{OSMnx} 2.1.1 \\
         \bottomrule
     \end{tabular}
+    \par\vspace{0.15cm}
+    \raggedright\fontsize{8.5}{10.5}\selectfont\textit{Nota.} Especificación del equipo empleado en el banco canónico (1\,350 muestras), perfilado \texttt{tracemalloc} y consulta OSM de Cusco.
 \end{table}
 
 \subsubsection{Protocolo de Aislamiento de Ruido y Precisión Temporal}
@@ -103,7 +112,7 @@ El par se seleccionó con una regla fija: el origen $s$ es el nodo más cercano 
 y se analizó la sensibilidad del trayecto bajo el factor meteorológico compuesto de Open-Meteo ($m_{\text{clima}} = 1.0691$).
 
 \subsection{Procedimiento Experimental Reproducible}
-El script siguiente conserva separadas la medición y la generación de tablas y figuras. Los tiempos guardados están en microsegundos; las tablas de la consulta OSM los expresan en milisegundos. El tiempo de viaje calculado para la ruta está en segundos y no mide la ejecución del programa.
+El script siguiente conserva separadas la medición y la generación de tablas y figuras. Los tiempos guardados están en microsegundos ($\mu$s); las tablas del banco canónico y la Tabla~\ref{tab:benchmark_osm} de la consulta OSM también los reportan en microsegundos ($\mu$s), mientras que en el análisis textual se resumen además en milisegundos (ms) para facilitar la lectura. El tiempo de viaje calculado para la ruta está en segundos y no mide la ejecución del programa.
 \begin{lstlisting}[language=bash, caption={Comando de reproducción de figuras y tablas científicas}]
 # Regeneración sin repetir mediciones (reutiliza los 1350 datos guardados en JSON):
 python python/scripts/reproduce_canonical.py --skip-benchmark --skip-applied
@@ -113,7 +122,7 @@ python python/scripts/reproduce_canonical.py
 \end{lstlisting}
 
 \subsection{Piloto de Verificación del Protocolo}
-El piloto guardado el 04/11/2026 verificó el protocolo en dos grafos de 100 vértices: uno disperso (400 aristas) y uno denso (792). Se usó una instancia por perfil, tres colas y tres mediciones por cola, con dos calentamientos previos: 18 muestras cronometradas. El script comprobó las distancias frente a NetworkX y el certificado antes de medir. \texttt{python/data/processed/pilot\_benchmark\_results.json} conserva muestras, semillas y estadísticos; la Figura~\ref{fig:piloto_mediciones} muestra esas muestras. El piloto se hizo \emph{después} del banco canónico fechado el 28/10/2026: comprueba que el procedimiento se puede repetir, pero sus tres mediciones por cola no bastan para decidir qué cola rinde mejor. La semilla reproduce los grafos, no el tiempo de reloj. Desde la raíz del repositorio:
+El piloto guardado el 04/11/2026 verificó el protocolo en dos grafos de 100 vértices: uno disperso (400 aristas) y uno denso (792). Se usó una instancia por perfil, tres colas y tres mediciones por cola, con dos calentamientos previos: 18 muestras cronometradas. El script comprobó las distancias frente a NetworkX y el certificado antes de medir. \path{python/data/processed/pilot_benchmark_results.json} conserva muestras, semillas y estadísticos; la Figura~\ref{fig:piloto_mediciones} muestra esas muestras. El piloto se hizo \emph{después} del banco canónico fechado el 28/10/2026: comprueba que el procedimiento se puede repetir, pero sus tres mediciones por cola no bastan para decidir qué cola rinde mejor. De manera complementaria, el 12/11/2026 se registró un segundo piloto de verificación en \path{python/data/processed/delivery_pilot.json} (revalidado en el cierre de auditoría del 07/12/2026) con 120 muestras cronometradas (2 perfiles, 2 escalas reducidas por perfil: $|V|\in\{30,100\}$ disperso y $|V|\in\{30,60\}$ denso, 2 instancias, 3 colas y 5 réplicas), empleado para auditar la cadena completa de generación, verificación y exportación antes del cierre. La semilla reproduce los grafos, no el tiempo de reloj. Desde la raíz del repositorio:
 \begin{lstlisting}[language=bash, caption={Reproducción del ensayo piloto y su figura}]
 python python/scripts/reproduce_pilot.py
 # Solo regenerar la figura sin repetir mediciones:
@@ -127,9 +136,23 @@ python python/scripts/reproduce_pilot.py --plot-only
     \label{fig:piloto_mediciones}
 \end{figure}
 
+\subsection{Protocolo de Perfilado Espacial (\texttt{tracemalloc})}
+\label{sec:protocolo_memoria}
+Para cubrir el análisis de complejidad espacial exigido por AG-C7.1 sin sobrescribir las 1\,350 muestras temporales históricas, se incorporó el módulo \path{python/src/benchmarks/memory_benchmark.py} y el script \path{python/scripts/reproduce_memory.py}. Empleando \texttt{tracemalloc} (biblioteca estándar de Python) y forzando \texttt{gc.collect()} antes de cada corrida, se registra el pico de memoria asignada (\texttt{get\_traced\_memory()[1]}) sobre exactamente las mismas diez escalas sintéticas (3 instancias por escala, semilla 12345) y sobre el recorte OSM de Cusco (891 vértices) en dos modos separados:
+\begin{enumerate}
+    \item \textbf{Estructura aislada:} inserción de los $|V|$ vértices en una cola limpia para aislar la sobrecarga de representación (\texttt{heap}+\texttt{pos} frente a \texttt{FibNode}+\texttt{nodes\_map}).
+    \item \textbf{Núcleo de Dijkstra:} ejecución completa de \texttt{dijkstra\_solver(..., validate=False, build\_paths=False)} para medir la memoria pico real durante las relajaciones y consolidaciones.
+\end{enumerate}
+\begin{lstlisting}[language=bash, caption={Reproducción del perfil espacial de colas con tracemalloc}]
+python python/scripts/reproduce_memory.py
+# Regenerar solo tabla y figura desde el JSON guardado:
+python python/scripts/reproduce_memory.py --plot-only
+\end{lstlisting}
+
 \subsection{Amenazas a la Validez}
 \begin{itemize}
-    \item \textbf{Validez interna:} El planificador y la frecuencia del procesador pueden alterar los tiempos. El calentamiento y la desactivación del GC reducen algunas fuentes de variación, pero no las eliminan. Mediana e IQR describen las muestras; no corrigen el ruido.
-    \item \textbf{Validez externa:} Las mediciones proceden de Python 3.12 en un procesador AMD Ryzen. No se puede extrapolar la diferencia observada a otros lenguajes o equipos sin repetir el experimento.
-    \item \textbf{Validez de conclusión:} El solapamiento de IQR describe dispersión, pero por sí solo no es una prueba de significación estadística ni de igualdad entre colas. No se midieron contadores físicos de caché ni consumo de memoria.
+    \item \textbf{Validez interna:} El planificador de Windows 11, los procesos en segundo plano y la frecuencia turbo del procesador pueden alterar los tiempos medidos. El calentamiento, la permutación de orden y la desactivación del GC reducen algunas fuentes de variación, pero no las eliminan; la mediana y el IQR resumen las muestras sin suprimir el ruido del sistema.
+    \item \textbf{Validez externa:} Las mediciones proceden de Python 3.12.8 en un procesador AMD Ryzen 5 5600H y de un único par origen-destino sobre el recorte OSM de Cusco. No se puede extrapolar el orden observado a implementaciones compiladas (C++/Rust), otros equipos ni a otros pares de consulta sin repetir el experimento.
+    \item \textbf{Validez de constructo:} Las métricas instrumentadas aproximan, pero no reemplazan, mediciones de nivel físico o urbano más finas: \texttt{tracemalloc} registra asignaciones en el heap del intérprete Python y no contadores físicos de caché L1/L2/L3 del procesador, mientras que el multiplicador climático uniforme ($m_{\text{clima}}$) evalúa sensibilidad de escenario y no modela congestión diferenciada calle por calle.
+    \item \textbf{Validez de conclusión:} El solapamiento de IQR describe dispersión empírica, pero por sí solo no sustituye una prueba formal de significación estadística (como Wilcoxon pareado) ni demuestra igualdad entre colas.
 \end{itemize}

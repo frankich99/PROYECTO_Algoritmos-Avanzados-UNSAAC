@@ -91,10 +91,20 @@ automáticamente por existir una fórmula.
   para decidir el rendimiento de las colas.
 - `python/data/processed/applied_results.json`: consulta OSM, tres colas,
   extensión A* y **solo** sensibilidad climática; no incluye tráfico.
+- `python/data/processed/memory_benchmark_results.json`: perfilado espacial
+  separado con `tracemalloc` (semilla `12345`, 3 instancias por escala en las
+  10 escalas sintéticas más el snapshot OSM Centro de 891 nodos y 2139
+  aristas), replicado en `data/`, `web/public/data/` y `mobile/assets/data/`.
+  Mide pico de memoria asignada en estructura aislada y núcleo de Dijkstra sin
+  alterar `benchmark_results.json`.
 - `python/scripts/reproduce_canonical.py`: genera tablas en `latex/tablas/` y
   figuras `benchmark_canonico.png`, `operaciones_canonicas.png` y
   `ruta_osm_cusco.png` en `latex/figuras/`. Las tres se insertan en la sección
   de resultados de `latex/main.tex`.
+- `python/scripts/reproduce_memory.py`: regenera
+  `memory_benchmark_results.json` (o reutiliza el archivo existente con
+  `--plot-only`), sincroniza sus copias publicables y exporta la tabla
+  `latex/tablas/memoria_colas.tex` y la figura `latex/figuras/memoria_colas.png`.
 - `colab/rutas_minimas_cusco.ipynb`: demostración pedagógica independiente; no
   es fuente de las cifras OSM ni del benchmark canónico.
 
@@ -121,7 +131,7 @@ siguiente; no se mantiene una segunda web ni una traza manual separada.
 
 ## Interfaz React y API nueva (05/11/2026)
 
-La aplicación de `web/` organiza el flujo en ocho vistas (`Rutas`, `Instancias`, `Comparar`, `Experimentos`, `Cobertura Cusco`, `Evidencias`, `Datos y método` y `Acerca de`) y consume `python/web_api.py`, mismo contrato previsto para la aplicación móvil en `mobile/`.
+La aplicación de `web/` organiza el flujo en ocho vistas (`Rutas`, `Instancias`, `Comparar`, `Experimentos`, `Cobertura Cusco`, `Evidencias`, `Datos y método` y `Acerca de`) y consume `python/web_api.py`, mismo contrato implementado por la aplicación móvil Android en Flutter (`mobile/`, Rutas Cusco Pro v1.2 Pro, con almacenamiento local SQLite y copias offline de evidencias y documentación).
 Reutiliza los solvers y snapshots; no modifica los JSON canónicos. Distingue
 costos físicos solo cuando las aristas tienen atributos viales: los grafos
 de pesos genéricos muestran «peso», sin inventar distancia ni tiempo. Para
@@ -147,4 +157,4 @@ nodos y 4753 aristas, con `coverage_reviewed: true`. No es todo Cusco ni una
 cobertura administrativa completa. `python/scripts/build_urban_snapshot.py`
 genera primero un pendiente, comprueba límites, distancia al centro,
 conectividad y rutas de muestra, y solo publica tras una segunda revisión.
-Instrucciones: [`web/README.md`](../web/README.md).
+Instrucciones: [`README.md`](../README.md).

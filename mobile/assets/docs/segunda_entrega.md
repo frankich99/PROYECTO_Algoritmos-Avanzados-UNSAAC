@@ -67,7 +67,7 @@ Banco canónico: disperso V = 100, 500, 1000, 2500, 5000; denso V = 50, 100, 200
 
 Piloto de esta revisión: disperso V = 30/100, denso V = 30/60, 2 instancias y 5 repeticiones por cola: 120 tiempos. Comprueba equivalencia contra NetworkX, certificados, reproducción del grafo y orden Q1 ≤ mediana ≤ Q3 antes de publicar. Es distinto del piloto histórico de 18 tiempos y no modifica ninguno de los dos bancos históricos.
 
-Medición: `perf_counter_ns`, microsegundos, GC desactivado durante cada muestra, orden de colas barajado por semilla. Solo solver con `validate=False`, `build_paths=False` y sin traza. I/O, construcción, validación, oráculos y gráficos quedan fuera. Registrar mediana, Q1/Q3, V/E, semillas, muestras y contadores. Mantener máquina/intérprete, grafo, pesos y origen iguales para las tres colas. Evitar cargas concurrentes. No se mide caché ni memoria máxima; no atribuir ventajas a caché sin instrumentación.
+Medición: `perf_counter_ns`, microsegundos, GC desactivado durante cada muestra, orden de colas barajado por semilla. Solo solver con `validate=False`, `build_paths=False` y sin traza. I/O, construcción, validación, oráculos y gráficos quedan fuera. Registrar mediana, Q1/Q3, V/E, semillas, muestras y contadores. Mantener máquina/intérprete, grafo, pesos y origen iguales para las tres colas. Evitar cargas concurrentes. El cronómetro del benchmark no mide caché de hardware ni memoria en paralelo para no distorsionar los tiempos; el pico de memoria asignada se perfila por separado con `tracemalloc` mediante `python/scripts/reproduce_memory.py` (`python/data/processed/memory_benchmark_results.json`), y no se deben atribuir ventajas a caché sin instrumentación específica.
 
 ## Complejidad temporal y espacial
 
@@ -95,5 +95,5 @@ Con E lineal, las extracciones y disminuciones de clave pesan en el costo; al cr
 - Se retiran la falsa cobertura «100 %», el 60 % fijo de A* y las explicaciones causales de caché sin medición.
 - Se añaden resultados de pruebas de componentes y referencia exhaustiva con semillas.
 - Se separan resultados reales de respaldos sintéticos: no se fabrican observaciones ni benchmarks en Pages.
-- La bitácora lista hashes reales. Parte del documento histórico `CONTROL_ENTREGA.md` cita hashes de otra historia; la fuente actual es `BITACORA_GITHUB.md`.
-- No se certifica instalación en máquina limpia, aprendizaje individual, reunión, defensa, recepción de entrega ni PDF actualizado. Deben aportarse o verificarse por el equipo/docente.
+- La bitácora lista hashes reales verificables del repositorio; la fuente actual es `docs/BITACORA_GITHUB.md`.
+- El informe compilado está disponible en `latex/main.pdf` (con copias en `web/public/data/informe_final_unsaac.pdf` y `mobile/assets/docs/informe_final_unsaac.pdf`); este documento no certifica instalación en máquina limpia, aprendizaje individual, actas de reunión, defensa ni recepción formal de la entrega, aspectos que deben verificarse por el equipo y el docente.

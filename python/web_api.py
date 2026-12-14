@@ -35,6 +35,7 @@ OSM = DATA / "cusco_osm_drive.json"
 URBAN = DATA / "cusco_urbano_drive.json"
 BENCHMARK = DATA / "benchmark_results.json"
 PILOT = DATA / "pilot_benchmark_results.json"
+MEMORY_BENCHMARK = DATA / "memory_benchmark_results.json"
 WEATHER = DATA / "weather_cusco.json"
 MAX_NODES, MAX_EDGES = 5000, 30000
 MAX_PAYLOAD_BYTES = 2_000_000
@@ -60,11 +61,28 @@ if _cors_origins:
     app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 
+_OSM_SNAPSHOT_CACHE: dict[tuple[str, int, int, str], GraphInstance] = {}
+
+
+def _load_cached_osm_snapshot(path: Path, metric: str) -> GraphInstance:
+    resolved = path.resolve()
+    stat = resolved.stat()
+    key = (str(resolved), stat.st_mtime_ns, stat.st_size, metric)
+    cached = _OSM_SNAPSHOT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    instance = load_osm_snapshot(resolved, metric=metric)
+    if len(_OSM_SNAPSHOT_CACHE) >= 8:
+        _OSM_SNAPSHOT_CACHE.clear()
+    _OSM_SNAPSHOT_CACHE[key] = instance
+    return instance
+
+
 def _urban_available() -> bool:
     if not URBAN.exists():
         return False
     try:
-        inst = load_osm_snapshot(URBAN, metric="time")
+        inst = _load_cached_osm_snapshot(URBAN, metric="time")
         return (inst.metadata.get("coverage_reviewed") is True
                 and inst.metadata.get("coordinate_kind") == "lon_lat_wgs84"
                 and bool(inst.metadata.get("place_query"))
@@ -422,7 +440,7 @@ def _instance(spec: InstanceSpec, metric: str) -> GraphInstance:
         path = OSM if spec.kind == "center" else URBAN
         if not path.exists() or (spec.kind == "urban" and not _urban_available()):
             raise InvalidInstanceError("La red solicitada no está disponible o sus límites aún no fueron revisados. Use la cobertura del centro.")
-        instance = load_osm_snapshot(path, metric=metric)
+        instance = _load_cached_osm_snapshot(path, metric=metric)
     elif spec.kind == "custom":
         if spec.data is None or len(json.dumps(spec.data, ensure_ascii=False).encode("utf-8")) > MAX_PAYLOAD_BYTES:
             raise InvalidInstanceError("Envíe una instancia JSON de hasta 2 MB.")
@@ -919,6 +937,13 @@ def route_solve(request: RouteRequest):
         raise _problem(exc) from exc
 
 
+@app.get("/api/v1/benchmarks/memory")
+def memory_benchmark():
+    if not MEMORY_BENCHMARK.exists():
+        raise HTTPException(404, "No existe el perfil de memoria.")
+    return json.loads(MEMORY_BENCHMARK.read_text(encoding="utf-8"))
+
+
 @app.get("/api/v1/benchmarks/{profile}", response_model=BenchmarkResponse)
 def benchmark(profile: Literal["sparse", "dense"]):
     if not BENCHMARK.exists():
@@ -1014,6 +1039,8 @@ if (WEB_DIST / "index.html").is_file() and (WEB_DIST / "assets").is_dir():
 
     @app.get("/{path:path}", include_in_schema=False)
     def web_spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Endpoint de API no encontrado.")
         candidate = (WEB_DIST / path).resolve()
         if candidate.is_file() and candidate.is_relative_to(WEB_DIST):
             return FileResponse(candidate)

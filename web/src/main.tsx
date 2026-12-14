@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import GraphView from './GraphView'
 import { api, apiUrl } from './api'
-import type { Benchmark, Catalog, Condition, Experiment, InstanceSpec, Metric, Pilot, Point, Preview, Queue, RouteResponse } from './api'
-import { DEFAULT_KEYS, emptyKeys, forgetKeys, forgetWeather, readKeys, readWeather, saveKeys, saveWeather } from './localSettings'
+import type { Benchmark, Catalog, Condition, Experiment, InstanceSpec, MemoryBenchmark, Metric, Pilot, Point, Preview, Queue, RouteResponse } from './api'
+import { emptyKeys, forgetKeys, forgetWeather, readKeys, readWeather, saveKeys, saveWeather } from './localSettings'
 import type { ProviderKeys } from './localSettings'
 import WeatherReading from './WeatherReading'
 import TrafficReading from './TrafficReading'
@@ -25,7 +25,7 @@ const team = [
     branch: 'ramaFRANKI',
     name: 'Noe Franklin Choquenaira Quispe',
     code: '133962',
-    work: 'Arquitectura Cliente-Servidor (FastAPI + React), algoritmo de Dijkstra y algoritmo A* consistente con heurística euclidiana admisible (D/V_max), montículo binario indexado, extracción y geoprocesamiento de redes OSM Cusco (Centro 891 nodos, Urbano 1938 nodos), snapping con Haversine, integración de clima (Open-Meteo / OpenWeatherMap) y tráfico (TomTom y horario en tiempo real con segundero), geolocalización GPS, mapas vectoriales MapLibre, visor interactivo de grafos SVG y redacción general del informe académico de 14 secciones.'
+    work: 'Arquitectura Cliente-Servidor (FastAPI + React) y cliente móvil Flutter (Rutas Cusco Pro v1.2 Pro con SQLite), algoritmo de Dijkstra y A* consistente con heurística euclidiana admisible, montículo binario indexado, extracción OSM Cusco (891 y 1938 nodos), snapping Haversine, caché de snapshots, mapas MapLibre y redacción del modelo computacional y arquitectura en el informe de 15 secciones.'
   },
   {
     part: 'Parte 2 (Pruebas Automatizadas & CLI)',
@@ -39,14 +39,14 @@ const team = [
     branch: 'ramaYeni',
     name: 'Yeni Ruth Porroa Sivana',
     code: '120893',
-    work: 'Implementación del montículo 4-ario indexado (D-ary Heap con d=4), análisis teórico-práctico de localidad de memoria y reducción de fallos de caché (L1/L2), y matriz formal de selección de colas de prioridad según densidad.'
+    work: 'Implementación del montículo 4-ario indexado (D-ary Heap con d=4), pruebas especializadas de invariantes y aridades, análisis de complejidad temporal y espacial, y matriz formal de selección de colas de prioridad según densidad.'
   },
   {
     part: 'Parte 4 (Fibonacci & Benchmark)',
     branch: 'RamaRomario',
     name: 'Romario Quispe Rimachi',
     code: '164257',
-    work: 'Implementación del montículo de Fibonacci indexado con operaciones amortizadas en O(1), calibración de la función de costo e impedancia vial urbana, y recolección estadística del benchmark canónico de escalabilidad (medianas, cuartiles Q1/Q3 e IQR).'
+    work: 'Implementación del montículo de Fibonacci indexado con operaciones amortizadas en O(1), calibración de la función de costo e impedancia vial urbana, benchmark canónico de tiempo (1350 muestras) y perfilado de memoria pico con tracemalloc.'
   },
 ] as const
 type Section = typeof menu[number]
@@ -69,12 +69,12 @@ function ProviderKeyInput({ provider, configured, value, onChange }: {
   const label = provider === 'tomtom' ? 'TomTom' : 'OpenWeatherMap'
   return <div className="provider-key">
     <p className="fineprint">{configured === undefined ? 'Comprobando las claves configuradas en el servidor…' :
-      configured ? `Clave ${label} configurada en el servidor y activa en la aplicación.` :
-        `Clave ${label} integrada por defecto en la aplicación.`}</p>
-    <label>{`Clave ${label} (preconfigurada)`}
-      <input type="password" maxLength={200} value={value} onChange={e => onChange(e.target.value)} autoComplete="off" placeholder="Clave integrada" />
+      configured ? `Clave ${label} configurada en el servidor. Puedes dejar este campo vacío o sobrescribirla localmente.` :
+        `Sin clave ${label} en el servidor. Ingresa una clave propia si deseas consultar este proveedor en vivo.`}</p>
+    <label>{`Clave ${label} (opcional)`}
+      <input type="password" maxLength={200} value={value} onChange={e => onChange(e.target.value)} autoComplete="off" placeholder="Ingresa tu API key" />
     </label>
-    {value !== DEFAULT_KEYS[provider] && <button type="button" className="text-button" onClick={() => onChange(DEFAULT_KEYS[provider])}>Restablecer clave predeterminada</button>}
+    {value && <button type="button" className="text-button" onClick={() => onChange('')}>Limpiar clave</button>}
   </div>
 }
 
@@ -151,6 +151,7 @@ function App() {
   const [profile, setProfile] = useState<'sparse' | 'dense'>('sparse')
   const [benchmark, setBenchmark] = useState<Benchmark | null>(null)
   const [pilot, setPilot] = useState<Pilot | null>(null)
+  const [memoryBench, setMemoryBench] = useState<MemoryBenchmark | null>(null)
   const [benchmarkError, setBenchmarkError] = useState('')
   const [benchmarkLoading, setBenchmarkLoading] = useState(false)
   const [experiment, setExperiment] = useState<Experiment | null>(null)
@@ -299,7 +300,8 @@ function App() {
   }, [autoRefresh, weatherEnabled, weather])
   useEffect(() => {
     if ((!weatherEnabled || weather !== 'live') && (!traffic || trafficMode !== 'current')) return
-    const timer = window.setInterval(() => setTimeTick(Date.now()), 60 * 1000)
+    const ms = traffic && trafficMode === 'current' ? 1000 : 60 * 1000
+    const timer = window.setInterval(() => setTimeTick(Date.now()), ms)
     return () => window.clearInterval(timer)
   }, [weatherEnabled, weather, traffic, trafficMode])
   useEffect(() => { api<Catalog>('/catalog').then(setCatalog).catch(() => { /* La selección local sigue disponible. */ }) }, [])
@@ -329,6 +331,7 @@ function App() {
     if (section !== 'Comparar') return
     const controller = new AbortController()
     api<Pilot>('/benchmarks/pilot/summary', undefined, controller.signal).then(setPilot).catch(() => { /* El piloto es opcional. */ })
+    api<MemoryBenchmark>('/benchmarks/memory', undefined, controller.signal).then(setMemoryBench).catch(() => { /* El perfil de memoria es opcional. */ })
     return () => controller.abort()
   }, [section])
   useEffect(() => { routeAbort.current?.abort(); setRouteLoading(false); setRoute(null) }, [algorithm, queue, weatherEnabled, weather, weatherProvider, liveReading, savedReading, traffic, trafficMode, simulatedTime, trafficUseTomTom, apiKeys.tomtom])
@@ -924,6 +927,15 @@ function App() {
               return [r.nodes, r.edges, queueNames[q], fmt(r.median_us, 1), r.sample_count ?? '']
             }))} />
         </section>}
+        {memoryBench && <section className="section-space"><h2>Perfil espacial medido (tracemalloc)</h2>
+          <p className="fineprint">{memoryBench.generated_at_utc}. Fuente: memory_benchmark_results.json (semilla 12345). Mide memoria pico en Python para la cola aislada y el núcleo de Dijkstra sin reconstrucción de caminos.</p>
+          <Table headers={['Vértices', 'Aristas', 'Cola', 'Cola pico (KiB)', 'Solver pico (KiB)', 'B/vértice (cola)', 'Razón vs Binario']}
+            rows={memoryBench.profiles[profile].scales.flatMap((_, i) => (Object.keys(queueNames) as Queue[]).map(q => {
+              const r = memoryBench.profiles[profile].data[q][i]
+              return [r.nodes, Math.round(r.edges), queueNames[q], fmt(r.structure_peak_kib_median, 1), fmt(r.solver_peak_kib_median, 1), fmt(r.structure_bytes_per_node, 1), `${fmt(r.structure_ratio_vs_binary, 2)}×`]
+            }))} />
+          {memoryBench.osm_center && <p className="fineprint">Caso OSM Cusco ({memoryBench.osm_center.nodes} nodos): Binary {fmt(memoryBench.osm_center.queues.binary_heap.solver_peak_kib_median, 1)} KiB, 4-ary {fmt(memoryBench.osm_center.queues['4ary_heap'].solver_peak_kib_median, 1)} KiB, Fibonacci {fmt(memoryBench.osm_center.queues.fibonacci_heap.solver_peak_kib_median, 1)} KiB en solver.</p>}
+        </section>}
       </div>}
       {section === 'Experimentos' && <div className="reading-page"><p className="section-label">Experimentación / 04</p><h1>Mide otra instancia, sin tocar el informe</h1>
         <p>Dos redes por tamaño, semillas guardadas, dos calentamientos y repeticiones acotadas. Los resultados se quedan en esta sesión.</p>
@@ -1203,7 +1215,7 @@ function App() {
       </div>}
       {section === 'Acerca de' && <div className="reading-page about-page"><p className="section-label">Proyecto / 08</p>
         <h1>Un proyecto académico, una ruta verificable</h1>
-        <p className="about-lead">Rutas mínimas en Cusco compara tres colas de prioridad en Dijkstra y una extensión A* sobre redes viales reales. La entrega actual incluye la aplicación web y la API; la app móvil en Flutter está planificada para consumir la misma API.</p>
+        <p className="about-lead">Rutas mínimas en Cusco compara tres colas de prioridad en Dijkstra y una extensión A* sobre redes viales reales. La entrega actual integra la API FastAPI, la aplicación web en React y la aplicación móvil Android en Flutter (Rutas Cusco Pro v1.2 Pro con almacenamiento SQLite local).</p>
 
         <section className="section-space">
           <h2>Ficha institucional</h2>
@@ -1214,7 +1226,7 @@ function App() {
             <div><dt>Asignatura</dt><dd>Algoritmos Avanzados · Semestre 2026-II</dd></div>
             <div><dt>Docente responsable</dt><dd>Ing. Héctor Eduardo Ugarte Rojas</dd></div>
             <div><dt>Grupo</dt><dd>5 · Cusco, Perú</dd></div>
-            <div><dt>Entrega</dt><dd>Web + API v1.5.0</dd></div>
+            <div><dt>Entrega</dt><dd>Web + API v1.5.0 + Móvil v1.2 Pro</dd></div>
             <div><dt>Estado</dt><dd>Prototipo académico verificable</dd></div>
           </dl>
         </section>
@@ -1235,13 +1247,13 @@ function App() {
 
         <section className="section-space">
           <h2>Arquitectura de la solución</h2>
-          <p>La web no ejecuta los algoritmos: los solicita a la API. Esa separación permite reutilizar el mismo núcleo desde la futura app móvil.</p>
+          <p>La web y la aplicación móvil no duplican los algoritmos: ambas consumen el mismo contrato REST de FastAPI para mantener costos y verificaciones consistentes.</p>
           <ol className="arch-flow">
             <li><span className="arch-number">01</span><div><h3>Cliente web</h3><p>Interfaz de consulta, mapas, resultados y procedencia.</p><small>React · TypeScript · MapLibre</small></div></li>
-            <li><span className="arch-number">02</span><div><h3>API REST</h3><p>Valida instancias, resuelve rutas y consulta proveedores.</p><small>FastAPI · Pydantic · Uvicorn</small></div></li>
-            <li><span className="arch-number">03</span><div><h3>Núcleo algorítmico</h3><p>Dijkstra con tres colas y A* con heurística euclidiana escalada.</p><small>Python 3.12</small></div></li>
+            <li><span className="arch-number">02</span><div><h3>API REST</h3><p>Valida instancias, cachea snapshots OSM y resuelve rutas.</p><small>FastAPI · Pydantic · Uvicorn</small></div></li>
+            <li><span className="arch-number">03</span><div><h3>Núcleo algorítmico</h3><p>Dijkstra con tres colas, A* consistente y perfilado tracemalloc.</p><small>Python 3.12</small></div></li>
             <li><span className="arch-number">04</span><div><h3>Datos y proveedores</h3><p>Snapshots OSM, benchmark canónico, clima y tráfico puntual.</p><small>OSM · JSON · OpenWeatherMap · TomTom</small></div></li>
-            <li className="arch-planned"><span className="arch-number">05</span><div><h3>App móvil</h3><p>Planificada para consumir la misma API REST.</p><small>Flutter · no incluida en esta entrega</small></div></li>
+            <li><span className="arch-number">05</span><div><h3>App móvil Android</h3><p>Cliente táctil con mapas, SQLite interno y modo de referencia offline.</p><small>Flutter 3.47 · Dart 3.13 · Rutas Cusco Pro v1.2 Pro</small></div></li>
           </ol>
           <p className="fineprint">Las claves de OpenWeatherMap y TomTom se configuran en el servidor. El navegador solo recibe si están disponibles; nunca las claves.</p>
         </section>
@@ -1254,7 +1266,8 @@ function App() {
             ['Mapa', 'MapLibre GL JS', 'Red vial y ruta'],
             ['API', 'FastAPI + Uvicorn', 'Contrato HTTP, validación y servidor'],
             ['Núcleo', 'Python', 'Algoritmos, datos y pruebas'],
-            ['Pruebas', 'pytest + Vitest', 'Resultados fechados en Evidencias'],
+            ['Pruebas', 'pytest + Vitest + Flutter test', 'Suites automatizadas multiplataforma'],
+            ['Móvil', 'Flutter + SQLite (sqflite)', 'Rutas Cusco Pro v1.2 Pro y modo offline'],
             ['Proveedores', 'requests', 'Clima y tráfico'],
           ]} />
           <p className="fineprint">Las dependencias web se fijan con package-lock.json; Python declara requisitos en python/requirements.txt. El registro del piloto conserva el intérprete y la máquina reales.</p>

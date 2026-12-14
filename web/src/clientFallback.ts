@@ -80,5 +80,10 @@ export async function clientFallback<T>(path: string, body?: unknown): Promise<T
     if (!data.profiles?.sparse?.scales?.length || !data.profiles?.dense?.scales?.length) throw new Error('El piloto no contiene las mediciones esperadas.')
     return data as T
   }
+  if (clean === '/benchmarks/memory') {
+    const data = await readData<Record<string, unknown>>('memory_benchmark_results.json')
+    if (!data.profiles || !data.summary) throw new Error('El perfil de memoria no contiene las mediciones esperadas.')
+    return data as T
+  }
   throw new Error(requiresApi)
 }

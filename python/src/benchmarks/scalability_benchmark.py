@@ -239,42 +239,62 @@ def _median_ratio(numerator: Dict[str, Any], denominator: Dict[str, Any]) -> flo
     return float(numerator["median_us"]) / float(denominator["median_us"])
 
 
+def _fmt_int_tex(value: int) -> str:
+    """Formatea enteros con separador de miles tipográfico (\\,) para LaTeX."""
+    return f"{int(value):,}".replace(",", r"\,")
+
+
+def _fmt_us_tex(value: float) -> str:
+    """Formatea microsegundos con un decimal y separador de miles tipográfico."""
+    return f"{float(value):,.1f}".replace(",", r"\,")
+
+
 def export_benchmark_latex_table(results: Dict[str, Any], output_path: str) -> None:
-    """Escribe una tabla compacta con mediana e IQR apilados."""
+    """Escribe tablas APA 7 limpias (solo 3 reglas horizontales) con mediana e IQR legibles."""
     lines = []
     for profile, profile_data in results["profiles"].items():
         label = PROFILE_LABELS.get(profile, profile)
         lines.extend([
             r"\begin{table}[H]",
             r"\centering",
-            r"\fontsize{9}{10.5}\selectfont",
-            r"\renewcommand{\arraystretch}{1.12}",
-            r"\setlength{\tabcolsep}{4pt}",
+            r"\fontsize{9.2}{11}\selectfont",
+            r"\renewcommand{\arraystretch}{1.08}",
+            r"\setlength{\tabcolsep}{7.5pt}",
             rf"\caption{{Dijkstra con tres colas, perfil {label}: mediana e IQR en $\mu$s.}}",
             rf"\label{{tab:benchmark_{profile}}}",
-            r"\begin{tabular}{@{}rrccc l@{}}",
+            r"\begin{tabular}{@{}rrcccl@{}}",
             r"\toprule",
-            r"$|V|$ & $|E|$ & \makecell{Binary\\Heap} & \makecell{4-ary\\Heap} & \makecell{Fibonacci\\Heap} & Mejor \\",
+            r"\textbf{$|V|$} & \textbf{$|E|$} & \textbf{Binary Heap} & \textbf{4-ary Heap} & \textbf{Fibonacci Heap} & \textbf{Menor mediana} \\",
             r"\midrule",
         ])
-        for index, n in enumerate(profile_data["scales"]):
+        scales = profile_data["scales"]
+        for index, n in enumerate(scales):
             rows = {queue: profile_data["data"][queue][index] for queue in results["queue_types"]}
             winner = min(rows, key=lambda queue: rows[queue]["median_us"])
             cells = []
             for queue in ("binary_heap", "4ary_heap", "fibonacci_heap"):
                 row = rows[queue]
+                med_str = _fmt_us_tex(row["median_us"])
+                if queue == winner:
+                    med_str = rf"\textbf{{{med_str}}}"
+                q1_str = _fmt_us_tex(row["q1_us"])
+                q3_str = _fmt_us_tex(row["q3_us"])
                 cells.append(
-                    rf"\makecell{{{row['median_us']:.1f}\\{{\scriptsize[{row['q1_us']:.1f}, {row['q3_us']:.1f}]}}}}"
+                    rf"\makecell{{{med_str}\\[-1pt]{{\scriptsize\textcolor{{black!65}}{{[{q1_str}--{q3_str}]}}}}}}"
                 )
-            lines.append(
-                f"{n} & {rows['binary_heap']['edges']} & " + " & ".join(cells)
+            row_line = (
+                f"{_fmt_int_tex(n)} & {_fmt_int_tex(rows['binary_heap']['edges'])} & "
+                + " & ".join(cells)
                 + f" & {QUEUE_SHORT_LABELS[winner]} \\\\"
             )
+            lines.append(row_line)
+            if index < len(scales) - 1:
+                lines.append(r"\addlinespace[4.5pt]")
         lines.extend([
             r"\bottomrule",
             r"\end{tabular}",
-            r"\par\vspace{0.1cm}",
-            r"\raggedright\fontsize{8.5}{10.5}\selectfont\textit{Nota.} Cada celda muestra la mediana y, entre corchetes, el IQR.",
+            r"\par\vspace{0.15cm}",
+            r"\raggedright\fontsize{8.5}{10.5}\selectfont\textit{Nota.} Cada celda reporta la mediana en microsegundos ($\mu$s) sobre 45 muestras (3 instancias $\times$ 15 réplicas) y, debajo entre corchetes, el intervalo intercuartílico [Q1--Q3]. En negrita se resalta la menor mediana observada por escala (los IQR de Binary y 4-ary se solapan en todas las escalas).",
             r"\end{table}",
             "",
         ])
@@ -339,7 +359,7 @@ def export_benchmark_summary_table(
         r"\label{tab:sintesis_colas}",
         r"\begin{tabular}{@{}lrrrrr@{}}",
         r"\toprule",
-        r"\textbf{Perfil} & \textbf{4-ary/Binary} & \textbf{Fibonacci/Binary} & \makecell{Menor mediana\\4-ary} & \makecell{Menor mediana\\Binary} & \textbf{IQR solap.} \\",
+        r"\textbf{Perfil} & \textbf{4-ary/Binary} & \textbf{Fibonacci/Binary} & \makecell{\textbf{Menor mediana}\\\textbf{4-ary}} & \makecell{\textbf{Menor mediana}\\\textbf{Binary}} & \textbf{IQR solap.} \\",
         r"\midrule",
     ]
     for profile in ("sparse", "dense"):

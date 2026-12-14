@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
                 res.end(
                   JSON.stringify({
                     detail:
-                      'No se pudo conectar con el backend en http://127.0.0.1:8000. Asegúrate de haber iniciado el servidor con: .\\.venv\\Scripts\\python.exe -m uvicorn web_api:app --app-dir python --host 127.0.0.1 --port 8000'
+                      `No se pudo conectar con el backend en ${target}. Asegúrate de haber iniciado el servidor con: .\\.venv\\Scripts\\python.exe -m uvicorn web_api:app --app-dir python --host 127.0.0.1 --port 8000`
                   })
                 )
               }

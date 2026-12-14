@@ -19,7 +19,7 @@ WORKDIR /app
 COPY python/requirements-runtime.txt ./python/requirements-runtime.txt
 RUN pip install --no-cache-dir -r python/requirements-runtime.txt
 
-COPY VERSION CHANGELOG.md ./
+COPY VERSION ./
 COPY python/web_api.py ./python/web_api.py
 COPY python/src ./python/src
 COPY python/data/processed ./python/data/processed

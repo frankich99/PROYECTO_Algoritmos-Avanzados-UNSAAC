@@ -1,11 +1,13 @@
 """
-Interfaz de línea de comandos común a todas las alternativas (Avance 5).
+Interfaz de línea de comandos común a todas las alternativas.
 
     python main.py list
+    python main.py validate [--input F | --inline "A B 4; B C 2"]
     python main.py run      [--input F | --inline "A B 4; B C 2"] [--source A] [--queue binary|4ary|fibonacci|bellman_ford|all]
     python main.py compare  [--input F | --inline ...] [--source A]
     python main.py generate --type random|grid|road-grid ... --output F
     python main.py verify   --input F --result R
+    python main.py astar    [--input F | --inline ...] [--source A] [--target T]
     python main.py benchmark [--scales 10 50 100] [--runs 5]
     python main.py menu     (menú interactivo para la demostración)
     python main.py demo     (pipeline completo; equivale a `python main.py` sin argumentos)
@@ -15,6 +17,7 @@ Códigos de salida: 0 = correcto, 1 = la verificación encontró errores,
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -23,7 +26,7 @@ from src.algorithms.registry import (METHOD_LABELS, REFERENCE_METHOD, available_
                                      expand_methods, solve)
 from src.algorithms.reference import NegativeCycleError
 from src.io.graph_io import (GraphInstance, InvalidInstanceError, load_instance, parse_inline,
-                             resolve_source)
+                             resolve_source, validate_graph)
 from src.models.cusco_network import load_cusco_instance
 from src.utils import presentation as pres
 from src.verification.certificate import compare_results, verify_shortest_paths
@@ -64,14 +67,43 @@ def _describe(inst: GraphInstance, source) -> str:
             f"métrica={inst.metric}, origen={inst.label(source)}")
 
 
+def _method_label(method: str) -> str:
+    label = METHOD_LABELS[method]
+    for tag in (" (Avance 4)", " (Avance 5)"):
+        label = label.replace(tag, "")
+    return label
+
+
+def _resolve_target(inst: GraphInstance, target: Optional[str]) -> Any:
+    if target is None:
+        return "E" if "E" in inst.nodes else inst.nodes[-1]
+    if target in inst.adj:
+        return target
+    for node in inst.nodes:
+        if str(node) == str(target):
+            return node
+    raise InvalidInstanceError(f"El vértice destino '{target}' no existe en la instancia.")
+
+
 # ---------------------------------------------------------------------------
 # Comandos
 # ---------------------------------------------------------------------------
 def cmd_list(_args) -> int:
     print("Alternativas disponibles (misma entrada, mismo formato de salida):")
     for m in available_methods():
-        print(f"  {m:<15} {METHOD_LABELS[m]}")
+        print(f"  {m:<15} {_method_label(m)}")
     print("  all             Todas las colas de prioridad (binary, 4ary, fibonacci)")
+    return 0
+
+
+def cmd_validate(args) -> int:
+    inst = load_from_args(args)
+    source = resolve_source(inst, args.source) if args.source is not None else inst.default_source
+    validate_graph(inst.nodes, inst.adj, source)
+    print(
+        f"[OK] Instancia válida: '{inst.name}' "
+        f"(|V|={inst.num_nodes}, |E|={inst.num_edges}, pesos no negativos y finitos)"
+    )
     return 0
 
 
@@ -80,7 +112,7 @@ def cmd_run(args, inst: Optional[GraphInstance] = None) -> int:
     source = resolve_source(inst, args.source)
     methods = expand_methods(args.queue)
     if args.target is not None:
-        target = resolve_source(inst, args.target)
+        target = _resolve_target(inst, args.target)
     else:
         target = None
     print(_describe(inst, source))
@@ -90,7 +122,7 @@ def cmd_run(args, inst: Optional[GraphInstance] = None) -> int:
     for m in methods:
         res = solve(inst, source, m, record_trace=args.trace)
         results[m] = res
-        print(f"\n=== {METHOD_LABELS[m]} ===")
+        print(f"\n=== {_method_label(m)} ===")
         if target is not None:
             path = res["paths"][target]
             print(f"Ruta {source} -> {target}: {' -> '.join(map(str, path)) if path else '(inalcanzable)'}"
@@ -192,17 +224,30 @@ def cmd_generate(args) -> int:
 
 def cmd_verify(args) -> int:
     inst = load_from_args(args)
-    res = pres.load_result_json(args.result, inst)
-    source = resolve_source(inst, res["source"])
-    cert = verify_shortest_paths(inst.nodes, inst.adj, source, res)
-    print(_describe(inst, source))
-    print(f"Resultado verificado: {args.result} ({res.get('algorithm')}/{res.get('queue')})")
-    if cert["ok"]:
-        print(f"OK: certificado válido ({cert['checked_edges']} aristas, {cert['checked_paths']} rutas).")
+    results = pres.load_results_json(args.result, inst)
+    first_res = next(iter(results.values()))
+    first_source = resolve_source(inst, first_res["source"])
+    print(_describe(inst, first_source))
+    print(f"Resultado verificado: {args.result} ({len(results)} método(s): {', '.join(results)})")
+    all_ok = True
+    for method_name, res in results.items():
+        source = resolve_source(inst, res["source"])
+        cert = verify_shortest_paths(inst.nodes, inst.adj, source, res)
+        label = f"{method_name} ({res.get('algorithm')}/{res.get('queue')})"
+        if cert["ok"]:
+            print(
+                f"  [OK] {label}: certificado válido "
+                f"({cert['checked_edges']} aristas, {cert['checked_paths']} rutas)."
+            )
+        else:
+            all_ok = False
+            print(f"  [FALLÓ] {label}:")
+            for v in cert["violations"]:
+                print("    -", v)
+    if all_ok:
+        print(f"OK: todos los métodos verificados ({len(results)}/{len(results)}).")
         return 0
-    print("FALLÓ:")
-    for v in cert["violations"]:
-        print("  -", v)
+    print("FALLÓ: al menos un método no cumplió el certificado de optimalidad.")
     return 1
 
 
@@ -242,7 +287,7 @@ def cmd_graphviz(args) -> int:
     export_graphviz_dot([out_file], metric=args.metric, highlight_path=highlight)
     print(f"Especificación Graphviz exportada exitosamente en: {out_file}")
     if highlight:
-        print(f"Ruta óptima resaltada hacia {args.target}: {' -> '.join(highlight)}")
+        print(f"Ruta óptima resaltada hacia {args.target}: {' -> '.join(map(str, highlight))}")
     print("Nota: Puedes visualizar este archivo con la extensión Graphviz de VS Code o en https://dreampuf.github.io/GraphvizOnline/")
     return 0
 
@@ -299,25 +344,21 @@ def cmd_demo(_args) -> int:
 
 # ---------------------------------------------------------------------------
 def cmd_astar(args) -> int:
-    from src.models.cusco_network import load_cusco_instance, NODES_CUSCO
     from src.algorithms.dijkstra import dijkstra_solver
     from src.algorithms.a_star import a_star_solver
-    
+
     inst = load_from_args(args)
     source = resolve_source(inst, args.source)
-    target_arg = getattr(args, "target", None)
-    if not target_arg:
-        target_arg = "E" if "E" in inst.nodes else str(inst.nodes[-1])
-    target = resolve_source(inst, target_arg)
-    
+    target = _resolve_target(inst, getattr(args, "target", None))
+
     print(_describe(inst, source))
     print(f"Búsqueda Heurística A* (A-Star) hacia destino objetivo: {inst.label(target)}")
-    
+
     # Comparación punto a punto: ambos métodos terminan al extraer el destino.
     dijk_res = dijkstra_solver(inst.nodes, inst.adj, source, queue_type=args.queue, target=target)
     dijk_dist = dijk_res["distances"][target]
-    dijk_path = " -> ".join(dijk_res["paths"][target])
-    
+    dijk_path = " -> ".join(map(str, dijk_res["paths"][target])) if dijk_res["paths"][target] else "(inalcanzable)"
+
     astar_res = a_star_solver(
         inst.nodes,
         inst.adj,
@@ -327,7 +368,7 @@ def cmd_astar(args) -> int:
         queue_type=args.queue,
     )
     astar_dist = astar_res["target_distance"]
-    astar_path = " -> ".join(astar_res["path"])
+    astar_path = " -> ".join(map(str, astar_res["path"])) if astar_res["path"] else "(inalcanzable)"
     
     u = _unit(inst)
     print("\nComparativa Dijkstra vs A* (A-Star):")
@@ -340,7 +381,9 @@ def cmd_astar(args) -> int:
     
     base_expanded = max(1, dijk_res["stats"]["visited_count"])
     reduction = (1.0 - astar_res["stats"]["expanded_nodes"] / base_expanded) * 100.0
-    equal = abs(dijk_dist - astar_dist) < 1e-6
+    equal = (math.isinf(dijk_dist) and math.isinf(astar_dist)) or math.isclose(
+        dijk_dist, astar_dist, rel_tol=1e-6, abs_tol=1e-6
+    )
     print(f"\nReducción de expansiones en esta consulta: {reduction:.1f}%.")
     print(f"Corrección observada: {'costos idénticos' if equal else 'DIFERENCIA DETECTADA'}.")
     return 0 if equal else 1
@@ -354,6 +397,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list", help="Lista las alternativas disponibles").set_defaults(func=cmd_list)
+
+    p = sub.add_parser("validate", help="Valida formato, vértices y pesos no negativos de una instancia")
+    _add_input_args(p)
+    p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("run", help="Ejecuta una o varias alternativas sobre una instancia")
     _add_input_args(p)
@@ -402,7 +449,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("astar", help="Ejecuta el Algoritmo A* y lo compara contra Dijkstra")
     _add_input_args(p)
-    p.add_argument("--target", "-t", default="E", help="Vértice objetivo")
+    p.add_argument("--target", "-t", default=None, help="Vértice objetivo (por defecto E en Cusco o el último nodo)")
     p.add_argument("--queue", "-q", default="binary_heap", help="binary_heap | 4ary_heap | fibonacci_heap")
     p.set_defaults(func=cmd_astar)
 

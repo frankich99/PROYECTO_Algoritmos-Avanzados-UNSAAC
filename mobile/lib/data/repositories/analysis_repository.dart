@@ -31,6 +31,7 @@ class AnalysisRepository extends ChangeNotifier {
   BenchmarkSeries? _pilotDense;
   String? _pilotGeneratedAtUtc;
   Map<String, dynamic>? _pilotProtocol;
+  Map<String, dynamic>? _memoryProfile;
   bool _loadingBenchmark = false;
   String? _benchmarkError;
 
@@ -50,6 +51,7 @@ class AnalysisRepository extends ChangeNotifier {
       _profile == 'sparse' ? _pilotSparse : _pilotDense;
   String? get pilotGeneratedAtUtc => _pilotGeneratedAtUtc;
   Map<String, dynamic>? get pilotProtocol => _pilotProtocol;
+  Map<String, dynamic>? get memoryProfile => _memoryProfile;
   bool get loadingBenchmark => _loadingBenchmark;
   String? get benchmarkError => _benchmarkError;
 
@@ -92,6 +94,7 @@ class AnalysisRepository extends ChangeNotifier {
       _canonicalBenchmark = BenchmarkResponse.fromJson(results[0]);
       _benchmarkFromOfflineBundle = false;
       _applyPilotMap(results[1]);
+      await _loadMemoryProfile();
       _loadingBenchmark = false;
       notifyListeners();
     } on ApiException catch (err) {
@@ -132,9 +135,35 @@ class AnalysisRepository extends ChangeNotifier {
       _rawCanonicalJson = adapted;
       _canonicalBenchmark = BenchmarkResponse.fromJson(adapted);
       _applyPilotMap(pilotRaw);
+      await _loadMemoryProfile(offlineOnly: true);
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<void> _loadMemoryProfile({bool offlineOnly = false}) async {
+    if (!offlineOnly) {
+      try {
+        _memoryProfile = await apiClient.getJson('/benchmarks/memory');
+        return;
+      } catch (_) {
+        // Si el backend no expone el perfil de memoria, usa el asset local.
+      }
+    }
+    try {
+      final bundle = assetBundle ?? rootBundle;
+      final raw = jsonDecode(
+        await bundle.loadString(
+          'assets/data/memory_benchmark_results.json',
+          cache: false,
+        ),
+      );
+      if (raw is Map<String, dynamic>) {
+        _memoryProfile = raw;
+      }
+    } catch (_) {
+      // Perfil de memoria opcional.
     }
   }
 

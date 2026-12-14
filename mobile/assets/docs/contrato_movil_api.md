@@ -33,11 +33,12 @@ El endpoint `GET /api/v1/version` expone por separado:
 | Requisito | Pantalla móvil | Endpoint / Origen | Prueba asociada |
 | --- | --- | --- | --- |
 | Disponibilidad y versiones | Ajustes / Banner de estado | `GET /api/v1/health`, `GET /api/v1/version` | `test_version_endpoint`, `test_contract_versions_limits_and_explicit_openapi_schemas` |
-| Catálogo, colas, claves y límites | Rutas / Instancias / Experimentos | `GET /api/v1/catalog` | `test_catalog_and_openapi`, `mobile/test/api_client_test.dart` |
+| Catálogo, colas, claves y límites | Rutas / Instancias / Experimentos | `GET /api/v1/catalog` | `test_catalog_and_openapi`, `mobile/test/api_contract_test.dart` |
 | Validar instancia y previsualizar | Instancias / Editor / Grafo | `POST /api/v1/instances/validate` | `test_invalid_graph_rejected`, `test_preview_large_network_keeps_bounded_edges` |
 | Exportar instancia completa sin recorte | Instancias / Biblioteca | `POST /api/v1/instances/export` | `test_export_instance_is_complete_and_reimportable_without_truncation` |
 | Calcular ruta y comparar 4 alternativas | Rutas / Comparar | `POST /api/v1/routes/solve` | `test_manual_example_all_queues_and_edges`, `test_arbitrary_new_instance_and_no_path` |
 | Benchmark canónico (1350) y piloto (18) | Análisis / Comparar | `GET /api/v1/benchmarks/{profile}`, `GET /api/v1/benchmarks/pilot/summary` | `test_benchmark_read_only_and_new_experiment` |
+| Perfil espacial medido (`tracemalloc`) | Análisis / Comparar | `GET /api/v1/benchmarks/memory` | `test_memory_benchmark_protocol_and_api_endpoints`, `test_memory_benchmark_endpoint_returns_200_when_file_exists` |
 | Experimentos de sesión | Análisis / Experimentos | `POST /api/v1/experiments` | `test_contract_versions_limits_and_explicit_openapi_schemas`, `web/tests/experimentInput.test.ts` |
 | Clima y tráfico puntual | Rutas / Cobertura Cusco | `POST /api/v1/conditions` | `test_live_condition_mock_without_network`, `test_server_keys_used_without_browser_key_and_optional_override` |
 

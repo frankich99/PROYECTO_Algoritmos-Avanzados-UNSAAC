@@ -39,7 +39,6 @@ def build() -> Path:
     copy_tree(ROOT / "python" / "data" / "instances", TARGET / "python" / "data" / "instances")
     copy_tree(dist, TARGET / "web" / "dist")
     shutil.copy2(ROOT / "python" / "web_api.py", TARGET / "python" / "web_api.py")
-    shutil.copy2(ROOT / "CHANGELOG.md", TARGET / "CHANGELOG.md")
     shutil.copy2(ROOT / "VERSION", TARGET / "VERSION")
 
     docs = TARGET / "docs"

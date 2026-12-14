@@ -39,7 +39,26 @@ La Figura~\ref{fig:operaciones} expone el desglose de primitivas computacionales
     \label{fig:operaciones}
 \end{figure}
 
-En $|V|=5000$ disperso, el Fibonacci Heap ejecutó 101,303 comparaciones frente a 125,776 del binario (19.5\% menos), pero su mediana de tiempo fue 12.2\% mayor. Con $|V|=800$ denso, registró 19,848 frente a 21,280 comparaciones (6.7\% menos) y una mediana 28.8\% mayor. Menos comparaciones no implicaron menos tiempo en estas instancias; los contadores no separan el costo de asignaciones, cortes y accesos a memoria.
+En $|V|=5000$ disperso, el Fibonacci Heap ejecutó 101,303 comparaciones frente a 125,776 del binario (19.5\% menos), pero su mediana de tiempo fue 12.2\% mayor. Con $|V|=800$ denso, registró 19,848 frente a 21,280 comparaciones (6.7\% menos) y una mediana 28.8\% mayor. Menos comparaciones no implicaron menos tiempo en estas instancias; el perfilado espacial siguiente cuantifica la sobrecarga adicional de objetos en Python.
+
+\subsection{Perfilado Espacial Empírico con \texttt{tracemalloc}}
+\label{sec:resultados_memoria}
+La Tabla~\ref{tab:memoria_colas} y la Figura~\ref{fig:memoria_colas} reportan la memoria pico medida con \texttt{tracemalloc} (\path{python/data/processed/memory_benchmark_results.json}) para la cola aislada y para el núcleo de Dijkstra.
+
+\input{tablas/memoria_colas.tex}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/memoria_colas.png}
+    \caption{Memoria pico medida con \texttt{tracemalloc} en Python 3.12. Izquierda: crecimiento lineal de la memoria de la cola aislada en el perfil disperso ($|V|$ hasta 5\,000). Derecha: costo espacial mediano por vértice.}
+    \label{fig:memoria_colas}
+\end{figure}
+
+Las mediciones confirman el comportamiento lineal $O(|V|)$ de las tres colas y cuantifican sus constantes reales en CPython:
+\begin{itemize}
+    \item \textbf{Cola aislada:} \texttt{IndexedMinHeap} y \texttt{DAryHeap} presentan costos casi idénticos (132.6~B/vértice y 134.8~B/vértice, razón $1.02\times$), al compartir el mismo esquema de arreglo contiguo más diccionario \texttt{pos}. \texttt{FibonacciHeap} registra una mediana de 153.7~B/vértice ($1.15\times$ el binario), acotada gracias al uso de \texttt{\_\_slots\_\_} en \texttt{FibNode} (sin \texttt{\_\_dict\_\_} por nodo).
+    \item \textbf{Núcleo de Dijkstra:} Al incluir la consolidación y el movimiento de nodos, el sobrecosto espacial de Fibonacci se acentúa con la escala: en $|V|=5\,000$ disperso alcanza 1\,531.3~KiB frente a 1\,177.0~KiB del binario y 1\,177.1~KiB del 4-ario ($+30.1\%$). En el recorte OSM de Cusco (891 vértices), el solver ocupa 223.2~KiB con binario, 224.6~KiB con 4-ario y 246.7~KiB con Fibonacci ($+10.5\%$).
+\end{itemize}
 
 \subsection{Caso de Estudio Aplicado: Red Vial Real de Cusco (OpenStreetMap)}
 El recorte vial OSM de Cusco contiene 891 nodos y 2,139 aristas dirigidas. El origen es el nodo más próximo al centro elegido para la descarga (\texttt{30972889}); el destino, el nodo alcanzable de mayor tiempo nominal desde él (\texttt{5996728243}). La ruta obtenida contiene 17 vértices, suma 2,810.6 metros y tiene un costo estimado de 387.197 segundos. La Figura~\ref{fig:ruta_osm} muestra su trazado sobre el grafo guardado.
@@ -62,22 +81,41 @@ La captura de referencia se incorpora en la Figura~\ref{fig:referencia_osm_cusco
     \label{fig:referencia_osm_cusco}
 \end{figure}
 
-La Tabla~\ref{tab:benchmark_osm} resume los tiempos de cómputo para esa consulta, no el tiempo de viaje de 387.197 segundos. El binario registró la menor mediana: 15.65 ms, frente a 19.87 ms del 4-ario (+26.9\%) y 26.09 ms del Fibonacci (+66.7\%). Los IQR del binario y el 4-ario se solapan; la posible ventaja por menor sobrecarga de índices no se midió por separado.
+La Tabla~\ref{tab:benchmark_osm} resume los tiempos de cómputo en microsegundos para esa consulta, no el tiempo de viaje de 387.197 segundos. El binario registró la menor mediana: 15.65 ms (15\,655.0 $\mu$s), frente a 19.87 ms del 4-ario (+26.9\%, razón $1.269\times$) y 26.09 ms del Fibonacci (+66.6\%, razón $1.666\times$, en correspondencia con la Tabla~\ref{tab:sintesis_colas}). Los IQR del binario y el 4-ario se solapan; la posible ventaja por menor sobrecarga de índices no se midió por separado. Por su parte, la Tabla~\ref{tab:sensibilidad_clima} resume el análisis de sensibilidad meteorológica uniforme con el \textit{snapshot} de Open-Meteo ($m_{\text{clima}}=1.0691$): el tiempo de viaje estimado pasa de 387.20 s a 413.95 s (+6.91\%) sin modificar la secuencia de 17 vértices de la ruta óptima.
 
 \input{tablas/caso_osm.tex}
 
 \subsection{Extensión Algorítmica con Búsqueda Heurística \texorpdfstring{$A^*$}{A*}}
-Con la heurística euclidiana escalada ($\lambda=6484.687$), $A^*$ devolvió el mismo costo para el par consultado que Dijkstra: 387.197 segundos. Expandió 823 vértices, frente a 887 de Dijkstra (64 menos, o 7.2\%). El JSON guarda la igualdad de costos y los contadores, no la ruta obtenida por $A^*$ ni su tiempo de cómputo dentro del banco de colas.
+Con la heurística euclidiana escalada consistente ($h(u) = \lambda \|x_u - x_t\|$), $A^*$ conservó exactamente el costo óptimo de Dijkstra en las dos instancias evaluadas (Tabla~\ref{tab:comparacion_astar}). En la red didáctica manual de Cusco ($|V|=6$, consulta $\text{A} \to \text{E}$, $\lambda = 0.0861$), $A^*$ expandió 5 vértices frente a 6 de Dijkstra ($-16.7\%$), descartando el nodo \texttt{F} sin alterar el costo de 165.33 s. En el recorte OSM Cusco de 1.5 km ($\lambda = 6484.7$), expandió 823 vértices frente a 887 de Dijkstra (64 menos, $-7.2\%$) con el mismo costo de 387.197 s. El archivo \path{applied_results.json} guarda la igualdad de costos y los contadores de expansiones, no la ruta de $A^*$ ni su tiempo de cómputo dentro del banco de colas.
+
+\begin{table}[H]
+    \centering
+    \fontsize{8.5}{10.5}\selectfont
+    \renewcommand{\arraystretch}{1.14}
+    \setlength{\tabcolsep}{3.5pt}
+    \caption{Comparación entre $A^*$ consistente y Dijkstra punto a punto en las instancias evaluadas}
+    \label{tab:comparacion_astar}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X c r r r r c@{}}
+        \toprule
+        \textbf{Instancia y consulta ($s \to t$)} & \textbf{Escala $\lambda$} & \makecell{\textbf{Exp.}\\ \textbf{Dijkstra}} & \makecell{\textbf{Exp.}\\ \textbf{$A^*$}} & \makecell{\textbf{Cambio}\\ \textbf{(\%)}} & \makecell{\textbf{Costo}\\ \textbf{óptimo (s)}} & \textbf{Igualdad} \\
+        \midrule
+        Cusco manual ($|V|=6$, $\text{A} \to \text{E}$) & 0.0861 & 6 & 5 & $-16.7\%$ & 165.33 & Exacta \\
+        OSM Cusco 1.5 km ($|V|=891$, \texttt{30972889} $\to$ \texttt{5996728243}) & 6484.7 & 887 & 823 & $-7.2\%$ & 387.197 & Exacta \\
+        \bottomrule
+    \end{tabularx}
+    \par\vspace{0.1cm}
+    \raggedright\fontsize{8}{10}\selectfont\textit{Nota.} En ambos casos $\lambda = \min_{(u,v)\in E} w(u,v)/\|x_u-x_v\|$ garantiza consistencia ($h(u)\le w(u,v)+h(v)$). En Cusco manual, \texttt{python} \path{python/main.py} \texttt{astar} \path{--target} \texttt{E} reproduce la poda del nodo \texttt{F}; en OSM Cusco, las cifras proceden de \path{python/data/processed/applied_results.json}.
+\end{table}
 
 \subsection{Ampliación del Caso de Estudio: Escala Urbana (1.5 km vs. 3.0 km) e Integración de Condiciones}
 \label{sec:ampliacion_caso_cusco}
 Para evaluar la respuesta algorítmica ante una expansión del dominio espacial sin alterar el marco canónico, el sistema incorpora dos recortes viales estructurados mediante OSMnx:
 \begin{enumerate}
-    \item \textbf{Malla Central (1.5 km):} Centrada en $(-13.5165, -71.9788)$, cubre el Centro Histórico y vías colectoras con 891 intersecciones y 2\,148 aristas dirigidas ($|E|/|V|=2.41$).
-    \item \textbf{Red Urbana Ampliada (3.0 km):} Amplía el radio a 3\,000 m con 1\,938 nodos y 4\,798 aristas ($|E|/|V|=2.48$), integrando avenidas periféricas y mayor redundancia de desvíos.
+    \item \textbf{Malla Central (1.5 km):} Centrada en $(-13.5165, -71.9788)$, cubre el Centro Histórico y vías colectoras con 891 intersecciones y 2\,148 registros dirigidos en el \textit{snapshot} JSON (que se colapsan en 2\,139 aristas dirigidas únicas sin paralelas, $|E|/|V|=2.40$).
+    \item \textbf{Red Urbana Ampliada (3.0 km):} Amplía el radio a 3\,000 m con 1\,938 nodos y 4\,798 registros dirigidos en JSON (4\,753 aristas únicas tras colapsar paralelas, $|E|/|V|=2.45$), integrando avenidas periféricas y mayor redundancia de desvíos.
 \end{enumerate}
 
-La Tabla~\ref{tab:comparacion_escalas_cusco} sintetiza la comparación estructural y de desempeño entre ambas escalas para la misma consulta canónica ($s=\texttt{30972889} \to t=\texttt{5996728243}$). En la red de 3.0 km, el tiempo de cálculo de Dijkstra pasa de 11.84 ms a 30.40 ms (factor $\times 2.57$), mientras que el costo óptimo de viaje resultante es de 389.69 s a través de 18 vértices (frente a 387.20 s y 17 vértices en la red central), reflejando la convergencia sobre arterias perimétricas de mayor fluidez.
+La Tabla~\ref{tab:comparacion_escalas_cusco} sintetiza la comparación estructural y de desempeño entre ambas escalas para la misma consulta canónica ($s=\texttt{30972889} \to t=\texttt{5996728243}$). Los tiempos de 11.84 ms (red de 1.5~km) y 30.40 ms (red de 3.0~km, factor $\times 2.57$) corresponden a corridas puntuales del solver dentro del endpoint \texttt{POST} \path{/api/v1/routes/solve} del servidor FastAPI, y son distintos de la mediana de 30 réplicas del banco aislado reportada en la Tabla~\ref{tab:benchmark_osm} (15.65~ms para Binary Heap en la corrida del 28/10/2026). El costo óptimo de viaje resultante es de 389.69 s sobre 18 vértices (frente a 387.20 s y 17 vértices en la red central), manteniendo exactamente la misma distancia física de 2\,810.6 m (2\,811 m). Se trata del mismo trayecto físico que en el recorte de 1.5 km, con un nodo intermedio adicional de subdivisión (\texttt{3376427101}) en el grafo de 3.0 km; la diferencia de $+2.492$~s proviene exclusivamente de una arista residencial del recorrido (\texttt{5310407103} $\to$ \texttt{30984045}, calle Siete Ventanas, 83.05 m), que figura con \texttt{maxspeed=30 km/h} (9.97 s) en la descarga de 3.0 km frente a \texttt{40 km/h} (7.47 s) en la de 1.5 km, y no de un desvío por arterias periféricas.
 
 \begin{table}[H]
     \centering
@@ -92,27 +130,27 @@ La Tabla~\ref{tab:comparacion_escalas_cusco} sintetiza la comparación estructur
         \midrule
         Archivo en repositorio & \makecell{\scriptsize\texttt{cusco\_osm\_}\\\scriptsize\texttt{drive.json}} & \makecell{\scriptsize\texttt{cusco\_urbano\_}\\\scriptsize\texttt{drive.json}} & Conmutación instantánea mediante selectores en cabecera. \\
         Vértices ($|V|$) & 891 intersecciones & 1\,938 intersecciones & Renderizado interactivo sobre mapa vectorial. \\
-        Aristas dirigidas ($|E|$) & 2\,148 tramos & 4\,798 tramos & Validación sub-segundo con cache local. \\
-        Densidad ($|E|/|V|$) & 2.41 aristas/nodo & 2.48 aristas/nodo & Topología cuasi-plana vial típica. \\
-        Costo óptimo base ($s \to t$) & 387.20 s (17 nodos, 2\,811 m) & 389.69 s (18 nodos, 2\,844 m) & Equivalencia certificada entre Dijkstra y $A^*$. \\
-        Tiempo cómputo solver & 11.84 ms & 30.40 ms & Medido en servidor Python (FastAPI). \\
+        Aristas dirigidas ($|E|$) & 2\,139 únicas (2\,148 reg.) & 4\,753 únicas (4\,798 reg.) & Paralelas colapsadas al menor costo. \\
+        Densidad ($|E|/|V|$) & 2.40 aristas/nodo & 2.45 aristas/nodo & Topología cuasi-plana vial típica. \\
+        Costo óptimo base ($s \to t$) & 387.20 s (17 nodos, 2\,811 m) & 389.69 s (18 nodos, 2\,811 m) & Equivalencia certificada entre Dijkstra y $A^*$. \\
+        Tiempo puntual solver & 11.84 ms & 30.40 ms & Corrida puntual en FastAPI (no mediana). \\
         Condiciones dinámicas & Clima + Tráfico horario & Clima + Tráfico horario & Ajustes aplicables en vivo o por histórico. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \noindent\textbf{Ejemplo numérico de cálculo de peso con impedancia dinámica.}
-Para ilustrar la aplicación de la función de costo formulada en la Ecuación~\eqref{eq:costo}, considérese un tramo vial representativo en el Centro Histórico (e.g., Cuesta San Blas, arista $u \to v$):
+Para ilustrar la aplicación conjunta de las Ecuaciones~\eqref{eq:costo} y~\eqref{eq:trafico} implementadas en \path{python/src/utils/cost_model.py} y \path{python/src/services/traffic.py}, considérese un tramo vial representativo en el Centro Histórico (por ejemplo, Cuesta San Blas, arista $u \to v$):
 \begin{itemize}
     \item Parámetros físicos base: longitud $L = 120$ m, tipología \texttt{calle\_centro} con velocidad nominal $v_{\text{nom}} = 15$ km/h ($4.167$ m/s), y pendiente ascendente $\theta = +8\%$ ($0.08$).
     \item Tiempo de viaje nominal plano: $T_{\text{base}} = \frac{120\text{ m}}{4.167\text{ m/s}} = 28.80\text{ s}$.
     \item Penalización topográfica ($\alpha = 2.5$): $f_{\text{topo}} = 1 + 2.5 \times 0.08 = 1.20 \implies T_{\text{topo}} = 28.80 \times 1.20 = 34.56\text{ s}$ ($+20.0\%$).
-    \item Multiplicador climático ($P=0.1$ mm, viento $40.7$ km/h, visibilidad $8\,920$ m): $m_{\text{clima}} = 1.0691 \implies T_{\text{clima}} = 34.56 \times 1.0691 = 36.95\text{ s}$ ($+6.91\%$).
-    \item Coeficiente de congestión horaria (hora punta matutina 08:30, $c_{\text{tráfico}} = 1.25$):
+    \item Multiplicador climático del \textit{snapshot} Open-Meteo ($P=0.1$ mm, ráfagas de viento \texttt{wind\_gusts\_kmh} $= 40.7$ km/h con viento sostenido de $12.4$ km/h, visibilidad $8\,920$ m): $m_{\text{clima}} = 1.0691 \implies T_{\text{clima}} = 34.56 \times 1.0691 = 36.95\text{ s}$ ($+6.91\%$ sobre $T_{\text{topo}}$).
+    \item Coeficiente de congestión horaria en hora punta matutina (\texttt{08:30}, nivel \texttt{hora\_punta}, $c_{\text{base}} = 2.20$, sensibilidad de \texttt{calle\_centro} $s = 1.35$): según la Ecuación~\eqref{eq:trafico}, la sinergia clima-tráfico vale $\gamma_{\text{sinergia}} = 1 + 0.20 \times (1.0691 - 1) = 1.01382$, de modo que $c_{\text{tráfico}} = 1 + (2.20 - 1) \times 1.35 \times 1.01382 = 2.6424$ y el costo compuesto resulta:
     \begin{equation}
-        w(u, v) = T_{\text{base}} \cdot f_{\text{topo}} \cdot m_{\text{clima}} \cdot c_{\text{tráfico}} = 28.80 \times 1.20 \times 1.0691 \times 1.25 = 46.19\text{ s}.
+        w(u, v) = T_{\text{base}} \cdot f_{\text{topo}} \cdot m_{\text{clima}} \cdot c_{\text{tráfico}} = 28.80 \times 1.20 \times 1.0691 \times 2.6424 = 97.63\text{ s}.
     \end{equation}
-    El costo del tramo se incrementa un $+60.38\%$ respecto al valor plano ($28.80\text{ s} \to 46.19\text{ s}$), reflejando el impacto acumulado de gradiente, fricción atmosférica y hora pico.
+    El costo del tramo crece un $+239.0\%$ frente al valor plano ($28.80\text{ s} \to 97.63\text{ s}$) por el efecto acumulado de la pendiente, las condiciones atmosféricas y la saturación de hora punta. Como contraste, en franja comercial moderada (\texttt{10:00}, $c_{\text{base}} = 1.25$) con los mismos parámetros de vía y clima, resulta $c_{\text{tráfico}} = 1.3422$ y $w(u, v) = 49.59\text{ s}$ ($+72.2\%$ sobre el valor plano).
 \end{itemize}
 
 \noindent\textbf{Integración operativa en las interfaces Web y Móvil.}
@@ -140,3 +178,35 @@ Tanto en la plataforma Web React como en la aplicación móvil Flutter (\texttt{
     \caption{Integración de modos de escala e interfaces de condiciones ambientales en la aplicación móvil Flutter. A la izquierda, alternancia rápida entre el recorte de 1.5 km y la red ampliada de 3.0 km con controles de búsqueda y visualización. A la derecha, configuración modular del escenario climático (Open-Meteo) y congestión horaria programada.}
     \label{fig:interfaz_movil_modos_condiciones}
 \end{figure}
+
+\subsection{Trazabilidad Directa entre Resultados, Datos y Scripts del Repositorio}
+\label{sec:trazabilidad_resultados}
+Para auditar cada tabla y figura de las Secciones~\ref{sec:metodologia} y~\ref{sec:resultados} sin ambigüedades, la Tabla~\ref{tab:trazabilidad_resultados} enlaza cada artefacto con su archivo JSON versionado en \path{python/data/processed/}, el módulo fuente responsable en \path{python/src/}, el script ejecutable en \path{python/scripts/} y el comando CLI exacto para regenerarlo desde la raíz del repositorio.
+
+\begin{table}[H]
+    \centering
+    \fontsize{7.8}{9.6}\selectfont
+    \renewcommand{\arraystretch}{1.14}
+    \setlength{\tabcolsep}{3pt}
+    \caption{Trazabilidad directa entre resultados del informe, archivos de datos, módulos y comandos CLI}
+    \label{tab:trazabilidad_resultados}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Resultado en informe} & \textbf{JSON en \path{python/data/processed/}} & \textbf{Módulo fuente en \path{python/src/}} & \textbf{Script y comando CLI de regeneración} \\
+        \midrule
+        Tablas~\ref{tab:benchmark_sparse} y~\ref{tab:benchmark_dense}; Figs.~\ref{fig:benchmark_canonico} y~\ref{fig:operaciones} (1\,350 muestras) & \path{benchmark_results.json} & \path{benchmarks/scalability_benchmark.py}, \path{visualization/generate_figures.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied} (sin banderas para reejecutar) \\
+        \addlinespace[2pt]
+        Tabla~\ref{tab:sintesis_colas} (síntesis de razones e IQR) & \path{benchmark_results.json}, \path{applied_results.json} & \path{benchmarks/scalability_benchmark.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied} \\
+        \addlinespace[2pt]
+        Tabla~\ref{tab:memoria_colas} y Fig.~\ref{fig:memoria_colas} (\texttt{tracemalloc}) & \path{memory_benchmark_results.json} & \path{benchmarks/memory_benchmark.py} & \texttt{python} \path{python/scripts/reproduce_memory.py} \path{--plot-only} (sin \path{--plot-only} para reperfilar) \\
+        \addlinespace[2pt]
+        Tablas~\ref{tab:benchmark_osm},~\ref{tab:sensibilidad_clima} y~\ref{tab:comparacion_astar}; Fig.~\ref{fig:ruta_osm} (OSM, clima, $A^*$) & \path{applied_results.json}, \path{cusco_osm_drive.json}, \path{weather_cusco.json} & \path{benchmarks/applied_analysis.py}, \path{algorithms/a_star.py}, \path{services/weather.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied}; red manual: \texttt{python} \path{python/main.py} \texttt{astar} \path{--target} \texttt{E} \\
+        \addlinespace[2pt]
+        Tabla~\ref{tab:comparacion_escalas_cusco} (1.5~km vs. 3.0~km y FastAPI) & \path{cusco_osm_drive.json}, \path{cusco_urbano_drive.json} & \path{io/osm_loader.py}, \path{python/web_api.py} (\texttt{POST} \path{/api/v1/routes/solve}) & \texttt{python} \path{python/scripts/build_urban_snapshot.py} \path{--publish} \path{--reviewed} \\
+        \addlinespace[2pt]
+        Piloto 18 muestras (Fig.~\ref{fig:piloto_mediciones}) y piloto 120 muestras & \path{pilot_benchmark_results.json}, \path{delivery_pilot.json} & \path{benchmarks/scalability_benchmark.py}, \path{generators/instance_generator.py} & \texttt{python} \path{python/scripts/reproduce_pilot.py} \path{--plot-only}; piloto 120: \texttt{python} \path{python/scripts/review_delivery.py} \\
+        \bottomrule
+    \end{tabularx}
+    \par\vspace{0.1cm}
+    \raggedright\fontsize{8}{10}\selectfont\textit{Nota.} Todos los comandos se ejecutan desde la raíz del repositorio con el entorno virtual activo. Las rutas de la columna central son relativas a \path{python/src/}, salvo \path{python/web_api.py}, ubicado en la raíz del paquete Python.
+\end{table}

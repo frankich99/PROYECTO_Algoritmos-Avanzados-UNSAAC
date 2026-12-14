@@ -42,6 +42,17 @@ export type Pilot = {
   generated_at_utc: string; protocol: Record<string, unknown>
   profiles: Record<'sparse' | 'dense', Benchmark['results']>
 }
+export type MemoryRow = {
+  nodes: number; edges: number
+  solver_peak_kib_median: number; solver_bytes_per_node: number; solver_ratio_vs_binary: number
+  structure_peak_kib_median: number; structure_bytes_per_node: number; structure_ratio_vs_binary: number
+}
+export type MemoryBenchmark = {
+  generated_at_utc: string; protocol: Record<string, unknown>
+  profiles: Record<'sparse' | 'dense', { scales: number[]; data: Record<Queue, MemoryRow[]> }>
+  osm_center?: { name: string; nodes: number; edges: number; queues: Record<Queue, Omit<MemoryRow, 'nodes' | 'edges'>> }
+  summary: Record<Queue, { label: string; median_structure_bytes_per_node: number; median_structure_ratio_vs_binary: number; median_solver_ratio_vs_binary: number }>
+}
 export type Experiment = {
   kind: string; generated_at_utc: string; profile: string; protocol: Record<string, unknown>
   rows: (BenchmarkRow & { queue: Queue; samples_us: number[]; instance_seeds: number[] })[]

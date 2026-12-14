@@ -3,233 +3,217 @@
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI v1.5.0](https://img.shields.io/badge/FastAPI-v1.5.0-009688.svg?logo=fastapi&logoColor=white)](https://rutas-cusco-unsaac.onrender.com/docs)
 [![React 19](https://img.shields.io/badge/React-19%20%7C%20TypeScript-61DAFB.svg?logo=react&logoColor=black)](https://frankich99.github.io/PROYECTO_Algoritmos-Avanzados-UNSAAC/)
-[![Flutter 3.47](https://img.shields.io/badge/Flutter-3.47%20%7C%20Dart-02569B.svg?logo=flutter&logoColor=white)](docs/MOVIL_FLUTTER.md)
-[![Android APK](https://img.shields.io/badge/Android%20APK-v1.2%20Pro-3DDC84.svg?logo=android&logoColor=white)](#-aplicación-móvil-android--rutas-cusco-pro-v12-pro)
-[![Tests Multiplataforma](https://img.shields.io/badge/Tests-433%20passed%20(349%20Py%20%7C%2044%20Web%20%7C%2040%20Móvil)-brightgreen.svg)](python/tests/)
-[![Informe Académico](https://img.shields.io/badge/Informe-LaTeX%20(2.93%20MB)-orange.svg?logo=latex&logoColor=white)](latex/main.pdf)
+[![Flutter 3.47](https://img.shields.io/badge/Flutter-3.47%20%7C%20Dart-02569B.svg?logo=flutter&logoColor=white)](mobile/)
+[![Android APK](https://img.shields.io/badge/Android%20APK-v1.2%20Pro-3DDC84.svg?logo=android&logoColor=white)](apk-mobile/)
+[![Tests Multiplataforma](https://img.shields.io/badge/Tests-464%20passed%20(380%20Py%20%7C%2044%20Web%20%7C%2040%20Móvil)-brightgreen.svg)](python/tests/)
+[![Informe Académico](https://img.shields.io/badge/Informe-LaTeX%20(3.50%20MB)-orange.svg?logo=latex&logoColor=white)](latex/main.pdf)
 [![Red OSM Cusco](https://img.shields.io/badge/OSM%20Cusco-891%20nodos%20%7C%202139%20aristas-informational.svg)](python/data/processed/cusco_osm_drive.json)
 
 **Universidad Nacional de San Antonio Abad del Cusco (UNSAAC)**  
-**Facultad de Ingeniería Eléctrica, Electrónica, Informática y Mecánica**  
-**Escuela Profesional de Ingeniería Informática y de Sistemas**  
-**Asignatura:** Algoritmos Avanzados (Semestre 2026-II)  
-**Docente Revisor:** Ing. Héctor Eduardo Ugarte Rojas  
-**Equipo de Trabajo:** Grupo 5  
+Facultad de Ingeniería Eléctrica, Electrónica, Informática y Mecánica · Escuela Profesional de Ingeniería Informática y de Sistemas  
+**Asignatura:** Algoritmos Avanzados (2026-II) · **Docente:** Ing. Héctor Eduardo Ugarte Rojas · **Equipo:** Grupo 5
 
 ---
 
-## Enlaces del Ecosistema en Producción
+## Enlaces en Producción
 
-* **🌐 Aplicación Web Oficial (GitHub Pages):** [frankich99.github.io/PROYECTO_Algoritmos-Avanzados-UNSAAC](https://frankich99.github.io/PROYECTO_Algoritmos-Avanzados-UNSAAC/)
-* **🚀 Backend API REST Oficial (Render):** [rutas-cusco-unsaac.onrender.com](https://rutas-cusco-unsaac.onrender.com)
-* **📖 Documentación Interactiva OpenAPI (Swagger):** [rutas-cusco-unsaac.onrender.com/docs](https://rutas-cusco-unsaac.onrender.com/docs)
-* **📱 Aplicación Móvil Android (Rutas Cusco Pro):** [Guía y Descarga del APK](#-aplicación-móvil-android--rutas-cusco-pro-v12-pro)
-* **📄 Informe Académico Final en PDF:** [latex/main.pdf](latex/main.pdf) (Compilado, 2.93 MB, 14 secciones y anexos completos)
-* **📓 Cuaderno Didáctico Google Colab:** [colab/rutas_minimas_cusco.ipynb](colab/rutas_minimas_cusco.ipynb)
+* **Aplicación Web (GitHub Pages):** [frankich99.github.io/PROYECTO_Algoritmos-Avanzados-UNSAAC](https://frankich99.github.io/PROYECTO_Algoritmos-Avanzados-UNSAAC/)
+* **API REST (Render):** [rutas-cusco-unsaac.onrender.com](https://rutas-cusco-unsaac.onrender.com) · **Swagger:** [/docs](https://rutas-cusco-unsaac.onrender.com/docs)
+* **APK Android (Rutas Cusco Pro v1.2 Pro):** carpeta [`apk-mobile/`](apk-mobile/)
+* **Informe Académico (PDF):** [`latex/main.pdf`](latex/main.pdf)
+* **Cuaderno Didáctico (Colab):** [`colab/rutas_minimas_cusco.ipynb`](colab/rutas_minimas_cusco.ipynb) (58 celdas, 10 comprobaciones)
 
 ---
 
-## Estructura del Grupo 5 y Ramas de Trabajo
+## Equipo (Grupo 5) y Ramas Git
 
-El proyecto se organizó en cuatro frentes técnicos coordinados bajo control de versiones Git, con autoría verificable por commit:
-
-| Rama Git | Integrante | Código | Responsabilidades y Aportes Verificables |
+| Rama | Integrante | Código | Aportes principales y archivos clave |
 | :--- | :--- | :---: | :--- |
-| **`ramaFRANKI`**<br>(Líder / Fullstack) | **Noe Franklin Choquenaira Quispe** | **133962** | **Arquitectura Global:** API REST FastAPI (`v1.5.0`) en Render, aplicación web React 19 + TypeScript con MapLibre GL JS, y aplicación móvil nativa Flutter/Dart (**Rutas Cusco Pro v1.2 Pro**) con base SQLite interna.<br>**Solvers Algorítmicos:** Dijkstra y $A^*$ consistente con heurística euclidiana admisible ($D / v_{\max}$), Montículo Binario Indexado.<br>**Geoprocesamiento:** Extracción y saneamiento de redes OSM de Cusco (Centro 891 nodos, Urbano 1938 nodos), algoritmo de snapping Haversine.<br>**Condiciones en Vivo:** Clima (Open-Meteo / OpenWeatherMap), congestión vehicular TomTom y geolocalización GPS.<br>**Redacción Transversal:** Informe de investigación en LaTeX de 60+ páginas y manuales de integración. |
-| **`ramaAldo`**<br>(Pruebas & CLI) | **Aldo Yaranga Achahui** | **103179** | **Aseguramiento de Calidad:** Suite de pruebas unitarias y de integración bajo patrón AAA (Arrange-Act-Assert) para validación algorítmica.<br>**CLI y Herramientas:** Módulo interactivo de consola por línea de comandos (`src/cli.py`), exportador de grafos Graphviz (`.dot`), certificado de optimalidad $O(\|V\|+\|E\|)$ y validación en Google Colab. |
-| **`ramaYeni`**<br>(Montículo 4-ario) | **Yeni Ruth Porroa Sivana** | **120893** | **Estructuras Avanzadas:** Montículo 4-ario indexado (*D-ary Heap* con $d=4$), algoritmo de flotado y hundimiento cuadrario (`d_ary_heap.py`).<br>**Análisis de Hardware:** Evaluación de localidad espacial y temporal de memoria, reducción de saltos de caché (*cache misses*) en jerarquías L1/L2/L3 y matriz formal de selección de colas. |
-| **`RamaRomario`**<br>(Fibonacci & Benchmark) | **Romario Quispe Rimachi** | **164257** | **Estructuras Teóricas:** Montículo de Fibonacci indexado con inserción y disminución de clave en $O(1)$ amortizado (`fibonacci_heap.py`).<br>**Modelado e Impedancia:** Calibración de la función de costo vial e impedancia urbana.<br>**Benchmarking:** Módulo de experimentación sistemática sintética y recolección estadística de percentiles (medianas, Q1, Q3, IQR). |
+| **`ramaFRANKI`** | **Noe Franklin Choquenaira Quispe** | `133962` | Arquitectura fullstack ([`web_api.py`](python/web_api.py) `v1.5.0`, [`web/`](web/), [`mobile/`](mobile/) **Rutas Cusco Pro v1.2 Pro** con SQLite), [`dijkstra.py`](python/src/algorithms/dijkstra.py), [`a_star.py`](python/src/algorithms/a_star.py), [`indexed_min_heap.py`](python/src/datastructures/indexed_min_heap.py), [`osm_loader.py`](python/src/io/osm_loader.py), pruebas ([`test_web_api.py`](python/tests/test_web_api.py), [`test_web_api_perf.py`](python/tests/test_web_api_perf.py), [`test_a_star.py`](python/tests/test_a_star.py), [`mobile/test/`](mobile/test/)) y [`05b_modelo_computacional.tex`](latex/capitulos/05b_modelo_computacional.tex). |
+| **`ramaAldo`** | **Aldo Yaranga Achahui** | `103179` | Suite AAA ([`test_cli.py`](python/tests/test_cli.py), [`test_validation_io.py`](python/tests/test_validation_io.py), [`test_equivalence.py`](python/tests/test_equivalence.py), [`test_model_validation.py`](python/tests/test_model_validation.py), [`web/tests/`](web/tests/)), CLI ([`cli.py`](python/src/cli.py)), [`graph_io.py`](python/src/io/graph_io.py), exportador Graphviz ([`generate_figures.py`](python/src/visualization/generate_figures.py)), certificado $O(\vert V\vert+\vert E\vert)$ ([`certificate.py`](python/src/verification/certificate.py)), [`instancias_pruebas/`](instancias_pruebas/) y [`rutas_minimas_cusco.ipynb`](colab/rutas_minimas_cusco.ipynb). |
+| **`ramaYeni`** | **Yeni Ruth Porroa Sivana** | `120893` | Montículo 4-ario indexado ([`d_ary_heap.py`](python/src/datastructures/d_ary_heap.py)), pruebas especializadas de aridad ([`test_dary_specialized.py`](python/tests/test_dary_specialized.py)), tabla de complejidad web ([`ComplexityTable.tsx`](web/src/ComplexityTable.tsx)) y capítulos de fundamentos, stack y diseño ([`03`](latex/capitulos/03_fundamentos_aprendizaje.tex), [`04`](latex/capitulos/04_evaluacion_stack.tex), [`06`](latex/capitulos/06_diseno_algoritmico.tex)). |
+| **`RamaRomario`** | **Romario Quispe Rimachi** | `164257` | Montículo de Fibonacci indexado ([`fibonacci_heap.py`](python/src/datastructures/fibonacci_heap.py)), impedancia vial ([`cost_model.py`](python/src/utils/cost_model.py)), clima/tráfico ([`weather.py`](python/src/services/weather.py), [`traffic.py`](python/src/services/traffic.py)), benchmarks temporal y espacial ([`scalability_benchmark.py`](python/src/benchmarks/scalability_benchmark.py), [`memory_benchmark.py`](python/src/benchmarks/memory_benchmark.py)) y pruebas ([`test_memory_benchmark.py`](python/tests/test_memory_benchmark.py), [`test_benchmark_protocol.py`](python/tests/test_benchmark_protocol.py)). |
 
 ---
 
-## 📱 Aplicación Móvil Android — Rutas Cusco Pro (v1.2 Pro)
+## Modelo Matemático y Alcance de Datos
+
+El proyecto separa explícitamente tres ámbitos para evitar confusiones metodológicas (detalle completo en [`docs/DATOS_Y_MODELO.md`](docs/DATOS_Y_MODELO.md)):
+
+1. **Instancia ilustrativa de Cusco (6 nodos) e `instancias_pruebas/`:** usa el modelo de impedancia con pendiente topográfica $\theta(u,v)$ y jerarquía vial (avenida 35 km/h, calle centro 15 km/h, peatonal 8 km/h):
+   $$w(u, v) = \frac{L(u, v)}{v_{\text{nom}}(u, v)} \cdot \bigl(1 + 2.5 \cdot \max(0, \theta(u, v))\bigr) \cdot \Omega_{\text{clima}} \cdot \Omega_{\text{tráfico}}$$
+2. **Snapshots reales OpenStreetMap de Cusco:**
+   * **Centro Histórico (radio ~1.5 km):** `891` nodos, `2,139` aristas (`python/data/processed/cusco_osm_drive.json`).
+   * **Centro Ampliado (radio ~3 km):** `1,938` nodos, `4,753` aristas (revisado, no cubre todo Cusco).
+   * **Aristas OSM brutas vs. dirigidas únicas:** los JSON registran `2,148` y `4,798` tramos crudos de OSMnx; al cargar en grafo simple (`osm_loader.py`) se conserva el menor peso por par dirigido `(u, v)`, quedando `2,139` y `4,753` aristas dirigidas únicas.
+   * Usan `travel_time_sec` de OSM (`length_m / maxspeed`); **no incluyen pendiente por arista ni congestión histórica por tramo**.
+3. **Condiciones dinámicas (clima/tráfico):** la observación histórica Open-Meteo del informe aplica un factor uniforme $\Omega_{\text{clima}} = 1.0691$ (`387.197 s` $\to$ `413.952 s`, $+6.91\%$). Al ser uniforme, escala el tiempo pero **no altera la ruta óptima**.
+
+---
+
+## Benchmark Canónico y $A^*$
+
+Banco canónico de **1,350 mediciones** (10 escalas $\times$ 3 instancias $\times$ 15 repeticiones, semilla `12345`) y consulta sobre OSM Centro (`891` nodos, `2,139` aristas):
+
+| Cola de Prioridad | Complejidad Teórica | Sintético Disperso ($E=4V$) | Sintético Denso ($8\%$) | Consulta OSM Cusco (mediana) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Binary Heap Indexado** | $O((V+E)\log V)$ | Gana 2/5 escalas | Gana 1/5 escalas | **15.65 ms (opción por defecto)** |
+| **4-ary Heap Indexado ($d=4$)** | $O((V+E)\log_4 V)$ | **Gana 3/5** (razón 0.964) | **Gana 4/5** (razón 0.954) | 19.87 ms (+26.9 %) |
+| **Fibonacci Heap** | $O(E + V\log V)$ amort. | 1.12–1.59× más lento | 1.05–1.44× más lento | 26.09 ms (+66.6 %, 1.666x) |
+
+* **Sin vencedor universal:** los rangos IQR de Binary y 4-ary se solapan en las 10 escalas sintéticas; en Python puro, las constantes del Fibonacci superan su ventaja asintótica.
+* **$A^*$ consistente:** reduce expansiones de `887` a `823` (`-7.2 %`) en OSM y de `6` a `5` (`-16.7 %`) en la red manual, preservando el costo óptimo (`387.197 s` y `165.33 s`).
+* **Perfil espacial (`tracemalloc`):** Binary Heap `132.6 B/vértice` (`1.00×`), 4-ary Heap `134.8 B/vértice` (`1.02×`) y Fibonacci Heap `153.7 B/vértice` (`1.15×`; hasta `1,531.3 KiB` vs `1,177.0 KiB` en el solver con `|V|=5,000`). Reproducible desde la raíz con `.\.venv\Scripts\python.exe python/scripts/reproduce_memory.py`.
+* **Verificación:** distancias contrastadas contra Bellman-Ford, NetworkX y certificado propio en $O(|V|+|E|)$.
+
+---
+
+## Aplicación Móvil Android: Rutas Cusco Pro (v1.2 Pro)
 
 <p align="center">
-  <img src="mobile/assets/icon/app_icon.png" width="128" height="128" alt="Rutas Cusco Pro Logo" />
-  <br>
-  <b>Rutas Cusco Pro · v1.2 Pro</b><br>
-  <i>Cliente móvil oficial para Android con almacenamiento SQLite interno y sincronización FastAPI</i>
+  <img src="mobile/assets/icon/app_icon.png" width="96" height="96" alt="Rutas Cusco Pro Logo" />
 </p>
 
-La aplicación móvil en **Flutter 3.47 / Dart 3.13** (`mobile/`) traslada todo el ecosistema algorítmico a dispositivos móviles bajo una interfaz táctil adaptativa, diseñada conforme a la identidad institucional de la UNSAAC (granate `#681C32`, dorado `#8A6418` y papel `#F7F3EA`).
+Cliente **Flutter 3.47 / Dart 3.13** (`mobile/`) conectado al backend FastAPI (Render por defecto; en emulador `http://10.0.2.2:8000`; en red local `http://IP_PC:8000`) con persistencia local en SQLite (`rutas_cusco_local.db`: tablas `saved_instances`, `saved_routes`, `saved_experiments`) sin base de datos externa. Permite consultar rutas en mapa OSM o plano offline, contrastar las 4 variantes algorítmicas, editar/importar grafos (JSON/CSV/TXT) y revisar el banco canónico y el informe PDF sin conexión.
 
-### Características Principales
+### Descarga e Instalación del APK
 
-1. **Rutas y Mapa Interactivo:** Selección de origen y destino por identificador de vértice, coordenadas GPS en vivo o toque directo sobre el mapa. Visualizador cartográfico con OpenStreetMap (`flutter_map`) y plano vectorial abstracto sin conexión, controles flotantes táctiles (modo origen/destino, bloqueo contra toques involuntarios, centrado de ruta, ajuste de red y pantalla completa).
-2. **Contraste Algorítmico Simultáneo:** Resuelve la ruta óptima mediante la API y presenta de inmediato la comparación entre las 4 variantes: **Dijkstra Binario**, **Dijkstra 4-ario**, **Dijkstra Fibonacci** y **$A^*$ con heurística euclidiana consistente**, separando el tiempo de ejecución del solver en servidor ($\mu$s/ms) de la latencia total de red del dispositivo.
-3. **Persistencia Interna SQLite (Sin Base de Datos Externa):** Base de datos SQLite local (`rutas_cusco_local.db`) en el dispositivo mediante `sqflite`. Permite guardar borradores de instancias, consultas de rutas y experimentos para inspeccionarlos sin conexión a Internet.
-4. **Editor Táctil e Importación Políglota:** Catálogo de 16 instancias incluidas, editor táctil de vértices/aristas con validación sintáctica local preliminar, duplicación editable, importador de archivos JSON, CSV o TXT, y generador reproducible oficial con semillas.
-5. **Análisis Experimental:** Visualización gráfica de las 1\,350 corridas del banco canónico con bandas de dispersión IQR, piloto histórico de 18 muestras y ejecutor de nuevos experimentos.
-6. **Biblioteca y Referencia Académica:** Tablas formales de complejidad asintótica, modelo de impedancia vial y visualizador/compartidor del informe final en PDF.
-7. **Sección «Acerca de» y Diagnóstico:** Monitor de salud y latencia del backend, guía de operación offline y sección institucional con lectura dinámica de la versión instalada (`1.2.0 Pro`), filiación institucional y créditos oficiales del Grupo 5.
-
----
-
-### 📦 Dónde está el APK y Cómo Instalarlo en tu Celular
-
-Los paquetes APK oficiales listos para descargar e instalar se encuentran en la carpeta raíz [`apk-mobile/`](apk-mobile/):
-
-| Archivo APK | Tamaño | Arquitectura | Destino Recomendado |
+| Archivo APK | Tamaño | Arquitectura | SHA-256 |
 | :--- | :---: | :---: | :--- |
-| **[`apk-mobile/rutas_cusco_pro_v1.2_arm64.apk`](apk-mobile/rutas_cusco_pro_v1.2_arm64.apk)** | **22.87 MB** | `arm64-v8a` | **⭐ RECOMENDADO:** Para la gran mayoría de celulares Android modernos (Samsung, Xiaomi, Motorola, Pixel, Honor, etc. de 64 bits). Descarga ultraligera. |
-| **[`apk-mobile/rutas_cusco_pro_v1.2_universal.apk`](apk-mobile/rutas_cusco_pro_v1.2_universal.apk)** | **59.72 MB** | Universal | Compatible con cualquier celular, tablet o emulador Android (32 o 64 bits). |
+| [`apk-mobile/rutas_cusco_pro_v1.2_arm64.apk`](apk-mobile/rutas_cusco_pro_v1.2_arm64.apk) *(Recomendado)* | 22.87 MB | `arm64-v8a` | `2BE22FDCFFAEBD18603BEDA84D8F7DA45912AD2FCF0854879FD1990C718BF457` |
+| [`apk-mobile/rutas_cusco_pro_v1.2_universal.apk`](apk-mobile/rutas_cusco_pro_v1.2_universal.apk) | 59.72 MB | Universal | `6BD63F2D7CAE9F8A3350ECE269AD272B6975535990C762806D82DB839A257B04` |
 
-#### Rutas en este Repositorio:
-* **Carpeta directa con instaladores y SHA-256:** [`apk-mobile/`](apk-mobile/)
-* **Compilaciones de desarrollo adicionales:** `mobile/build/app/outputs/flutter-apk/`
-
-#### Paso a Paso para Instalar el APK en tu Celular Android:
-1. **Copiar el APK a tu celular:**
-   * Conecta tu celular a la PC mediante cable USB y copia el archivo `apk-mobile/rutas_cusco_pro_v1.2_arm64.apk` a la carpeta *Descargas* (*Downloads*) de tu teléfono.
-   * *O bien:* Envíate el archivo por WhatsApp, Telegram, Google Drive o correo electrónico y descárgalo en el celular.
-   * *O bien:* Descárgalo directamente desde GitHub en el navegador del celular pulsando en [`apk-mobile/rutas_cusco_pro_v1.2_arm64.apk`](apk-mobile/rutas_cusco_pro_v1.2_arm64.apk).
-2. **Habilitar instalación de aplicaciones desconocidas:**
-   * Abre el archivo `.apk` descargado desde el explorador de archivos de tu celular.
-   * Si el sistema muestra el aviso de seguridad de Android, pulsa en **Configuración / Ajustes** y activa la opción **«Permitir desde esta fuente»** o **«Instalar aplicaciones desconocidas»**.
-3. **Completar la instalación:**
-   * Pulsa en **«Instalar»**.
-   * Una vez finalizado, pulsa en **«Abrir»** o busca el nuevo icono andino granate y dorado con el nombre **Rutas Cusco Pro** en tu pantalla de inicio.
+1. Copia o descarga `rutas_cusco_pro_v1.2_arm64.apk` en tu teléfono Android.
+2. Ábrelo desde el gestor de archivos y habilita **Permitir desde esta fuente / Instalar aplicaciones desconocidas** si Android lo solicita.
+3. Pulsa **Instalar** y abre **Rutas Cusco Pro**.
 
 ---
 
-## 🏛️ Formulación Matemática y Modelo de Costo Vial
+## Instalación, Ejecución y CLI
 
-El sistema modela la red vial urbana del Cusco como un dígrafo $G=(V, E)$ con costos de viaje deterministas no negativos:
+### Inicio rápido local (Windows)
+```powershell
+.\iniciar_local.bat
+```
+Detecta un puerto libre (`8000`, `8001`, …), levanta FastAPI y abre Vite apuntando automáticamente a ese backend.
 
-$$
-w(u, v) = \frac{L(u, v)}{v_{\text{nom}}(u, v)} \cdot \left( 1 + 2.5 \cdot \max(0, \theta(u, v)) \right) \cdot \Omega_{\text{clima}} \cdot \Omega_{\text{tráfico}}
-$$
+### Ejecución manual por componente
+```powershell
+# 1. Backend FastAPI
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r python/requirements.txt
+python -m uvicorn web_api:app --app-dir python --host 127.0.0.1 --port 8000 --reload
 
-* $L(u, v)$: Longitud del segmento vial en metros (obtenida mediante geodésica de Haversine).
-* $v_{\text{nom}}(u, v)$: Velocidad nominal según la jerarquía vial urbana (Avenidas: 35 km/h, Calles centro: 15 km/h, Peatonales: 8 km/h).
-* $\theta(u, v)$: Pendiente topográfica en porcentaje; las pendientes positivas penalizan fuertemente el tiempo por la orografía andina.
-* $\Omega_{\text{clima}} \ge 1.0$: Factor de fricción por lluvia, visibilidad reducida o ráfagas de viento.
-* $\Omega_{\text{tráfico}} \ge 1.0$: Coeficiente horario de saturación vehicular urbana.
+# 2. Cliente Web (http://127.0.0.1:5173/)
+cd web; npm install; npm run dev
 
----
+# 3. Cliente Móvil Flutter
+cd mobile; flutter pub get; flutter run
 
-## 📊 Síntesis de Resultados del Benchmark Canónico
-
-El banco canónico contiene **1\,350 muestras cronometradas** (10 escalas de tamaño $\times$ 3 instancias independientes $\times$ 15 repeticiones por cola) y la consulta sobre el recorte vial OpenStreetMap de Cusco (891 nodos, 2\,139 aristas):
-
-| Cola de Prioridad | Complejidad Teórica | Mediana Disperso ($E=4V$) | Mediana Denso ($8\%$) | Mediana Caso OSM Cusco (891 nodos) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Binary Heap Indexado** | $O((V+E)\log V)$ | Gana 2 de 5 escalas | Gana 1 de 5 escalas | **15.65 ms (Menor tiempo)** |
-| **4-ary Heap Indexado ($d=4$)** | $O((V+E)\log_4 V)$ | **Gana 3 de 5 escalas** (Razón 0.964) | **Gana 4 de 5 escalas** (Razón 0.954) | 19.87 ms (+26.9 %) |
-| **Fibonacci Heap** | $O(E + V\log V)$ amort. | 1.12--1.59$\times$ más lento | 1.05--1.44$\times$ más lento | 26.09 ms (+66.7 %) |
-
-* **Extensión $A^*$:** En la red vial de Cusco, con la heurística euclidiana escalada consistente, $A^*$ redujo las expansiones de 887 a 823 vértices (7.2 % de poda) obteniendo el mismo costo óptimo (387.197 s).
-* **Certificado de Optimalidad:** Toda solución generada se valida en $O(\|V\|+\|E\|)$ contra las condiciones de holgura complementaria de Bellman.
-
----
-
-## 🧪 Batería de Pruebas Automatizadas (433 Pasadas)
-
-El proyecto cuenta con **433 pruebas automatizadas** que garantizan la integridad matemática y la compatibilidad multiplataforma:
-
-```text
-Suite Automatizada Total: 433 pruebas aprobadas (100 %)
-├── Python (pytest, python/tests/)    ── 349 pruebas (Contratos de colas, Dijkstra, A*, certificado, OSM, API)
-├── Web (Vitest, web/tests/)          ──  44 pruebas (Componentes React, validaciones, fallback estático)
-└── Móvil (Flutter, mobile/test/)      ──  40 pruebas (Contrato API, SQLite local, 16 ejemplos, responsive, Acerca de)
+# 4. Compilar Informe LaTeX (genera latex/main.pdf)
+cd latex; .\compilar.ps1
 ```
 
-Para ejecutar las suites en cada entorno:
+### Comandos CLI y Reproducción (desde `python/`)
+```powershell
+cd python
+..\.venv\Scripts\python.exe main.py list
+..\.venv\Scripts\python.exe main.py compare --metric time
+..\.venv\Scripts\python.exe main.py astar --target E
+..\.venv\Scripts\python.exe main.py run -i ..\instancias_pruebas\json\01_simple_clrs.json -s A -t F
+..\.venv\Scripts\python.exe main.py run -i data/instances/clrs_24_6.txt --trace
+..\.venv\Scripts\python.exe main.py graphviz --target E
+```
+* **Instancias didácticas:** 9 archivos listos para Web o CLI en [`instancias_pruebas/`](instancias_pruebas/) (`json/`, `csv_txt/`, `nodos_aristas/`).
+* **Reproducir tablas/figuras sin sobrescribir mediciones históricas (desde `python/`):**
+  `..\.venv\Scripts\python.exe scripts/reproduce_canonical.py --skip-benchmark --skip-applied`
+* **Reproducir perfil espacial `tracemalloc` (desde `python/`):**
+  `..\.venv\Scripts\python.exe scripts/reproduce_memory.py` (con `--plot-only` regenera solo tabla y figura).
+
+### Demostración rápida extremo a extremo (Avance 11: 5 pasos)
+
+Desde `python/` en PowerShell (sin encadenamiento `&&`):
 
 ```powershell
-# 1. Pruebas del núcleo Python (349 pruebas)
+cd python
+# 1. Generar una instancia dirigida reproducible por semilla
+..\.venv\Scripts\python.exe main.py generate --type random --nodes 40 --seed 3 -o results/demo_grafo.json
+# 2. Validar formato, no negatividad y finitud de pesos (devuelve código 2 si falla)
+..\.venv\Scripts\python.exe main.py validate -i results/demo_grafo.json
+# 3. Comparar las tres colas frente a Bellman-Ford y guardar el reporte JSON
+..\.venv\Scripts\python.exe main.py compare -i results/demo_grafo.json -o results/demo_reporte.json
+# 4. Auditar el resultado con el certificado independiente O(|V|+|E|) sin repetir Dijkstra
+..\.venv\Scripts\python.exe main.py verify -i results/demo_grafo.json -r results/demo_reporte.json
+# 5. Contrastar la poda heurística consistente de A* frente a Dijkstra punto a punto en CUSCO-6
+..\.venv\Scripts\python.exe main.py astar --metric time --target E
+cd ..
+```
+
+### Lista de verificación pre-entrega
+
+* [ ] **Clon limpio:** clonar el repositorio en una carpeta nueva, crear `.venv`, instalar `python/requirements.txt` y comprobar que la CLI y FastAPI inician sin archivos locales no versionados (`.env`).
+* [ ] **Pruebas multiplataforma en verde:** ejecutar `.\.venv\Scripts\python.exe -m pytest python/tests -q`, `npm test` y `npm run build` en `web/`, y `flutter analyze` + `flutter test` en `mobile/`.
+* [ ] **Ramas sincronizadas sin conflictos:** verificar `git status` limpio y `push` actualizado de las cuatro ramas (`ramaFRANKI`, `ramaAldo`, `ramaYeni`, `RamaRomario`) integradas con `main` y `latex/main.pdf` compilado.
+* [ ] **Adjuntar los 3 Excel externos al repositorio:** incluir en la plataforma del curso `ficha_tecnica_AG_C07.xlsx` (hoja `Grupo 5`), `bitacora_grupal_proyecto_semestral_2026_II` y `ficha_individual_acumulativa_aprendizaje_AvanceI.xlsx`.
+
+---
+
+## Despliegue y Variables de Entorno
+
+El repositorio incluye [`Dockerfile`](Dockerfile) y [`render.yaml`](render.yaml) para servir Web + API en un solo servicio HTTPS (Render Blueprint). También puede generarse un paquete autónomo en `dist_publicable/` con:
+```powershell
+.\.venv\Scripts\python.exe -B python/scripts/build_publicable.py
+```
+
+| Variable | Por defecto | Uso |
+| :--- | :--- | :--- |
+| `PORT` | `8000` | Puerto de escucha HTTP |
+| `RUTAS_CORS_ORIGINS` | vacío | Orígenes permitidos separados por coma (ej. `https://frankich99.github.io`) |
+| `VITE_API_BASE_URL` | mismo origen | URL del backend al compilar `web/` en un dominio distinto |
+| `OPENWEATHERMAP_API_KEY` / `TOMTOM_API_KEY` | vacío | Claves opcionales solo en el servidor (nunca subir `.env` ni usar `VITE_`) |
+
+**Límites del contrato API (`/api/v1/catalog`):** máx. `5,000` nodos, `30,000` aristas, `2 MB` de carga útil; rutas inalcanzables devuelven `cost: null` y `path: []`; errores de validación devuelven HTTP `422`.
+
+---
+
+## Pruebas Automatizadas (464 Pasadas)
+
+```powershell
+# Python: 380 pruebas (colas, DAryHeap, memoria, modelo, Dijkstra, A*, certificado, OSM, API)
 .\.venv\Scripts\python.exe -m pytest python/tests -q
 
-# 2. Pruebas de la interfaz Web (44 pruebas)
-cd web; npm test -- --run; cd ..
+# Web: 44 pruebas (React, validaciones, fallback estático)
+cd web; npm test; cd ..
 
-# 3. Pruebas de la aplicación Móvil (40 pruebas)
+# Móvil: 40 pruebas (contrato API, SQLite, 16 ejemplos, UI responsiva)
 cd mobile; flutter test; cd ..
 ```
 
 ---
 
-## 🛠️ Guía Rápida de Instalación y Ejecución
-
-### 1. Entorno Python y Backend FastAPI
-```powershell
-# Crear y activar entorno virtual
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r python/requirements.txt
-
-# Iniciar servidor backend FastAPI en puerto 8000
-python -m uvicorn web_api:app --app-dir python --host 127.0.0.1 --port 8000 --reload
-```
-
-### 2. Cliente Web React + TypeScript
-```powershell
-cd web
-npm install
-npm run dev
-# Abrir en navegador: http://127.0.0.1:5173/
-```
-
-### 3. Cliente Móvil Flutter (Rutas Cusco Pro)
-```powershell
-cd mobile
-flutter pub get
-flutter analyze
-flutter test
-flutter run
-```
-
-### 4. Compilación del Informe Académico LaTeX
-```powershell
-cd latex
-.\compilar.ps1
-# Produce: latex/main.pdf (2.93 MB)
-```
-
----
-
-## 📂 Estructura del Repositorio
+## Estructura del Repositorio
 
 ```text
 .
-├── README.md                      # Documentación maestra del proyecto
-├── CHANGELOG.md                   # Registro histórico de versiones (v1.5.0)
-├── VERSION                        # Versión canónica del sistema (1.5.0)
-├── colab/                         # Cuaderno didáctico interactivo para Google Colab
-│   └── rutas_minimas_cusco.ipynb
-├── docs/                          # Documentación técnica, contratos y evidencias
-│   ├── CONTRATO_MOVIL_API.md      # Especificación formal del contrato API v1.5.0
-│   ├── MOVIL_FLUTTER.md           # Guía de arquitectura y mantenimiento móvil
-│   ├── DATOS_Y_MODELO.md          # Procedencia de datos y formulación matemática
-│   └── DESPLIEGUE.md              # Configuración de Docker, Render y GitHub Pages
-├── latex/                         # Código fuente del informe académico formal
-│   ├── main.tex                   # Documento principal (14 secciones y anexos)
-│   ├── main.pdf                   # Informe final compilado (2.93 MB)
-│   ├── capitulos/                 # Capítulos modulares del informe
-│   ├── figuras/                   # Diagramas TikZ y capturas de pantallas del sistema
-│   └── compilar.ps1               # Script PowerShell de compilación automatizada
-├── mobile/                        # Aplicación móvil Flutter (Rutas Cusco Pro v1.2 Pro)
-│   ├── android/                   # Configuración nativa Android y manifiestos
-│   ├── assets/                    # Datos canónicos, documentos y PDF offline
-│   ├── lib/                       # Código fuente Dart (arquitectura por capas MVVM)
-│   │   ├── app/                   # Enrutamiento go_router y shell adaptativo
-│   │   ├── core/                  # Cliente HTTP, base de datos SQLite y temas
-│   │   ├── data/                  # Repositorios y modelos tipados
-│   │   └── features/              # Módulos: Rutas, Instancias, Análisis, Biblioteca, Ajustes
-│   └── test/                      # 40 pruebas automatizadas unitarias y de widgets
-├── python/                        # Núcleo algorítmico y API backend
-│   ├── web_api.py                 # API REST FastAPI v1.5.0 con OpenAPI 3.1
-│   ├── main.py                    # Interfaz CLI de demostración y comandos
-│   ├── src/                       # Algoritmos, colas, servicios y verificación
-│   ├── tests/                     # 349 pruebas unitarias y de integración (pytest)
-│   └── data/                      # Instancias viales de Cusco y resultados de benchmarks
-└── web/                           # Aplicación web oficial en React 19 + TypeScript
-    ├── src/                       # Vistas interactivas, componentes y mapas MapLibre
-    └── tests/                     # 44 pruebas automatizadas con Vitest
+├── README.md                # Documentación principal única
+├── VERSION                  # Versión canónica del sistema (1.5.0)
+├── Dockerfile / render.yaml # Despliegue unificado Web + FastAPI
+├── iniciar_local.bat        # Lanzador local Windows
+├── apk-mobile/              # Instaladores APK Android (arm64 y universal)
+├── colab/                   # Cuaderno didáctico Google Colab (.ipynb)
+├── docs/                    # Insumos técnicos consumidos por scripts (DATOS_Y_MODELO, SEGUNDA_ENTREGA, BITACORA_GITHUB)
+├── instancias_pruebas/      # 9 grafos didácticos (JSON, CSV/TXT y tablas)
+├── latex/                   # Fuente modular del informe académico y main.pdf
+├── mobile/                  # App Flutter (lib/, test/, assets/, android/)
+├── python/                  # Solvers, colas, API FastAPI (web_api.py), CLI, scripts y tests
+└── web/                     # App React 19 + TypeScript + MapLibre (src/, public/, tests/)
 ```
 
 ---
 
-## 📜 Licencia y Acreditación
+## Identidad Visual, Versiones y Licencia
 
-Este proyecto fue desarrollado con fines de investigación formativa académica en la **Universidad Nacional de San Antonio Abad del Cusco (UNSAAC)**, semestre 2026-II. Distribuido bajo licencia MIT. Ver archivo [LICENSE](LICENSE) para más detalles.
+* **Identidad UNSAAC:** granate `#681C32`, dorado `#8A6418`, tinta `#1F1B1C`, papel `#F7F3EA`; tipografía Georgia (títulos) y sans-serif tabular (datos).
+* **Versiones:** `v1.5.0` (edición/pegado rápido de tablas, `instancias_pruebas/`, fórmulas con zoom y alto contraste en grafos) · `v1.2.1` (desglose climático, caché en `localStorage` y controles de mapa) · `v1.2.0` (migración oficial a React + FastAPI, cobertura OSM ampliada y retiro de Streamlit).
+* **Licencia:** Proyecto de investigación formativa académica (UNSAAC 2026-II) bajo licencia MIT.
