@@ -2,7 +2,7 @@
 \label{sec:pruebas}
 
 \subsection{Framework de Pruebas y Patrón Arrange-Act-Assert (AAA)}
-La suite en Python con \texttt{pytest} contiene 349 casos, complementada por 44 pruebas de la interfaz web en Vitest y 40 pruebas unitarias y de widgets en Flutter (433 pruebas automatizadas en total al 13/11/2026). El patrón \textbf{Arrange--Act--Assert (AAA)} ayuda a distinguir preparación, ejecución y comprobación en los casos; no se verificó que cada uno de los 349 esté escrito con esa misma estructura. La Sección~\ref{sec:fundamentos_aaa} explica el patrón:
+La suite en Python con \texttt{pytest} contiene 380 casos, complementada por 44 pruebas de la interfaz web en Vitest y 40 pruebas unitarias y de widgets en Flutter (464 pruebas automatizadas en total). El patrón \textbf{Arrange--Act--Assert (AAA)} ayuda a distinguir preparación, ejecución y comprobación en los casos; no se afirma que cada uno siga una plantilla única. La Sección~\ref{sec:fundamentos_aaa} resume su estructura:
 \begin{itemize}
     \item \textbf{Arrange (Organizar):} Configuración del entorno determinista, definición de semillas pseudoaleatorias fijas, instanciación del grafo de prueba o cola concreta y declaración explícita de los valores esperados.
     \item \textbf{Act (Actuar):} Invocación del método o solver bajo evaluación (\texttt{dijkstra\_solver}, \texttt{a\_star\_solver}, operaciones primitivas de cola o comandos de la CLI).
@@ -13,63 +13,70 @@ La suite en Python con \texttt{pytest} contiene 349 casos, complementada por 44 
 python -m pytest python/tests -q
 \end{lstlisting}
 
-\subsection{Tipología y Cobertura de la Suite Automatizada (349 Pruebas Python)}
-La suite en Python reúne 349 pruebas automatizadas en las categorías de las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas}. Esta clasificación no equivale a un porcentaje de cobertura de código, que no se midió.
+\subsection{Tipología y Cobertura de la Suite Automatizada (380 Pruebas Python)}
+La suite en Python reúne 380 pruebas automatizadas en las categorías de las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas}. Esta clasificación no equivale a un porcentaje de cobertura de líneas de código, que no se midió.
 
 \begin{table}[H]
     \centering
-    \fontsize{9}{11}\selectfont
-    \renewcommand{\arraystretch}{1.15}
+    \fontsize{8.8}{10.8}\selectfont
+    \renewcommand{\arraystretch}{1.14}
     \caption{Cobertura de las pruebas automatizadas por categoría funcional}
     \label{tab:categorias_prueba}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{4.0cm} X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Categoría} & \textbf{Módulos de Prueba} & \textbf{Casos y Propiedades Evaluadas} \\
         \midrule
-        Pruebas unitarias & \texttt{test\_priority\_queues.py}, \texttt{test\_dijkstra.py} & Invariantes de montículo, \texttt{sift-up}, \texttt{sift-down}, cortes en cascada, consolidación dinámica y contratos abstractos. \\
-        Pruebas de integración & \texttt{test\_cli.py}, \texttt{test\_osm\_loader.py}, \texttt{test\_weather.py}, \texttt{test\_web\_api.py} & Pipeline CLI, ingesta OSMnx, respaldo offline de clima, contratos de la API FastAPI y validación de coberturas OSM. \\
-        Validación cruzada & \texttt{test\_equivalence.py}, \texttt{test\_validation\_io.py} & Comparación contra Bellman-Ford, Dijkstra ingenuo, NetworkX y certificado de optimalidad. \\
-        Casos límite & \texttt{test\_dijkstra\_manual.py}, \texttt{test\_dijkstra.py} & Grafo unitario, componentes disjuntas, lazos, aristas paralelas, costos cero y pesos extremos. \\
-        Casos adversos & \texttt{test\_validation\_io.py}, \texttt{test\_priority\_queues.py}, \texttt{test\_a\_star.py} & Pesos negativos, ciclos negativos, archivos corruptos, claves no numéricas y heurísticas inadmisibles. \\
+        Pruebas unitarias & \path{test_priority_queues.py}, \path{test_dijkstra.py} & Invariantes de montículo, \texttt{sift-up}, \texttt{sift-down}, cortes en cascada, consolidación dinámica y contratos abstractos. \\
+        Pruebas de integración & \path{test_cli.py}, \path{test_osm_loader.py}, \path{test_weather.py}, \path{test_web_api.py}, \path{test_web_api_perf.py} & Pipeline CLI (\texttt{validate}, \texttt{run}, \texttt{compare}, \texttt{verify}, \texttt{astar}), ingesta OSMnx, respaldo offline de clima, contratos FastAPI, caché OSM, 404 en \path{/api/*} y endpoint de memoria. \\
+        Validación cruzada & \path{test_equivalence.py}, \path{test_validation_io.py} & Comparación contra Bellman-Ford, Dijkstra ingenuo, NetworkX y certificado de optimalidad. \\
+        Pruebas especializadas y de modelo & \path{test_dary_specialized.py}, \path{test_memory_benchmark.py}, \path{test_model_validation.py} & Aridades $d\in\{2,3,4,8,16\}$, memoria \texttt{tracemalloc} y espejos JSON, precondiciones/poscondiciones, invariancia climática y las 9/9 instancias de \path{instancias_pruebas/}. \\
+        Casos básicos & \path{test_dijkstra.py}, \path{test_dijkstra_manual.py}, \path{test_cli.py} & Clase \texttt{TestBasicCases} (operaciones base de las tres colas y distancias exactas en Cusco), traza analítica de CLRS (\path{clrs_24_6.txt}) y ejecución nominal de \texttt{list}, \texttt{validate} y \texttt{run}. \\
+        Casos límite & \path{test_dijkstra_manual.py}, \path{test_dijkstra.py} & Grafo unitario, componentes disjuntas, lazos, aristas paralelas, costos cero y pesos extremos. \\
+        Casos adversos & \path{test_validation_io.py}, \path{test_priority_queues.py}, \path{test_a_star.py}, \path{test_cli.py} & Las 7 instancias inválidas de \path{python/data/instances/invalidas/}, JSON corruptos, claves no numéricas, heurísticas inadmisibles y verificación multimétodo ante resultados manipulados. \\
+        Casos de escala & \path{test_priority_queues.py}, \path{test_equivalence.py}, \path{test_dijkstra_manual.py}, \path{test_memory_benchmark.py} & 18 corridas aleatorias de $3\,000$ operaciones, consolidación de $n=20\,000$ en \texttt{FibonacciHeap}, redes sintéticas de $|V|=1\,000$ y $|V|=3\,000$, cadena dirigida de $3\,000$ vértices y perfilado \texttt{tracemalloc}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \begin{table}[H]
     \centering
-    \fontsize{9}{11}\selectfont
+    \fontsize{8.8}{10.8}\selectfont
     \renewcommand{\arraystretch}{1.12}
-    \caption{Distribución modular de la suite Python de 349 pruebas}
+    \caption{Distribución modular de la suite Python de 380 pruebas}
     \label{tab:suite_pruebas}
-    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.3cm} r >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} r >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Archivo de Prueba} & \textbf{Cantidad} & \textbf{Propósito y Aserciones} \\
         \midrule
-        \texttt{test\_priority\_queues.py} & 61 & Contrato polimórfico común, orden estricto de extracción, \texttt{decrease\_key} y estrés con \texttt{heapq}. \\
-        \texttt{test\_equivalence.py} & 48 & Equivalencia matemática de distancias con Bellman-Ford, NetworkX y Dijkstra en 40 grafos. \\
-        \texttt{test\_validation\_io.py} & 45 & Detección de JSON corruptos, entradas adversas y validación del certificado formal. \\
-        \texttt{test\_dijkstra\_manual.py} & 36 & Traza analítica de Cusco, instancia de CLRS (fig. 24.6), nodos aislados y lazos. \\
-        \texttt{test\_cli.py} & 25 & Comandos de consola, códigos de salida (0, 1, 2) y ciclo generación--exportación. \\
-        \texttt{test\_dijkstra.py} & 11 & Casos base de SSSP, límites y equivalencia a escala. \\
-        \texttt{test\_a\_star.py} & 8 & Poda de búsqueda, admisibilidad, consistencia y fallback cuando no hay coordenadas. \\
-        \texttt{test\_weather.py} & 12 & Servicio climático, respuestas simuladas, manejo de 401 y modo desconectado. \\
-        \texttt{test\_web\_api.py} & 29 & Contratos FastAPI tipados, límites unificados, exportación sin recorte, geometría OSM y escenarios uniformes. \\
-        \texttt{test\_traffic.py} & 11 & Escenarios horarios y factores de congestión vial. \\
-        \texttt{test\_osm\_loader.py} & 4 & Carga determinista de OpenStreetMap y serialización JSON. \\
-        \texttt{test\_benchmark\_protocol.py} & 4 & Estadísticas robustas (mediana e IQR) y estructura del benchmark. \\
-        \texttt{test\_applied\_analysis.py} & 3 & Consulta sobre la red real de Cusco y sensibilidad ambiental. \\
-        \texttt{test\_delivery\_pipeline.py} & 48 & Referencia exhaustiva en grafos pequeños con semillas, flujo HTTP generar--validar--resolver--verificar y rechazo de entradas no finitas en el modelo de costo. \\
-        \texttt{test\_delivery\_report.py} & 2 & Resumen JUnit que separa éxitos, fallos y omisiones; un informe vacío no se presenta como éxito. \\
-        \texttt{test\_provider\_keys.py} & 1 & Lectura de claves desde \texttt{.env} local y sobrescritura por variable de proceso, sin publicarlas. \\
-        \texttt{test\_runtime\_deploy.py} & 1 & Consistencia de archivos mínimos de despliegue (\texttt{Dockerfile}, \texttt{render.yaml} y requisitos). \\
+        \path{test_priority_queues.py} & 61 & Contrato polimórfico común, orden estricto de extracción, \texttt{decrease\_key} y estrés con \texttt{heapq}. \\
+        \path{test_equivalence.py} & 48 & Equivalencia matemática de distancias con Bellman-Ford, NetworkX y Dijkstra en 40 grafos. \\
+        \path{test_validation_io.py} & 45 & Detección de JSON corruptos, entradas adversas y validación del certificado formal. \\
+        \path{test_dijkstra_manual.py} & 36 & Traza analítica de Cusco, instancia de CLRS (\path{clrs_24_6.txt}, fig.~24.6 en 3.\textsuperscript{a}~ed. y fig.~22.6 en 4.\textsuperscript{a}~ed.), nodos aislados y lazos. \\
+        \path{test_cli.py} & 28 & Comandos de consola (\texttt{list}, \texttt{validate}, \texttt{run}, \texttt{compare}, \texttt{verify} multimétodo, \texttt{astar} con IDs enteros y cuadrículas generadas), códigos de salida (0, 1, 2) y ciclo generación--exportación. \\
+        \path{test_dijkstra.py} & 11 & Casos base de SSSP, límites, adversos y equivalencia a escala. \\
+        \path{test_a_star.py} & 8 & Poda de búsqueda, admisibilidad, consistencia y fallback cuando no hay coordenadas. \\
+        \path{test_weather.py} & 12 & Servicio climático, respuestas simuladas, manejo de 401 y modo desconectado. \\
+        \path{test_web_api.py} & 29 & Contratos FastAPI tipados, límites unificados, exportación sin recorte, geometría OSM y escenarios uniformes. \\
+        \path{test_traffic.py} & 11 & Escenarios horarios y factores de congestión vial. \\
+        \path{test_osm_loader.py} & 4 & Carga determinista de OpenStreetMap y serialización JSON. \\
+        \path{test_benchmark_protocol.py} & 4 & Estadísticas robustas (mediana e IQR) y estructura del benchmark. \\
+        \path{test_applied_analysis.py} & 3 & Consulta sobre la red real de Cusco y sensibilidad ambiental. \\
+        \path{test_delivery_pipeline.py} & 48 & Referencia exhaustiva en grafos pequeños con semillas, flujo HTTP generar--validar--resolver--verificar y rechazo de entradas no finitas en el modelo de costo. \\
+        \path{test_delivery_report.py} & 2 & Resumen JUnit que separa éxitos, fallos y omisiones; un informe vacío no se presenta como éxito. \\
+        \path{test_provider_keys.py} & 2 & Lectura de claves desde \path{.env} local, sobrescritura por entorno y ausencia de claves fijas en código. \\
+        \path{test_runtime_deploy.py} & 1 & Consistencia de archivos mínimos de despliegue (\path{Dockerfile}, \path{render.yaml} y requisitos). \\
+        \path{test_dary_specialized.py} & 15 & Pruebas especializadas de \texttt{DAryHeap} ($d\in\{2,3,4,8,16\}$), aridades inválidas, reducción de comparaciones y memoria \texttt{tracemalloc} (AG-C7.2). \\
+        \path{test_model_validation.py} & 4 & Precondiciones y poscondiciones de Dijkstra y $A^*$, fórmula \texttt{CuscoCostModel}, CLI \texttt{astar} inalcanzable y las 9/9 instancias de \path{instancias_pruebas/} (AG-C7.3). \\
+        \path{test_memory_benchmark.py} & 4 & Medición aislada \texttt{tracemalloc}, protocolo sintético y OSM, y consistencia de espejos \path{memory_benchmark_results.json} (AG-C7.1). \\
+        \path{test_web_api_perf.py} & 4 & Caché OSM invalidado por \texttt{mtime}, rechazo HTTP 404 real en \path{/api/*} y contrato del endpoint \path{/api/v1/benchmarks/memory} (AG-C7.1). \\
         \midrule
-        \textbf{Total Python} & \textbf{349} & Casos recolectados y aprobados con \texttt{pytest} el 12/11/2026; comprobar en el entorno de evaluación. \\
+        \textbf{Total Python} & \textbf{380} & Casos recolectados y aprobados con \texttt{pytest} (0 fallos); reproducibles con \texttt{pytest python/tests -q}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Pruebas Multiplataforma (Web Vitest y Móvil Flutter)}
-Además de las 349 pruebas del núcleo Python, la verificación continua abarca las capas cliente en \texttt{web/tests/} y \texttt{mobile/test/} (Tabla~\ref{tab:suite_multiplataforma}). Las pruebas móviles emplean \texttt{MockClient} para simular respuestas HTTP del contrato, \texttt{sqflite\_common\_ffi} para probar SQLite real en memoria y pruebas de widgets con escalado tipográfico (\texttt{1.4x} y \texttt{2.0x}) para verificar diseño adaptativo sin desbordes.
+Además de las 380 pruebas del núcleo Python, la verificación continua abarca las capas cliente en \path{web/tests/} y \path{mobile/test/} (Tabla~\ref{tab:suite_multiplataforma}). Las pruebas móviles emplean \texttt{MockClient} para simular respuestas HTTP del contrato, \texttt{sqflite\_common\_ffi} para probar SQLite real en memoria y pruebas de widgets con escalado tipográfico (\texttt{1.4x} y \texttt{2.0x}) para verificar diseño adaptativo sin desbordes.
 
 \begin{table}[H]
     \centering
@@ -81,10 +88,10 @@ Además de las 349 pruebas del núcleo Python, la verificación continua abarca 
         \toprule
         \textbf{Capa / Suite} & \textbf{Cantidad} & \textbf{Cobertura funcional verificada} \\
         \midrule
-        Web (\texttt{web/tests/}, Vitest) & 44 & Validación de límites experimentales (5--200), generadores, componentes React, fallback estático y filtro de evidencias. \\
-        Móvil (\texttt{mobile/test/}, Flutter) & 40 & Contrato HTTP y manejo de errores/nulos, caché y modo sin conexión, 16 ejemplos incluidos, round-trip JSON/CSV/TXT, persistencia en SQLite interno, flujo completo de rutas/4 comparaciones, clima/experimentos, documentos offline, visualización responsive sin desbordes (\texttt{ResponsiveDataView} a 1.4x y 2.0x), validación de URLs del backend y panel institucional «Acerca de». \\
+        Web (\path{web/tests/}, Vitest) & 44 & Validación de límites experimentales (5--200), generadores, componentes React, fallback estático y filtro de evidencias. \\
+        Móvil (\path{mobile/test/}, Flutter) & 40 & Contrato HTTP y manejo de errores/nulos, caché y modo sin conexión, 16 ejemplos incluidos, round-trip JSON/CSV/TXT, persistencia en SQLite interno, flujo completo de rutas/4 comparaciones, clima/experimentos, documentos offline, visualización responsive sin desbordes (\texttt{ResponsiveDataView} a 1.4x y 2.0x), validación de URLs del backend y panel institucional «Acerca de». \\
         \midrule
-        \textbf{Total multiplataforma} & \textbf{433} & Suma de Python (349) + Web (44) + Móvil (40) aprobadas al 13/11/2026 (no equivale a cobertura de líneas). \\
+        \textbf{Total multiplataforma} & \textbf{464} & Suma de Python (380) + Web (44) + Móvil (40) aprobadas (no equivale a porcentaje de cobertura de líneas). \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -95,7 +102,7 @@ La suite emplea varias referencias en casos distintos; el banco sintético contr
     \item \textbf{Algoritmo de Bellman-Ford:} Implementación pura de $O(|V||E|)$ tolerante a costos negativos y capaz de diagnosticar ciclos negativos. Se utiliza en 40 grafos aleatorios con topologías y densidades diversas.
     \item \textbf{Dijkstra sobre Arreglo no Ordenado:} Algoritmo determinista $O(|V|^2+|E|)$ que no emplea estructuras de árbol ni montículos, confirmando que la lógica de prioridades no perturba las distancias.
     \item \textbf{NetworkX:} Referencia externa para distancias en pruebas y en las 30 instancias sintéticas del banco, antes de medirlas.
-    \item \textbf{Instancias resueltas analíticamente a mano:} Contraste contra la traza de seis nodos de Cusco (Sección~\ref{sec:formulacion}) y la instancia presentada por Cormen et al. (2022, figura 24.6, p. 659).
+    \item \textbf{Instancias resueltas analíticamente a mano:} Contraste contra la traza de seis nodos de Cusco (Sección~\ref{sec:formulacion}) y la instancia clásica de \textcite[fig.~22.6]{cormen2022introduction}, conservada como \texttt{clrs\_24\_6.txt} con la numeración de la tercera edición (fig.~24.6).
 \end{enumerate}
 
 \subsection{Certificado de Optimalidad de Bellman}
@@ -116,12 +123,21 @@ La comprobación sin caminos explícitos cuesta $O(|V|+|E|)$. Si se entregan cam
 La suite de pruebas incluye escenarios extremos diseñados para someter al sistema a condiciones no nominales:
 \begin{itemize}
     \item \textbf{Casos límite:} Grafos unitarios ($|V|=1, |E|=0$), orígenes aislados sin aristas salientes, componentes disjuntas inalcanzables ($d[v]=\infty$), lazos dirigidos ($(u, u)$), aristas paralelas múltiples con distintos costos, aristas de costo cero y aristas con pesos extremos ($10^{12}$ y $10^{-9}$).
-    \item \textbf{Casos adversos:} Entradas con pesos negativos, grafos con ciclos negativos (detectados por Bellman-Ford y rechazados por Dijkstra), JSONs con sintaxis rota, claves NaN, cadenas de texto o nulas, e intentos de incremento de clave en \texttt{decrease\_key}.
+    \item \textbf{Casos adversos:} Entradas con pesos negativos, grafos con ciclos negativos (detectados por Bellman-Ford y rechazados por Dijkstra), JSON con sintaxis rota, claves NaN, cadenas de texto o nulas, e intentos de incremento de clave en \texttt{decrease\_key}. El repositorio mantiene siete archivos adversos reproducibles en \path{python/data/instances/invalidas/}: \path{campos_incompletos.txt} (aristas con menos de tres campos), \path{ciclo_negativo.txt} (ciclo negativo detectado por Bellman-Ford), \path{json_mal_formado.json} (sintaxis JSON rota), \path{nodo_inexistente.json} (arista hacia vértice no declarado), \path{nodos_duplicados.json} (identificadores repetidos), \path{peso_negativo.txt} (arista negativa rechazada por \texttt{validate} y Dijkstra con código \texttt{2}) y \path{peso_no_numerico.txt} (peso no numérico).
     \item \textbf{Pruebas de $A^*$:} Se rechazan heurísticas personalizadas negativas, no finitas o inconsistentes; si faltan coordenadas para la heurística automática, se usa $h=0$.
 \end{itemize}
 
-\subsection{Pruebas de Integración y Funcionamiento Desconectado}
-La suite incluye pruebas de carga del \textit{snapshot} OSM, clientes meteorológicos simulados y una prueba de humo de la aplicación mediante \texttt{AppTest}. Estas comprobaciones no sustituyen una instalación limpia ni una prueba de APIs externas en vivo.
+\subsection{Pruebas de Integración, Escala y Funcionamiento Desconectado}
+Las pruebas de escala y esfuerzo verifican el comportamiento de las estructuras y solvers más allá de grafos pequeños, con tamaños y aserciones reproducibles por semilla:
+\begin{itemize}
+    \item \textbf{Esfuerzo sobre colas (\texttt{test\_priority\_queues.py}):} 18 corridas aleatorias de $3\,000$ operaciones mixtas (\texttt{insert}, \texttt{decrease\_key} y \texttt{extract\_min}) con tres semillas sobre seis configuraciones (\texttt{IndexedMinHeap}, \texttt{DAryHeap} para $d \in \{2,3,4,8\}$ y \texttt{FibonacciHeap}) contrastadas contra \texttt{heapq}; prueba de cortes en cascada con $n=512$ elementos (\texttt{cuts > 0} y \texttt{cascading\_cuts > 0}); y consolidación masiva con $n=20\,000$ elementos en \texttt{FibonacciHeap} verificando extracción ordenada sin pérdidas.
+    \item \textbf{Equivalencia y profundidad a escala (\texttt{test\_equivalence.py}, \texttt{test\_dijkstra\_manual.py}):} redes sintéticas \texttt{random\_road\_network} de $|V|=1\,000$ y $|V|=3\,000$ vértices sobre las tres colas con verificación de igualdad de distancias y certificado \texttt{verify\_shortest\_paths}; 40 grafos aleatorios crecientes ($|V|$ de 5 a 122) contra Bellman-Ford; grafo de $|V|=300$ contra Dijkstra sobre arreglo; y cadena dirigida de $|V|=3\,000$ vértices comprobando distancia exacta $2\,999$ sin desborde de recursión.
+    \item \textbf{Aridades especializadas y perfil espacial (\texttt{test\_dary\_specialized.py}, \texttt{test\_memory\_benchmark.py}):} verificación de invariantes en \texttt{DAryHeap} para $d \in \{2,3,4,8,16\}$ (120 inserciones y 250 decrementos), reducción de comparaciones de \texttt{sift\_up} en $d=4$ frente a $d=2$ con $n=512$, equivalencia en grafo denso de $|V|=60$, comparación de memoria estructural \texttt{tracemalloc} con $n=600$ y validación del protocolo reproducible \texttt{run\_memory\_benchmark} sobre escalas dispersas y densas.
+    \item \textbf{Instancias de validación y operación desconectada (\texttt{test\_model\_validation.py}, \texttt{test\_web\_api.py}):} carga y comprobación de los 9/9 archivos de \texttt{instancias\_\allowbreak pruebas/} (3 JSON, 3 CSV/TXT y 3 tablas de \texttt{nodos\_aristas/}, incluida \texttt{01\_simple\_tabla.txt}) sobre las tres colas con certificado $O(|V|+|E|)$, además de pruebas de carga y caché del \textit{snapshot} OSM ($|V|=891$), clientes climáticos simulados, contratos HTTP con \texttt{FastAPI TestClient} (incluyendo \texttt{/api/v1/benchmarks/memory} y respuesta 404 en rutas \texttt{/api/*} inexistentes), pruebas React en Vitest y widgets Flutter con SQLite en memoria.
+\end{itemize}
+Estas comprobaciones no sustituyen una prueba contra APIs externas en vivo ni una compilación iOS en macOS.
 
 \subsection{Criterios de Aceptación y Calidad del Software}
-El control técnico requiere ejecutar \texttt{python -m pytest python/tests -q}, comprobar los certificados y la equivalencia de distancias, y probar CLI y aplicación sin red. En el banco, la verificación de la instancia precede al cronometraje; no se certifica de nuevo cada muestra temporal. La bitácora y la presentación requieren evidencias distintas de una salida de pruebas.
+El control técnico exige ejecutar \texttt{python -m pytest python/tests -q}, comprobar los certificados y la equivalencia de distancias, y probar la CLI y la aplicación sin red. En el banco experimental, la verificación de la instancia precede al cronometraje; no se certifica de nuevo cada muestra temporal.
+
+\noindent\textbf{Resumen de ejecución final y trazabilidad de reportes.} El cierre automatizado registra \textbf{464 pruebas aprobadas (0 fallos)}: \textbf{380} en Python (\texttt{pytest}), \textbf{44} en la interfaz web (Vitest) y \textbf{40} en el cliente móvil (Flutter). La evidencia estructurada de ejecución se vincula a tres artefactos reproducibles del repositorio: \path{python/test-results/junit.xml} (reporte JUnit de \texttt{pytest}), \path{web/test-results/results.json} (reporte JSON de Vitest generado con \texttt{npm run test:report}) y \path{python/data/processed/delivery_evidence.json} (resumen consolidado generado con \path{python/scripts/review_delivery.py}, que se regenera tras la fusión final de las cuatro ramas con \texttt{-{}-github-check} para reflejar el corte definitivo). La bitácora y la presentación requieren evidencias complementarias fuera de la salida de pruebas.

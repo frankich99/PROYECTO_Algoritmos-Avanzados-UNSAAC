@@ -41,4 +41,4 @@ I      | J       | 48.0
 A      | G       | 120.0
 
 Resultado Optimo desde A hasta J:
-Ruta mas rapida hacia Wanchaq: A -> C -> I -> J (Costo: 191.0 s)
+Ruta mas rapida hacia Wanchaq: A -> H -> F -> J (Costo: 187.0 s)

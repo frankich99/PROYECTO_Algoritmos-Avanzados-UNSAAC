@@ -82,11 +82,7 @@ def save_results_json(path: str, payload: Any) -> Path:
     return out
 
 
-def load_result_json(path: str, instance: GraphInstance) -> Dict[str, Any]:
-    """Lee un resultado exportado y restituye los ids originales de la instancia."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if isinstance(data, dict) and "results" in data:      # salida de `run --queue all`
-        data = next(iter(data["results"].values()))
+def _deserialize_result(data: Dict[str, Any], instance: GraphInstance) -> Dict[str, Any]:
     by_str: Dict[str, Hashable] = {str(n): n for n in instance.nodes}
     back = lambda x: by_str.get(str(x), x) if x is not None else None
     dist = {back(k): (INF if v is None else float(v)) for k, v in data["distances"].items()}
@@ -95,5 +91,26 @@ def load_result_json(path: str, instance: GraphInstance) -> Dict[str, Any]:
         "distances": dist,
         "predecessors": {back(k): back(v) for k, v in data.get("predecessors", {}).items()},
         "paths": {back(k): [back(x) for x in p] for k, p in data.get("paths", {}).items()},
-        "algorithm": data.get("algorithm"), "queue": data.get("queue"),
+        "algorithm": data.get("algorithm"),
+        "queue": data.get("queue"),
     }
+
+
+def load_results_json(path: str, instance: GraphInstance) -> Dict[str, Dict[str, Any]]:
+    """Lee todos los métodos de un resultado exportado (simple o multimétodo)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "results" in data:
+        raw_results = data["results"]
+        if not isinstance(raw_results, dict) or not raw_results:
+            raise ValueError("El campo 'results' del JSON debe ser un objeto no vacío.")
+        return {str(name): _deserialize_result(entry, instance) for name, entry in raw_results.items()}
+    if not isinstance(data, dict):
+        raise ValueError("El archivo de resultados debe contener un objeto JSON.")
+    single = _deserialize_result(data, instance)
+    label = str(single.get("queue") or single.get("algorithm") or "resultado")
+    return {label: single}
+
+
+def load_result_json(path: str, instance: GraphInstance) -> Dict[str, Any]:
+    """Lee un resultado exportado y restituye los ids originales de la instancia."""
+    return next(iter(load_results_json(path, instance).values()))
