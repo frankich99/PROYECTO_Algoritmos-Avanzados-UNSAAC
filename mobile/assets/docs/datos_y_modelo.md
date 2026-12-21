@@ -1,7 +1,9 @@
 # Datos, unidades y alcance del modelo
 
-Referencia para el informe del Grupo 5. Revisado al 05/11/2026: los datos
-canónicos siguen fechados el 28/10. No convierte supuestos en observaciones.
+Referencia técnica del Grupo 5. Revisado el 14/12/2026 (base `origin/main`
+en `8f71bf4`, 144 commits), con revisión editorial del 20/12/2026 en
+`ramaFRANKI`. Los datos canónicos siguen fechados el 28/10/2026. Este
+documento separa los supuestos del modelo de las mediciones guardadas.
 
 ## Tres problemas distintos
 
@@ -11,8 +13,11 @@ canónicos siguen fechados el 28/10. No convierte supuestos en observaciones.
 | Benchmark de colas | `python/src/generators/instance_generator.py` | No; pesos sintéticos | No |
 | Consulta OSM canónica | `python/data/processed/cusco_osm_drive.json` | No: el snapshot no contiene elevación ni pendiente | No: usa `travel_time_sec` de flujo nominal |
 
-El snapshot OSM se descargó el **28/10/2026 17:29 UTC**. Incluye 891 nodos,
-2139 aristas dirigidas, longitudes en metros y tiempos en segundos. La
+El snapshot OSM se descargó el **28/10/2026 17:29 UTC**. El archivo JSON
+registra 891 nodos y **2,148 tramos crudos** de OSMnx; al cargarlos en el
+grafo simple (`osm_loader.py`), se conserva el menor peso por par dirigido
+`(u, v)` y quedan **2,139 aristas dirigidas únicas**, con longitudes en
+metros y tiempos en segundos. La
 conversión usa `travel_time` de OSMnx, o `length_m / speed` con `maxspeed` de
 OSM o un valor supuesto según `highway` cuando falta. No equivale a velocidad
 medida en tráfico real. El caso canónico elige origen próximo al centro y
@@ -86,15 +91,21 @@ automáticamente por existir una fórmula.
   se conserva intacta para no alterar retrospectivamente el registro. La
   versión actual de `certificate.py` añade la detección de ciclos falsos.
 - `python/data/processed/pilot_benchmark_results.json`: **18** muestras
-  guardadas el 04/11. Es un piloto posterior al banco canónico; su figura
-  `latex/figuras/piloto_mediciones.png` se incluye en metodología y no se usa
-  para decidir el rendimiento de las colas.
+  guardadas el 04/11/2026. Es un piloto histórico posterior al banco canónico;
+  su figura `latex/figuras/piloto_mediciones.png` se incluye en metodología y
+  no se usa para decidir el rendimiento de las colas.
+- `python/data/processed/delivery_pilot.json`: piloto de revisión de la
+  segunda entrega con **120** muestras generadas el 14/12/2026 (disperso
+  `V = 30, 100`, denso `V = 30, 60`, 2 instancias y 5 repeticiones por cola;
+  replicado en `data/` y `web/public/data/`). Va separado del piloto histórico
+  de 18 muestras y no altera el banco canónico de 1,350 ejecuciones.
 - `python/data/processed/applied_results.json`: consulta OSM, tres colas,
   extensión A* y **solo** sensibilidad climática; no incluye tráfico.
 - `python/data/processed/memory_benchmark_results.json`: perfilado espacial
   separado con `tracemalloc` (semilla `12345`, 3 instancias por escala en las
-  10 escalas sintéticas más el snapshot OSM Centro de 891 nodos y 2139
-  aristas), replicado en `data/`, `web/public/data/` y `mobile/assets/data/`.
+  10 escalas sintéticas más el snapshot OSM Centro de 891 nodos y 2,139
+  aristas dirigidas únicas), replicado en `data/`, `web/public/data/` y
+  `mobile/assets/data/`.
   Mide pico de memoria asignada en estructura aislada y núcleo de Dijkstra sin
   alterar `benchmark_results.json`.
 - `python/scripts/reproduce_canonical.py`: genera tablas en `latex/tablas/` y
@@ -129,9 +140,10 @@ La antigua aplicación Streamlit (`python/app.py`) y sus pruebas se retiraron el
 05/11/2026. La interfaz vigente es la aplicación React descrita en la sección
 siguiente; no se mantiene una segunda web ni una traza manual separada.
 
-## Interfaz React y API nueva (05/11/2026)
+## Interfaz React, API y cliente móvil (revisión 14/12/2026)
 
-La aplicación de `web/` organiza el flujo en ocho vistas (`Rutas`, `Instancias`, `Comparar`, `Experimentos`, `Cobertura Cusco`, `Evidencias`, `Datos y método` y `Acerca de`) y consume `python/web_api.py`, mismo contrato implementado por la aplicación móvil Android en Flutter (`mobile/`, Rutas Cusco Pro v1.2 Pro, con almacenamiento local SQLite y copias offline de evidencias y documentación).
+La migración inicial a `web/` y `python/web_api.py` se publicó el 05/11/2026.
+La aplicación de `web/` organiza el flujo en ocho vistas (`Rutas`, `Instancias`, `Comparar`, `Experimentos`, `Cobertura Cusco`, `Evidencias`, `Datos y método` y `Acerca de`) y consume `python/web_api.py`, el mismo contrato que usa el cliente Android en Flutter (`mobile/`, Rutas Cusco Pro v1.2.0, con SQLite local y copias offline de evidencias y documentación). Los APK de `apk-mobile/` se compilaron el 14/11/2026; sus assets embebidos reflejan esa fecha hasta recompilar con Flutter.
 Reutiliza los solvers y snapshots; no modifica los JSON canónicos. Distingue
 costos físicos solo cuando las aristas tienen atributos viales: los grafos
 de pesos genéricos muestran «peso», sin inventar distancia ni tiempo. Para
@@ -152,9 +164,11 @@ Solo una parte de las aristas de los snapshots contiene geometría vial; la API
 devuelve la polilínea completa cuando todos los tramos de la ruta la tienen y,
 si falta alguno, dibuja segmentos entre nodos y lo advierte. El 05/11/2026 se
 publicó `cusco_urbano_drive.json` como cobertura **independiente**: consulta
-radial de 3 km recortada por distancia de red, base OSM del 10/08/2026, 1938
-nodos y 4753 aristas, con `coverage_reviewed: true`. No es todo Cusco ni una
-cobertura administrativa completa. `python/scripts/build_urban_snapshot.py`
+radial de 3 km recortada por distancia de red, base OSM del 10/08/2026 y 1,938
+nodos. El JSON contiene **4,798 tramos crudos** de OSMnx; tras deduplicar
+pares dirigidos `(u, v)` conservando el menor peso en el grafo simple, quedan
+**4,753 aristas dirigidas únicas**, con `coverage_reviewed: true`. No cubre
+todo Cusco ni reemplaza una delimitación administrativa. `python/scripts/build_urban_snapshot.py`
 genera primero un pendiente, comprueba límites, distancia al centro,
 conectividad y rutas de muestra, y solo publica tras una segunda revisión.
 Instrucciones: [`README.md`](../README.md).

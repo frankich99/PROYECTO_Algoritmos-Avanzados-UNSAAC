@@ -44,7 +44,7 @@ class AboutAppSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'Edición v1.2 Pro · Cusco',
+                    'Edición v1.2.0 · Cusco',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF8A6418),
@@ -110,7 +110,8 @@ class AboutAppSection extends StatelessWidget {
         const Text('Universidad Nacional de San Antonio Abad del Cusco'),
         const SizedBox(height: 4),
         const Text('Ingeniería Informática y de Sistemas'),
-        const Text('Algoritmos Avanzados · Semestre 2026-2'),
+        const Text('Algoritmos Avanzados · Semestre 2026-II'),
+        const Text('Docente: Ing. Héctor Eduardo Ugarte Rojas'),
         const SizedBox(height: 16),
         TextButton.icon(
           onPressed: () => showLicensePage(

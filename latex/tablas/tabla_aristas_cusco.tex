@@ -1,25 +1,26 @@
 \begin{table}[H]
     \centering
-    \fontsize{10}{12.5}\selectfont
-    \setlength{\tabcolsep}{4pt}
-    \caption{Tramos viales dirigidos, distancias métricas y costo de impedancia en el Cusco.}
+    \fontsize{8.7}{10.7}\selectfont
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.10}
+    \caption{Tramos viales dirigidos, tipo de vía, distancias métricas y costo de impedancia en el Cusco.}
     \label{tab:aristas_cusco}
-    \begin{tabularx}{\textwidth}{@{}ccXrrr@{}}
+    \begin{tabularx}{\textwidth}{@{}cc>{\raggedright\arraybackslash}Xlrrr@{}}
         \toprule
-        \textbf{Origen} & \textbf{Destino} & \textbf{Vía Urbana Asociada} & \textbf{Distancia (m)} & \textbf{Pendiente (\%)} & \textbf{Tiempo Est. (s)} \\
+        \textbf{Origen} & \textbf{Destino} & \textbf{Vía Urbana Asociada} & \textbf{Tipo de vía} & \textbf{Dist. (m)} & \textbf{Pend. (\%)} & \textbf{Tiempo Est. (s)} \\
         \midrule
-        A & B & Calle Espaderos / Portal Carnicerías & 180 & +1.5 & 44.8 \\
-        A & C & Calle Loreto / Pampa del Castillo & 450 & -2.0 & 108.0 \\
-        B & D & Calle Garcilaso / Calle Marqués & 220 & +3.0 & 56.8 \\
-        B & C & Calle San Bernardo / Almagro & 400 & -1.0 & 96.0 \\
-        C & F & Calle Ahuacpinta / Limacpampa Grande & 350 & +0.5 & 36.5 \\
-        C & E & Calle Matará / Tres Cruces de Oro & 600 & +2.0 & 151.2 \\
-        D & E & Calle Santa Clara / Arco Santa Clara & 250 & +2.5 & 63.8 \\
-        D & C & Calle Marqués / Mantas & 500 & -2.5 & 120.0 \\
-        E & F & Calle Nueva Baja / Av. Tullumayo & 700 & -1.0 & 72.0 \\
+        A & B & Calle Espaderos / Portal Carnicerías & Calle centro & 180 & +1.5 & 44.82 \\
+        A & C & Calle Loreto / Pampa del Castillo & Calle centro & 450 & -2.0 & 108.00 \\
+        B & D & Calle Garcilaso / Calle Marqués & Calle centro & 220 & +3.0 & 56.76 \\
+        B & C & Calle San Bernardo / Almagro & Calle centro & 400 & -1.0 & 96.00 \\
+        C & F & Calle Ahuacpinta / Limacpampa Grande & Avenida & 350 & +0.5 & 36.45 \\
+        C & E & Calle Matará / Tres Cruces de Oro & Calle centro & 600 & +2.0 & 151.20 \\
+        D & E & Calle Santa Clara / Arco Santa Clara & Calle centro & 250 & +2.5 & 63.75 \\
+        D & C & Calle Marqués / Mantas & Calle centro & 500 & -2.5 & 120.00 \\
+        E & F & Calle Nueva Baja / Av. Tullumayo & Avenida & 700 & -1.0 & 72.00 \\
         \bottomrule
     \end{tabularx}
-    \par\vspace{0.15cm}
-    \raggedright
-    \textit{Nota.} Los nombres de las vías corresponden a lugares reales del Cusco; la topología, las longitudes, las pendientes y los tiempos son valores esquemáticos definidos para la instancia didáctica. El tiempo se calcula con la función de costo e impedancia por pendiente andina ($\alpha = 2.5$), no con una medición de tráfico.
+    \par\vspace{0.12cm}
+    \raggedright\fontsize{8.2}{10.0}\selectfont
+    \textit{Nota.} Los nombres corresponden a vías reales del Cusco; la topología, longitudes, pendientes y tiempos son valores esquemáticos de la instancia didáctica \path{cusco_centro.json}. El tiempo se calcula con la función de impedancia andina ($\alpha = 2.5$), redondeado a dos decimales.
 \end{table}

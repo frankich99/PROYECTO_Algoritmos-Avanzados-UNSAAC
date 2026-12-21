@@ -440,6 +440,33 @@ class _CuscoMapViewState extends State<CuscoMapView> {
                     onExpand: widget.isFullscreen ? null : _openFullscreen,
                   ),
                 ),
+                if (_basemap == 'calles')
+                  Positioned(
+                    bottom: 6,
+                    right: 6,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceWhite.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: AppTheme.border.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        child: const Text(
+                          '© OpenStreetMap contributors',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -699,6 +726,8 @@ class _FullscreenMapScaffold extends StatefulWidget {
 class _FullscreenMapScaffoldState extends State<_FullscreenMapScaffold> {
   late bool _locked = widget.parentWidget.lockSelection;
   late String _pickMode = widget.parentWidget.pickMode;
+  late PointCoord? _sourcePoint = widget.parentWidget.sourcePoint;
+  late PointCoord? _targetPoint = widget.parentWidget.targetPoint;
 
   @override
   Widget build(BuildContext context) {
@@ -719,9 +748,18 @@ class _FullscreenMapScaffoldState extends State<_FullscreenMapScaffold> {
             onlyRoute: widget.parentWidget.onlyRoute,
             lockSelection: _locked,
             pickMode: _pickMode,
-            sourcePoint: widget.parentWidget.sourcePoint,
-            targetPoint: widget.parentWidget.targetPoint,
-            onPickPoint: widget.parentWidget.onPickPoint,
+            sourcePoint: _sourcePoint,
+            targetPoint: _targetPoint,
+            onPickPoint: (point) {
+              setState(() {
+                if (_pickMode == 'source') {
+                  _sourcePoint = point;
+                } else {
+                  _targetPoint = point;
+                }
+              });
+              widget.parentWidget.onPickPoint(point);
+            },
             onPickModeChanged: (m) {
               setState(() => _pickMode = m);
               widget.parentWidget.onPickModeChanged(m);

@@ -157,7 +157,7 @@ class _CompareRoutesTabState extends State<_CompareRoutesTab> {
                           value: r.id,
                           label: r.title,
                           subtitle: r.cost == null
-                              ? '${r.instanceName} · null'
+                              ? '${r.instanceName} · No disponible'
                               : '${r.instanceName} · ${r.cost!.toStringAsFixed(2)} ${r.unit}',
                         ),
                     ],
@@ -174,7 +174,7 @@ class _CompareRoutesTabState extends State<_CompareRoutesTab> {
                           value: r.id,
                           label: r.title,
                           subtitle: r.cost == null
-                              ? '${r.instanceName} · null'
+                              ? '${r.instanceName} · No disponible'
                               : '${r.instanceName} · ${r.cost!.toStringAsFixed(2)} ${r.unit}',
                         ),
                     ],
@@ -230,7 +230,9 @@ class _ComparisonRowTile extends StatelessWidget {
         style: const TextStyle(fontFeatures: AppTheme.tabularFigures),
       ),
       trailing: Text(
-        row.cost == null ? 'null' : '${row.cost!.toStringAsFixed(2)} $unit',
+        row.cost == null
+            ? 'No disponible'
+            : '${row.cost!.toStringAsFixed(2)} $unit',
         style: const TextStyle(
           fontWeight: FontWeight.w700,
           color: AppTheme.maroon,
@@ -249,8 +251,10 @@ class _SideBySideSavedComparison extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final diff = (left.cost != null && right.cost != null)
-        ? (right.cost! - left.cost!)
+    final leftCost = left.cost;
+    final rightCost = right.cost;
+    final diff = (leftCost != null && rightCost != null)
+        ? (rightCost - leftCost)
         : null;
     return Container(
       width: double.infinity,
@@ -264,12 +268,16 @@ class _SideBySideSavedComparison extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'A: ${left.title} → ${left.cost?.toStringAsFixed(2) ?? 'null'} ${left.unit}',
+            leftCost == null
+                ? 'A: ${left.title} → No disponible'
+                : 'A: ${left.title} → ${leftCost.toStringAsFixed(2)} ${left.unit}',
             style: const TextStyle(fontFeatures: AppTheme.tabularFigures),
           ),
           const SizedBox(height: 4),
           Text(
-            'B: ${right.title} → ${right.cost?.toStringAsFixed(2) ?? 'null'} ${right.unit}',
+            rightCost == null
+                ? 'B: ${right.title} → No disponible'
+                : 'B: ${right.title} → ${rightCost.toStringAsFixed(2)} ${right.unit}',
             style: const TextStyle(fontFeatures: AppTheme.tabularFigures),
           ),
           if (diff != null) ...[
@@ -320,7 +328,11 @@ class _CanonicalBenchmarksTab extends StatelessWidget {
               onSelected: (_) => repo.loadBenchmarks(profile: 'dense'),
             ),
             if (repo.benchmarkFromOfflineBundle)
-              const SavedDataBadge(label: 'Snapshot incluido · sin conexión'),
+              SavedDataBadge(
+                label: repo.benchmarkIsOfflineError
+                    ? 'Snapshot incluido · sin conexión'
+                    : 'Snapshot incluido · respaldo local',
+              ),
           ],
         ),
         const SizedBox(height: 12),

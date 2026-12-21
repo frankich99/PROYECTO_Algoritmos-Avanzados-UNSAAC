@@ -2,63 +2,31 @@
 \label{sec:introduccion}
 
 \subsection{Contexto y Motivación}
-Para estudiar rutas mínimas en una red vial no basta con conocer la distancia entre dos puntos: también importan el sentido de las calles y el costo asignado a cada tramo. En este trabajo comparamos el tiempo de cómputo de tres colas de prioridad dentro de Dijkstra. La red de Cusco sirve como caso de estudio, no como prueba de tiempos de respuesta de servicios de emergencia.
-
-Cusco aporta un ejemplo concreto de calles dirigidas. Se trabajó con una instancia didáctica de seis nodos, cuyas longitudes y pendientes son supuestos, y con un recorte OSM para conducción, que incluye sentidos y longitudes pero no pendientes ni tráfico medidos por arista. Esta separación evita atribuir al caso OSM condiciones que el archivo no registra.
+El cálculo de rutas mínimas en una red vial depende tanto de la distancia entre intersecciones como del sentido de circulación y el costo asignado a cada tramo. Este informe evalúa el desempeño del algoritmo de Dijkstra al sustituir la cola de prioridad sobre instancias sintéticas y sobre la red vial del centro de Cusco. La ciudad se emplea como caso de estudio dirigido, no como evaluación de tiempos de respuesta de emergencia. Para evitar atribuir datos inexistentes al recorte urbano, se distingue entre una instancia didáctica de seis nodos (con longitudes y pendientes supuestas) y el \textit{snapshot} OpenStreetMap (OSM) para conducción, que contiene sentidos y longitudes pero no pendientes ni tráfico medidos por arista.
 
 \subsection{Planteamiento del Problema}
-En este trabajo usamos el algoritmo de Dijkstra \parencite{dijkstra1959note} para resolver el problema de caminos mínimos desde un origen único (\textit{Single-Source Shortest Path}, SSSP) en grafos dirigidos con pesos no negativos ($w(e) \ge 0$). La complejidad asintótica depende de la estructura de datos que usamos para administrar los vértices tentativos:
-\begin{equation}
-    T(|V|, |E|) = O(|V| \cdot T_{\text{Extract-Min}} + |E| \cdot T_{\text{Decrease-Key}} + |V| \cdot T_{\text{Insert}})
-\end{equation}
-
-La cota amortizada de $O(|E| + |V| \log |V|)$ para Fibonacci Heap se basa en \textcite{fredman1987fibonacci}. La contrastamos con tiempos de ejecución, conteos de operaciones y memoria pico medida con \texttt{tracemalloc} en Python. No instrumentamos contadores físicos de caché L1/L2/L3 de CPU; las mediciones y el equipo se describen en la Sección~\ref{sec:metodologia}.
-
-El problema de investigación es cómo cambia el tiempo de Dijkstra al sustituir la cola, manteniendo la misma instancia y el mismo algoritmo. Se comparan grafos sintéticos y una consulta vial OSM con tiempo nominal de viaje.
+Se utiliza el algoritmo de Dijkstra \parencite{dijkstra1959note} para resolver caminos mínimos desde un origen único (\textit{Single-Source Shortest Path}, SSSP) en dígrafos con pesos no negativos ($w(e) \ge 0$). La cota temporal depende de las operaciones de extracción de mínimo, inserción y decremento de clave de la cola de prioridad, cuya expresión formal se desarrolla en la Sección~\ref{sec:fundamentos}. En particular, la cota amortizada $O(|E| + |V|\log|V|)$ del Fibonacci Heap \parencite{fredman1987fibonacci} se contrasta frente a tiempos de pared, conteos de operaciones y memoria pico medida con \texttt{tracemalloc} en Python. No se instrumentaron contadores físicos de caché L1/L2/L3 de CPU; el protocolo y el equipo se detallan en la Sección~\ref{sec:metodologia}. La pregunta central es cómo varían el tiempo y el consumo de memoria de Dijkstra al cambiar la cola manteniendo fija la instancia y el bucle principal, tanto en grafos sintéticos como en una consulta vial OSM con tiempo nominal de viaje.
 
 \subsection{Objetivos del Proyecto}
 
 \subsubsection{Objetivo General}
-Formular un modelo matemático y computacional de caminos mínimos, implementar Dijkstra con heap binario indexado, heap 4-ario y Fibonacci Heap junto con $A^*$, y evaluarlos experimentalmente en tiempo, operaciones y consumo de memoria pico (\texttt{tracemalloc}) sobre grafos sintéticos y recortes OSM de Cusco, demostrando dominio técnico (AG\_C07) y aprendizaje autónomo (AG\_C06).
+Formular un modelo matemático y computacional de caminos mínimos, implementar Dijkstra con heap binario indexado, heap 4-ario y Fibonacci Heap junto con $A^*$, y evaluarlos en tiempo, operaciones y memoria pico (\texttt{tracemalloc}) sobre grafos sintéticos y recortes OSM de Cusco.
 
 \subsubsection{Objetivos Específicos}
-Siguiendo los criterios de análisis de algoritmos y modelamiento computacional, los objetivos específicos se organizan en cuatro ejes verificables:
 \begin{enumerate}
-    \item \textbf{OE1 (Abstraer y Modelar):} Formalizar el modelo $G=(V,E,w)$, diferenciar el grafo didáctico con pendientes supuestas del \textit{snapshot} OSM con tiempos nominales y establecer la correspondencia explícita entre el modelo y el código fuente.
-    \item \textbf{OE2 (Implementar y Especializar):} Construir Dijkstra con tres colas indexadas intercambiables, una extensión $A^*$ con heurística consistente y una arquitectura cliente-servidor (CLI, FastAPI, React y Flutter/SQLite) sin duplicar los solvers.
-    \item \textbf{OE3 (Verificar):} Validar la corrección mediante precondiciones, poscondiciones, invariantes de bucle, traza manual paso a paso, certificado de optimalidad en $O(|V|+|E|+L)$ (al incluir caminos explícitos) y 464 pruebas automatizadas multiplataforma contra NetworkX y Bellman-Ford.
-    \item \textbf{OE4 (Evaluar y Optimizar):} Medir tiempos de pared, primitivas elementales y memoria pico (\texttt{tracemalloc}) en redes sintéticas y en Cusco OSM; contrastar teoría, modelo, implementación y resultados identificando optimizaciones concretas.
+    \item \textbf{OE1 (Modelar):} Formalizar $G=(V,E,w)$, separar el grafo didáctico del \textit{snapshot} OSM nominal y trazar la correspondencia entre el modelo y el código fuente.
+    \item \textbf{OE2 (Implementar):} Construir Dijkstra con tres colas indexadas intercambiables, una extensión $A^*$ consistente y clientes CLI, FastAPI, React y Flutter/SQLite sin duplicar los solvers.
+    \item \textbf{OE3 (Verificar):} Comprobar corrección mediante precondiciones, poscondiciones, invariantes, traza manual, certificado de optimalidad en $O(|V|+|E|+L)$ y 464 pruebas automatizadas contra Bellman-Ford y NetworkX.
+    \item \textbf{OE4 (Evaluar):} Medir tiempos de pared, operaciones elementales y memoria pico en redes sintéticas y Cusco OSM, contrastando teoría, modelo, implementación y resultados.
 \end{enumerate}
 
 \subsection{Alcance y Delimitación}
-El proyecto se delimita formalmente en las siguientes dimensiones:
-\begin{itemize}
-    \item \textbf{Delimitación Espacial:} Analizamos dos escalas complementarias: (1) la malla vial nuclear del Centro Histórico del Cusco, empleada para la traza manual y la verificación paso a paso; y (2) la red vial del área central de Cusco, que extrajimos de OpenStreetMap mediante OSMnx \parencite{boeing2025osmnx}, con un radio de 1,500 m, 891 vértices y 2,139 aristas dirigidas únicas. La web permite explorar además un \textit{snapshot} radial de 3 km (1,938 vértices y 4,753 aristas dirigidas únicas), independiente y no usado en el banco canónico.
-    \item \textbf{Delimitación Algorítmica:} Se evalúa el algoritmo de Dijkstra en grafos dirigidos estáticos con costos deterministas no negativos ($w(e) \ge 0$). Como extensión de ruteo punto a punto se integra $A^*$ con heurística consistente. Bellman-Ford y NetworkX operan exclusivamente como oráculos independientes de verificación cruzada.
-    \item \textbf{Alcance del Sistema:} Implementamos la formulación matemática, el modelo computacional con trazabilidad al código, la solución analítica manual, el núcleo ejecutable en Python 3.12 con CLI, el perfilador espacial con \texttt{tracemalloc}, la API FastAPI v1.5.0 con caché de \textit{snapshots} OSM desplegada en Render, la aplicación web React/TypeScript publicada en GitHub Pages, la aplicación móvil en Flutter/Dart (\texttt{mobile/}) con SQLite local, el cuaderno didáctico en Google Colab y 464 pruebas automatizadas (380 Python, 44 web y 40 móvil). No se instrumentaron contadores de caché de hardware de CPU.
-\end{itemize}
+El análisis espacial abarca dos escalas: la malla nuclear de seis nodos del Centro Histórico de Cusco (traza manual) y el recorte central OSM obtenido con OSMnx \parencite{boeing2025osmnx} en un radio de 1\,500~m (891 vértices y 2\,139 aristas dirigidas únicas). La interfaz web permite explorar además un \textit{snapshot} radial independiente de 3\,000~m (1\,938 vértices y 4\,753 aristas dirigidas únicas), no incluido en el banco canónico.
+
+En el plano algorítmico se evalúa Dijkstra en dígrafos estáticos con costos deterministas $w(e) \ge 0$, junto con $A^*$ consistente para consultas punto a punto; Bellman-Ford y NetworkX actúan exclusivamente como oráculos de verificación. El sistema entregado incluye el núcleo Python~3.12 con CLI y perfilador \texttt{tracemalloc}, la API FastAPI \texttt{v1.5.0} con caché de \textit{snapshots} OSM desplegada en Render, la web React/TypeScript en GitHub Pages, la aplicación móvil Flutter/Dart (\path{mobile/}) con SQLite local, un cuaderno de Google Colab y 464 pruebas automatizadas (380 Python, 44 web y 40 móvil).
 
 \subsection{Control de Versiones y Repositorio Oficial en GitHub}
-Conforme a las directrices de reproducibilidad y trabajo colaborativo del curso, el desarrollo íntegro del proyecto se gestiona bajo el sistema de control de versiones Git y se aloja en el repositorio público oficial:
-\begin{center}
-    \url{https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC}
-\end{center}
-La organización de ramas adopta un esquema estructurado: la rama \texttt{main} almacena las versiones estables consolidadas, complementada por ramas de desarrollo temáticas por integrante (\texttt{ramaFRANKI}, \texttt{ramaAldo}, \texttt{ramaYeni}, \texttt{RamaRomario}). Los datos experimentales se versionan en \texttt{python/data/processed/} para garantizar reproducibilidad total sin requerir descargas en vivo de APIs externas.
+El código fuente, las pruebas y los resultados versionados en \path{python/data/processed/} se gestionan con Git en \url{https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC}, lo que garantiza reproducibilidad sin depender de descargas en vivo. La rama \texttt{main} consolida versiones estables, alimentada por ramas temáticas por integrante (\texttt{ramaFRANKI}, \texttt{ramaAldo}, \texttt{ramaYeni} y \texttt{RamaRomario}).
 
 \subsection{Organización del Documento}
-El presente informe cumple conjuntamente los 15 apartados de AG\_C07 y las evidencias de AG\_C06:
-las páginas preliminares presentan el Resumen y Abstract;
-la Sección~\ref{sec:introduccion} expone contexto, problema y objetivos;
-la Sección~\ref{sec:fundamentos} desarrolla los fundamentos de computación, tamaño de entrada, precondiciones y aprendizaje autónomo;
-la Sección~\ref{sec:stack} explica las técnicas especializadas y la selección multicriterio del stack;
-la Sección~\ref{sec:formulacion} formula y abstrae el problema con instancias resueltas manualmente;
-la Sección~\ref{sec:modelo_computacional} formaliza el modelo computacional y su correspondencia directa con el código;
-la Sección~\ref{sec:diseno_algoritmico} presenta pseudocódigos, invariantes y complejidades;
-la Sección~\ref{sec:implementacion} detalla la arquitectura modular, API, web y aplicación móvil;
-la Sección~\ref{sec:pruebas} documenta la estrategia de 464 pruebas, validación del modelo y certificado;
-la Sección~\ref{sec:metodologia} define el protocolo experimental de tiempo y memoria (\texttt{tracemalloc});
-la Sección~\ref{sec:resultados} reporta los resultados sintéticos, de memoria y de Cusco OSM;
-la Sección~\ref{sec:discusion} ofrece la discusión técnica a cuatro bandas (teoría, modelo, código y datos) y oportunidades de optimización;
-la Sección~\ref{sec:conclusiones} recoge conclusiones, lecciones técnicas y trabajo futuro;
-la Sección~\ref{sec:referencias} lista las fuentes APA~7;
-y la Sección~\ref{sec:anexos} reúne los manuales de instalación y uso (Anexos~A--B), la cronología verificable de Git (Anexo~C), la matriz de trazabilidad dual AG\_C06/AG\_C07 (Anexo~D), la guía de defensa individual con evidencias del repositorio (Anexo~E) y la lista de verificación de pendientes previos a la entrega final (Anexo~F).
+Tras el Resumen y el Abstract, la Sección~\ref{sec:introduccion} expone el problema, objetivos y alcance; la Sección~\ref{sec:fundamentos} revisa fundamentos, precondiciones y aprendizaje autónomo; la Sección~\ref{sec:stack} analiza las técnicas especializadas y la selección del stack; la Sección~\ref{sec:formulacion} abstrae el problema con instancias manuales; la Sección~\ref{sec:modelo_computacional} formaliza el modelo computacional y su vínculo con el código; la Sección~\ref{sec:diseno_algoritmico} detalla pseudocódigos, invariantes y complejidades; y la Sección~\ref{sec:implementacion} describe la arquitectura modular, API, web y móvil. La Sección~\ref{sec:pruebas} documenta la suite de 464 pruebas y el certificado; la Sección~\ref{sec:metodologia} define el protocolo de tiempo y memoria; la Sección~\ref{sec:resultados} reporta los resultados sintéticos, espaciales y OSM; la Sección~\ref{sec:discusion} contrasta teoría, modelo, código y datos; la Sección~\ref{sec:conclusiones} presenta conclusiones y trabajo futuro; la Sección~\ref{sec:referencias} lista las fuentes APA~7; y la Sección~\ref{sec:anexos} reúne manuales, cronología Git, matriz de trazabilidad, guía de defensa y verificación de entrega (Anexos~A--F).

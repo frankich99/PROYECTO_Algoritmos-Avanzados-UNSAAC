@@ -25,7 +25,7 @@ const team = [
     branch: 'ramaFRANKI',
     name: 'Noe Franklin Choquenaira Quispe',
     code: '133962',
-    work: 'Arquitectura Cliente-Servidor (FastAPI + React) y cliente móvil Flutter (Rutas Cusco Pro v1.2 Pro con SQLite), algoritmo de Dijkstra y A* consistente con heurística euclidiana admisible, montículo binario indexado, extracción OSM Cusco (891 y 1938 nodos), snapping Haversine, caché de snapshots, mapas MapLibre y redacción del modelo computacional y arquitectura en el informe de 15 secciones.'
+    work: 'Arquitectura Cliente-Servidor (FastAPI + React) y cliente móvil Flutter (Rutas Cusco Pro v1.2.0 con SQLite), algoritmo de Dijkstra y A* consistente con heurística euclidiana admisible, montículo binario indexado, extracción OSM Cusco (891 y 1938 nodos), snapping Haversine, caché de snapshots, mapas MapLibre y redacción del modelo computacional y arquitectura en el informe de 15 secciones.'
   },
   {
     part: 'Parte 2 (Pruebas Automatizadas & CLI)',
@@ -35,7 +35,7 @@ const team = [
     work: 'Suite de pruebas automatizadas QA bajo patrón AAA (Arrange-Act-Assert) para validación algorítmica y casos límite, interfaz interactiva por línea de comandos (CLI en consola), exportador de grafos a Graphviz (.dot) y validaciones en cuaderno Google Colab.'
   },
   {
-    part: 'Parte 3 (Montículo 4-ario & Caché)',
+    part: 'Parte 3 (Montículo 4-ario y complejidad)',
     branch: 'ramaYeni',
     name: 'Yeni Ruth Porroa Sivana',
     code: '120893',
@@ -78,7 +78,7 @@ function ProviderKeyInput({ provider, configured, value, onChange }: {
   </div>
 }
 
-function MathEquation({ children, title }: { children: React.ReactNode; title?: string }) {
+function MathEquation({ children, title, ariaLabel }: { children: React.ReactNode; title?: string; ariaLabel?: string }) {
   const [zoom, setZoom] = useState(1.0)
   const zoomIn = () => setZoom(z => Math.min(Math.round((z + 0.15) * 100) / 100, 2.2))
   const zoomOut = () => setZoom(z => Math.max(Math.round((z - 0.15) * 100) / 100, 0.65))
@@ -95,7 +95,7 @@ function MathEquation({ children, title }: { children: React.ReactNode; title?: 
         </div>
       </div>
       <div className="math-scroll-area">
-        <div className="math-eq" style={{ fontSize: `${0.88 * zoom}rem` }}>
+        <div className="math-eq" role="img" aria-label={ariaLabel ?? title ?? 'Fórmula matemática'} style={{ fontSize: `${0.88 * zoom}rem` }}>
           {children}
         </div>
       </div>
@@ -192,7 +192,7 @@ function App() {
     }
     if (parsed.length > 0) {
       setNodeDraft(parsed)
-      setPasteFeedback(`✓ ${parsed.length} nodos importados correctamente a la tabla.`)
+      setPasteFeedback(`${parsed.length} nodos importados a la tabla.`)
       setEditorError('')
       setTimeout(() => setPasteFeedback(''), 4500)
     }
@@ -214,7 +214,7 @@ function App() {
     }
     if (parsed.length > 0) {
       setEdgeDraft(parsed)
-      setPasteFeedback(`✓ ${parsed.length} aristas dirigidas importadas correctamente a la tabla.`)
+      setPasteFeedback(`${parsed.length} aristas dirigidas importadas a la tabla.`)
       setEditorError('')
       setTimeout(() => setPasteFeedback(''), 4500)
     }
@@ -470,7 +470,7 @@ function App() {
     <main id="contenido" className="shell">
       {section === 'Rutas' && <>
         <div className="page-lead"><div><p className="section-label">Consulta vial / 01</p><h1>Encuentra y comprueba una ruta</h1>
-          <p>Una instancia, los mismos pesos y cuatro ejecuciones verificables.</p></div><div className="lead-aside">Red actual: <strong>{preview?.name ?? 'Validando instancia'}</strong><br />{preview ? `${preview.nodes} nodos · ${preview.edges} aristas` : 'Sin datos disponibles'}</div></div>
+          <p>Una instancia, los mismos pesos y cuatro ejecuciones comparables.</p></div><div className="lead-aside">Red actual: <strong>{preview?.name ?? 'Validando instancia'}</strong><br />{preview ? `${preview.nodes} nodos · ${preview.edges} aristas` : 'Sin datos disponibles'}</div></div>
         <div className="workspace">
           <div className="controls-pane"><form onSubmit={runRoute}>
             <div className="form-section"><h2>01 / Instancia</h2><label>Red de trabajo
@@ -501,9 +501,23 @@ function App() {
                   const setter = type === 'source' ? setSourcePoint : setTargetPoint
                   return <fieldset key={type}><legend>{type === 'source' ? 'Origen' : 'Destino'} por coordenadas</legend>
                     <div className="coord-fields"><label>Latitud<input type="number" step="any" min="-90" max="90" value={value?.lat ?? ''}
-                      onChange={e => { if (type === 'source') { gpsRequest.current += 1; setGpsLoading(false); setGpsFix(null); setGpsError('') } setter({ lat: Number(e.target.value), lon: value?.lon ?? -71.9788 }); setRoute(null) }} /></label>
+                      onChange={e => {
+                        if (type === 'source') { gpsRequest.current += 1; setGpsLoading(false); setGpsFix(null); setGpsError('') }
+                        const raw = e.target.value.trim()
+                        if (raw === '') { setter(null); setRoute(null); return }
+                        const num = Number(raw)
+                        if (Number.isFinite(num)) setter({ lat: num, lon: value?.lon ?? -71.9788 })
+                        setRoute(null)
+                      }} /></label>
                       <label>Longitud<input type="number" step="any" min="-180" max="180" value={value?.lon ?? ''}
-                        onChange={e => { if (type === 'source') { gpsRequest.current += 1; setGpsLoading(false); setGpsFix(null); setGpsError('') } setter({ lat: value?.lat ?? -13.5165, lon: Number(e.target.value) }); setRoute(null) }} /></label></div>
+                        onChange={e => {
+                          if (type === 'source') { gpsRequest.current += 1; setGpsLoading(false); setGpsFix(null); setGpsError('') }
+                          const raw = e.target.value.trim()
+                          if (raw === '') { setter(null); setRoute(null); return }
+                          const num = Number(raw)
+                          if (Number.isFinite(num)) setter({ lat: value?.lat ?? -13.5165, lon: num })
+                          setRoute(null)
+                        }} /></label></div>
                     {value && <button type="button" className="text-button" onClick={() => { if (type === 'source') { gpsRequest.current += 1; setGpsLoading(false); setGpsFix(null); setGpsError('') } setter(null); setRoute(null) }}>Usar ID en su lugar</button>}
                   </fieldset>
                 })}</div>
@@ -546,7 +560,7 @@ function App() {
                     )}
                     <div className="weather-actions-row">
                       <button type="button" className="btn-weather-refresh" onClick={() => setWeatherRefresh(n => n + 1)} disabled={weatherLoading}>
-                        {weatherLoading ? 'Consultando…' : '🔄 Actualizar lectura'}
+                        {weatherLoading ? 'Consultando…' : 'Actualizar lectura'}
                       </button>
                       <label className="check weather-auto-check">
                         <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} />
@@ -606,7 +620,6 @@ function App() {
                         <span className="live-tz">Hora oficial Cusco · UTC-5</span>
                       </div>
                       <div className="cusco-live-clock">
-                        <span className="clock-icon" aria-hidden="true">🕒</span>
                         <span>{cuscoTimeString}</span>
                       </div>
                       <div className="traffic-factor-pill">
@@ -615,7 +628,7 @@ function App() {
 
                       <div className="traffic-origin-card">
                         <div className="origin-title">
-                          <span aria-hidden="true">📍</span> Ubicación de origen para tráfico
+                          Ubicación de origen para tráfico
                         </div>
                         {preview?.geographic ? (
                           <>
@@ -625,14 +638,14 @@ function App() {
                               onClick={useGps}
                               disabled={gpsLoading}
                             >
-                              📍 {gpsLoading ? 'Obteniendo GPS…' : 'Usar mi ubicación GPS como origen'}
+                              {gpsLoading ? 'Obteniendo GPS…' : 'Usar mi ubicación GPS como origen'}
                             </button>
                             <button
                               type="button"
                               className="btn-center-origin"
                               onClick={setCenterOrigin}
                             >
-                              🏛️ Centro Cusco
+                              Centro Cusco
                             </button>
                             {gpsLoading && <p role="status" className="fineprint">Solicitando ubicación al navegador…</p>}
                             {gpsError && <p className="error" role="alert">{gpsError}</p>}
@@ -731,7 +744,7 @@ function App() {
           </div>
         </div>
       </>}
-      {section === 'Instancias' && <div className="reading-page"><p className="section-label">Preparar datos / 02</p><h1>Construye una instancia verificable</h1>
+      {section === 'Instancias' && <div className="reading-page"><p className="section-label">Preparar datos / 02</p><h1>Construye o importa una instancia</h1>
         <p>El docente puede dictar una red nueva. Todos los métodos usarán las mismas aristas y pesos.</p>
         <div className="segmented tabs">{(['tabla', 'json', 'archivo', 'generar'] as const).map(tab => <button type="button" aria-pressed={editorMode === tab} className={editorMode === tab ? 'active' : ''} onClick={() => { setEditorMode(tab); setEditorError('') }} key={tab}>{({ tabla: 'Nodos y aristas', json: 'JSON', archivo: 'CSV / TXT', generar: 'Generar' })[tab]}</button>)}</div>
         {editorMode === 'tabla' && <div className="editor-grid">
@@ -757,7 +770,7 @@ function App() {
                   }}
                   title="Pega texto de nodos directamente desde el portapapeles"
                 >
-                  📋 Pegar
+                  Pegar
                 </button>
                 <button
                   type="button"
@@ -769,7 +782,7 @@ function App() {
                   }}
                   title="Vaciar la lista de nodos"
                 >
-                  🗑️ Limpiar
+                  Limpiar
                 </button>
                 <button
                   type="button"
@@ -777,7 +790,7 @@ function App() {
                   onClick={() => setNodeDraft(old => [...old, { id: '', lat: '', lon: '' }])}
                   title="Agregar un nodo individual"
                 >
-                  ➕ Agregar
+                  Agregar
                 </button>
               </div>
             </div>
@@ -833,7 +846,7 @@ function App() {
                   }}
                   title="Pega texto de aristas directamente desde el portapapeles"
                 >
-                  📋 Pegar
+                  Pegar
                 </button>
                 <button
                   type="button"
@@ -845,7 +858,7 @@ function App() {
                   }}
                   title="Vaciar la lista de aristas"
                 >
-                  🗑️ Limpiar
+                  Limpiar
                 </button>
                 <button
                   type="button"
@@ -853,7 +866,7 @@ function App() {
                   onClick={() => setEdgeDraft(old => [...old, { origin: '', destination: '', weight: '' }])}
                   title="Agregar una arista individual"
                 >
-                  ➕ Agregar
+                  Agregar
                 </button>
               </div>
             </div>
@@ -959,11 +972,11 @@ function App() {
             {experimentError.includes('FastAPI') && (
               <div style={{ marginTop: '0.6rem', paddingTop: '0.6rem', borderTop: '1px dashed rgba(180, 40, 40, 0.4)', fontSize: '0.9rem' }}>
                 <p style={{ margin: '0 0 0.35rem 0', fontWeight: 600, color: '#7a192c' }}>
-                  💡 Para ejecutar experimentos en vivo con FastAPI:
+                  Para ejecutar experimentos en vivo con FastAPI:
                 </p>
                 <ol style={{ margin: '0 0 0.5rem 1.2rem', padding: 0 }}>
                   <li style={{ marginBottom: '0.25rem' }}>
-                    Abre una terminal en la raíz del proyecto y ejecuta:
+                    En PowerShell, desde la raíz del proyecto, ejecuta (<code>-B</code> evita crear <code>__pycache__</code>):
                     <br />
                     <code style={{ background: '#2c2525', color: '#f8d7da', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.85rem', display: 'inline-block', marginTop: '0.2rem' }}>
                       .\.venv\Scripts\python.exe -B -m uvicorn web_api:app --app-dir python --host 127.0.0.1 --port 8000
@@ -986,7 +999,7 @@ function App() {
           <button type="button" onClick={() => download('experimento-sesion.json', JSON.stringify(experiment, null, 2))}>Descargar muestras y protocolo</button></section>}
       </div>}
       {section === 'Cobertura Cusco' && <div className="reading-page"><p className="section-label">Alcance geográfico / 05</p><h1>Dos coberturas locales, ninguna es todo Cusco</h1>
-        <p>La red central se extrajo alrededor de (-13.5165, -71.9788) con un radio de 1500 m el 28/10/2026. La cobertura ampliada es una consulta radial de 3000 m recortada por distancia de red, con base OSM del 10/08/2026; incluye 1938 nodos y 4753 aristas. Ninguna de las dos representa todas las vías de la ciudad.</p>
+        <p>La red central se extrajo alrededor de (-13.5165, -71.9788) con un radio de 1500 m el 28/10/2026 (891 nodos y 2 139 aristas dirigidas únicas, de 2 148 registros crudos OSM). La cobertura ampliada es una consulta radial de 3000 m recortada por distancia de red, con base OSM del 10/08/2026; incluye 1 938 nodos y 4 753 aristas dirigidas únicas (de 4 798 registros crudos OSM). Ninguna de las dos representa todas las vías de la ciudad.</p>
         <div className="coverage-list">{catalog?.networks.map(n => <section key={n.kind}><h2>{n.label}</h2><p>{n.available ? 'Snapshot local revisado y disponible para rutas.' : 'Sin snapshot validado. No se muestran rutas de esta cobertura.'}</p>
           {n.available && <button type="button" onClick={() => setInstance({ kind: n.kind })}>Consultar esta red</button>}</section>) ?? <p role="status">Consultando coberturas…</p>}</div>
         <section className="source-panel"><div><p className="section-label">Lecturas opcionales</p><h2>Consultar un punto, no toda la red</h2>
@@ -1014,7 +1027,7 @@ function App() {
       </div>}
       {section === 'Evidencias' && <EvidencePage onMethod={() => setSection('Datos y método')} />}
       {section === 'Datos y método' && <div className="reading-page method-page"><h1>Datos, modelo y complejidad</h1>
-        <p>Estructura matemática transparente: de dónde proviene cada dato, cómo se calcula la distancia y el tiempo con relieve cusqueño, y cómo se aplican la meteorología y la congestión.</p>
+        <p>Origen de cada dato, fórmulas de distancia y tiempo con pendiente, y aplicación de los factores de clima y tráfico.</p>
 
         <ComplexityTable />
         <details className="method-notes">
@@ -1082,11 +1095,11 @@ function App() {
           <details className="model-detail">
             <summary>Distancia y velocidades supuestas</summary>
             <p><strong>Distancia (metros):</strong> En los snapshots procede de OSM. Las longitudes, pendientes y velocidades de la red de seis nodos son ejemplos didácticos, no un levantamiento de campo.</p>
-            <MathEquation title="Distancia Métrica (Σ)">
+            <MathEquation title="Distancia Métrica (Σ)" ariaLabel="Distancia de la ruta P igual a la suma de la longitud de cada arista e en P, en metros">
               <span className="m-var">Distancia</span>(P) = <span className="m-sum">∑</span><sub className="m-sub">e ∈ P</sub> <span className="m-var">longitud</span>(e) &nbsp; [m]
             </MathEquation>
             <p><strong>Velocidades nominales y conversión a m/s:</strong></p>
-            <MathEquation title="Tiempo Base y Conversión m/s">
+            <MathEquation title="Tiempo Base y Conversión m/s" ariaLabel="Tiempo base igual a longitud entre velocidad en metros por segundo, donde la velocidad en metros por segundo equivale a kilómetros por hora entre 3.6">
               <span className="m-var">T</span><sub className="m-sub">base</sub>(e) = 
               <span className="m-frac">
                 <span className="m-num"><span className="m-var">longitud</span>(e)</span>
@@ -1117,7 +1130,7 @@ function App() {
               <li><strong>Bajadas hacia Qorikancha y Mantas:</strong> -1.0% a -2.5%</li>
             </ul>
             <p>Cuando se selecciona la métrica <strong>«Tiempo»</strong>, se aplica la fórmula del proyecto:</p>
-            <MathEquation title="Tiempo con Pendiente y Relieve de Cusco">
+            <MathEquation title="Tiempo con Pendiente y Relieve de Cusco" ariaLabel="Tiempo igual a longitud entre velocidad nominal multiplicado por uno más 2.5 por el máximo entre cero y la pendiente porcentual dividida entre cien">
               <span className="m-var">Tiempo</span>(u, v) = 
               <span className="m-frac">
                 <span className="m-num"><span className="m-var">longitud</span></span>
@@ -1145,7 +1158,7 @@ function App() {
             <summary>Factor meteorológico y sus límites</summary>
             <p><strong>Temperatura (°C):</strong> Es contexto informativo y no interviene en el factor del proyecto. Los coeficientes meteorológicos son supuestos de sensibilidad, no efectos demostrados sobre la conducción.</p>
             <p><strong>Factores meteorológicos que sí penalizan el tiempo (F_clima):</strong></p>
-            <MathEquation title="Factor Climático Combinado (F_clima)">
+            <MathEquation title="Factor Climático Combinado (F_clima)" ariaLabel="Factor climático igual a uno más 0.20 por lluvia normalizada, más 0.15 por déficit de visibilidad, más 0.10 por ráfagas normalizadas, más 0.08 por humedad relativa sobre 65 por ciento">
               F_clima = 1 + 0,20·C(lluvia/10) + 0,15·(1 − C(visibilidad/10000)) + 0,10·C(ráfagas/80) + 0,08·C((humedad − 65)/35)
             </MathEquation>
             <p className="fineprint">C(x) = min(1, max(0, x)). Se usan mm, metros, km/h y porcentaje; el resultado se redondea a cuatro decimales.</p>
@@ -1160,7 +1173,7 @@ function App() {
           <details className="model-detail">
             <summary>Tráfico supuesto, lectura puntual y tiempo final</summary>
             <p><strong>Factor de congestión (F_tráfico):</strong></p>
-            <MathEquation title="Congestión (TomTom y Horario)">
+            <MathEquation title="Congestión (TomTom y Horario)" ariaLabel="Factor TomTom igual al máximo entre uno y velocidad libre sobre velocidad actual; factor horario igual a uno más 1.15 por nivel menos uno">
               <span className="m-var">F</span><sub className="m-sub">TomTom</sub> = <span className="m-fn">max</span><span className="m-b-rd">(</span>1.0, 
               <span className="m-frac">
                 <span className="m-num"><span className="m-var">v</span><sub className="m-sub">libre</sub></span>
@@ -1170,21 +1183,21 @@ function App() {
               <span className="m-var">F</span><sub className="m-sub">horario</sub> = 1 + 1.15 <span className="m-op">×</span> (<span className="m-var">nivel</span> - 1)
             </MathEquation>
             <p><strong>Fórmula final del tiempo de viaje estimado:</strong></p>
-            <MathEquation title="Tiempo Estimado Final de la Ruta">
+            <MathEquation title="Tiempo Estimado Final de la Ruta" ariaLabel="Tiempo estimado de la ruta P igual a tiempo base de P por el producto de factor de clima y factor de tráfico">
               <span className="m-var">Tiempo estimado</span>(P) = <span className="m-var">Tiempo base</span>(P) <span className="m-op">×</span> <span className="m-b-rd">(</span><span className="m-var">F</span><sub className="m-sub">clima</sub> <span className="m-op">×</span> <span className="m-var">F</span><sub className="m-sub">tráfico</sub><span className="m-b-rd">)</span>
             </MathEquation>
-            <p className="fineprint">La ruta óptima se busca con Dijkstra o A* sobre los pesos base; los factores dinámicos escalan el tiempo de forma uniforme y verificable.</p>
+            <p className="fineprint">La ruta óptima se busca con Dijkstra o A* sobre los pesos base; los factores dinámicos escalan el tiempo de forma uniforme.</p>
           </details>
 
           <details className="model-detail">
             <summary>Heurística de A*: qué garantiza y qué no</summary>
             <p><strong>Función de evaluación f(v) = g(v) + h(v):</strong></p>
-            <MathEquation title="Función de Evaluación A*">
+            <MathEquation title="Función de Evaluación A*" ariaLabel="f de v igual a g de v más h de v, con h de v igual a lambda por la distancia euclídea entre v y el destino">
               <span className="m-var">f</span>(v) = <span className="m-var">g</span>(v) + <span className="m-var">h</span>(v)
               &nbsp; , &nbsp;
               <span className="m-var">h</span>(v) = λ <span className="m-op">·</span> <span className="m-var">d</span><sub className="m-sub">euclídea</sub>(v, <span className="m-var">destino</span>)
             </MathEquation>
-            <MathEquation title="Calibración de Heurística Admisible λ">
+            <MathEquation title="Calibración de Heurística Admisible λ" ariaLabel="lambda igual al mínimo sobre las aristas del cociente entre peso y distancia euclídea, lo que garantiza h de v menor o igual que la distancia óptima al destino">
               λ = <span className="m-fn">min</span><sub className="m-sub">e ∈ E</sub>
               <span className="m-frac">
                 <span className="m-num"><span className="m-var">peso</span>(e)</span>
@@ -1202,7 +1215,7 @@ function App() {
           <details className="model-detail">
             <summary>Certificado y verificación independiente</summary>
             <p>Dijkstra (con montículo binario, 4-ario y Fibonacci) y A* operan sobre la misma red y generan costos idénticos.</p>
-            <MathEquation title="Certificado Dual de Holgura Reducida">
+            <MathEquation title="Certificado Dual de Holgura Reducida" ariaLabel="pi de v menos pi de u menor o igual que el peso de la arista u, v para toda arista del grafo">
               π(v) - π(u) ≤ <span className="m-var">w</span>(u, v) &nbsp; ∀(u, v) ∈ E
             </MathEquation>
             <ul className="variable-list">
@@ -1214,8 +1227,8 @@ function App() {
         </div>
       </div>}
       {section === 'Acerca de' && <div className="reading-page about-page"><p className="section-label">Proyecto / 08</p>
-        <h1>Un proyecto académico, una ruta verificable</h1>
-        <p className="about-lead">Rutas mínimas en Cusco compara tres colas de prioridad en Dijkstra y una extensión A* sobre redes viales reales. La entrega actual integra la API FastAPI, la aplicación web en React y la aplicación móvil Android en Flutter (Rutas Cusco Pro v1.2 Pro con almacenamiento SQLite local).</p>
+        <h1>Rutas mínimas en Cusco</h1>
+        <p className="about-lead">Compara tres colas de prioridad en Dijkstra y una extensión A* sobre redes viales reales. La entrega actual integra la API FastAPI, la aplicación web en React y la aplicación móvil Android en Flutter (Rutas Cusco Pro v1.2.0 con almacenamiento SQLite local).</p>
 
         <section className="section-space">
           <h2>Ficha institucional</h2>
@@ -1226,14 +1239,14 @@ function App() {
             <div><dt>Asignatura</dt><dd>Algoritmos Avanzados · Semestre 2026-II</dd></div>
             <div><dt>Docente responsable</dt><dd>Ing. Héctor Eduardo Ugarte Rojas</dd></div>
             <div><dt>Grupo</dt><dd>5 · Cusco, Perú</dd></div>
-            <div><dt>Entrega</dt><dd>Web + API v1.5.0 + Móvil v1.2 Pro</dd></div>
-            <div><dt>Estado</dt><dd>Prototipo académico verificable</dd></div>
+            <div><dt>Entrega</dt><dd>Web + API v1.5.0 + Móvil v1.2.0</dd></div>
+            <div><dt>Estado</dt><dd>Prototipo académico</dd></div>
           </dl>
         </section>
 
         <section className="section-space">
           <h2>Equipo y División del Proyecto en 4 Ramas</h2>
-          <p>El proyecto se divide de manera modular en cuatro partes especializadas, coordinadas por la rama principal y verificables mediante commits individuales en Git:</p>
+          <p>El proyecto se reparte en cuatro ramas de trabajo integradas en la rama principal con historial en Git:</p>
           <div className="team-list">{team.map(member => <article className="team-member" key={member.code}>
             <div className="team-id">
               <span className="part-badge" style={{ marginBottom: '0.35rem' }}>{member.part} · {member.branch}</span>
@@ -1252,8 +1265,8 @@ function App() {
             <li><span className="arch-number">01</span><div><h3>Cliente web</h3><p>Interfaz de consulta, mapas, resultados y procedencia.</p><small>React · TypeScript · MapLibre</small></div></li>
             <li><span className="arch-number">02</span><div><h3>API REST</h3><p>Valida instancias, cachea snapshots OSM y resuelve rutas.</p><small>FastAPI · Pydantic · Uvicorn</small></div></li>
             <li><span className="arch-number">03</span><div><h3>Núcleo algorítmico</h3><p>Dijkstra con tres colas, A* consistente y perfilado tracemalloc.</p><small>Python 3.12</small></div></li>
-            <li><span className="arch-number">04</span><div><h3>Datos y proveedores</h3><p>Snapshots OSM, benchmark canónico, clima y tráfico puntual.</p><small>OSM · JSON · OpenWeatherMap · TomTom</small></div></li>
-            <li><span className="arch-number">05</span><div><h3>App móvil Android</h3><p>Cliente táctil con mapas, SQLite interno y modo de referencia offline.</p><small>Flutter 3.47 · Dart 3.13 · Rutas Cusco Pro v1.2 Pro</small></div></li>
+            <li><span className="arch-number">04</span><div><h3>Datos y proveedores</h3><p>Snapshots OSM, benchmark canónico, clima y tráfico puntual.</p><small>OSM · JSON · Open-Meteo · OpenWeatherMap · TomTom</small></div></li>
+            <li><span className="arch-number">05</span><div><h3>App móvil Android</h3><p>Cliente táctil con mapas, SQLite interno y modo de referencia offline.</p><small>Flutter 3.47 · Dart 3.13 · Rutas Cusco Pro v1.2.0</small></div></li>
           </ol>
           <p className="fineprint">Las claves de OpenWeatherMap y TomTom se configuran en el servidor. El navegador solo recibe si están disponibles; nunca las claves.</p>
         </section>
@@ -1267,7 +1280,7 @@ function App() {
             ['API', 'FastAPI + Uvicorn', 'Contrato HTTP, validación y servidor'],
             ['Núcleo', 'Python', 'Algoritmos, datos y pruebas'],
             ['Pruebas', 'pytest + Vitest + Flutter test', 'Suites automatizadas multiplataforma'],
-            ['Móvil', 'Flutter + SQLite (sqflite)', 'Rutas Cusco Pro v1.2 Pro y modo offline'],
+            ['Móvil', 'Flutter + SQLite (sqflite)', 'Rutas Cusco Pro v1.2.0 y modo offline'],
             ['Proveedores', 'requests', 'Clima y tráfico'],
           ]} />
           <p className="fineprint">Las dependencias web se fijan con package-lock.json; Python declara requisitos en python/requirements.txt. El registro del piloto conserva el intérprete y la máquina reales.</p>
@@ -1276,7 +1289,7 @@ function App() {
         <section className="section-space">
           <h2>Datos, alcance y límites</h2>
           <div className="about-columns">
-            <section><h3>Red vial</h3><p>Centro: 891 nodos y 2139 aristas, radio 1,5 km, snapshot del 28/10/2026. Centro ampliado: 1938 nodos y 4753 aristas, base OSM del 10/08/2026. Ninguna cobertura representa todo Cusco.</p></section>
+            <section><h3>Red vial</h3><p>Centro: 891 nodos y 2 139 aristas dirigidas únicas (de 2 148 registros crudos OSM), radio 1,5 km, snapshot del 28/10/2026. Centro ampliado: 1 938 nodos y 4 753 aristas dirigidas únicas (de 4 798 registros crudos OSM), base OSM del 10/08/2026. Ninguna cobertura representa todo Cusco.</p></section>
             <section><h3>Experimento</h3><p>Banco canónico de 1350 muestras: 2 perfiles × 5 escalas × 3 instancias × 3 colas × 15 repeticiones. Los datos originales no se reescriben desde la web.</p></section>
             <section><h3>Clima y tráfico</h3><p>Clima de modelo o estación según proveedor. Tráfico por supuesto horario o por un segmento TomTom cercano al origen. No hay congestión medida por arista ni pendiente en el snapshot OSM.</p></section>
             <section><h3>Alcance</h3><p>Prototipo académico para comparar algoritmos y explicar resultados. No es navegación vial en tiempo real ni sustituye una evaluación individual.</p></section>
@@ -1286,7 +1299,7 @@ function App() {
         <section className="section-space">
           <h2>Versiones de la entrega</h2>
           <ol className="version-list">
-            <li><div><strong>v1.5.0</strong><span>06/11/2026 · actual</span></div><p>Bordes de nodos de alto contraste sin pérdida en fondos claros, corrección de visualización de grafos, tablas interactivas con pegado directo e instancias de prueba.</p></li>
+            <li><div><strong>v1.5.0</strong><span>06/11/2026 (actualizado 14/12/2026)</span></div><p>Perfilado de memoria pico con tracemalloc, correspondencia modelo-código (AG-C7.3), app móvil Rutas Cusco Pro v1.2.0, página EvidencePage, contrato openapi.json estático, bordes de nodos con mayor contraste y tablas editables con pegado directo.</p></li>
             <li><div><strong>v1.2.1</strong><span>06/11/2026</span></div><p>Hora actual/simulada, GPS opcional, lectura TomTom puntual, claves gestionadas en el servidor y lecturas estructuradas.</p></li>
             <li><div><strong>v1.2.0</strong><span>05/11/2026</span></div><p>Aplicación web React + TypeScript, API FastAPI, cobertura ampliada y paquete publicable.</p></li>
           </ol>

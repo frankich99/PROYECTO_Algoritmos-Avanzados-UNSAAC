@@ -32,21 +32,21 @@ class DocsRepository extends ChangeNotifier {
       title: 'Datos, unidades y alcance del modelo',
       subtitle: 'Diferencia entre ejemplo de 6 nodos, benchmark y snapshot OSM',
       assetPath: 'assets/docs/datos_y_modelo.md',
-      updatedLabel: '05/11/2026',
+      updatedLabel: '20/12/2026',
     ),
     BundledDocEntry(
       id: 'segunda_entrega',
       title: 'Guía técnica de reproducción (Segunda entrega)',
       subtitle: 'Instalación, módulos, parámetros, formatos y pruebas',
       assetPath: 'assets/docs/segunda_entrega.md',
-      updatedLabel: '06/11/2026',
+      updatedLabel: '20/12/2026',
     ),
     BundledDocEntry(
       id: 'contrato_movil_api',
       title: 'Contrato de compatibilidad Web, Móvil y API',
       subtitle: 'Límites, valores nulos, IDs mixtos y coordenadas',
       assetPath: 'assets/docs/contrato_movil_api.md',
-      updatedLabel: '12/11/2026',
+      updatedLabel: '20/12/2026',
     ),
   ];
 

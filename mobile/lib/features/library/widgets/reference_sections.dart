@@ -100,7 +100,7 @@ class ReferenceSections extends StatelessWidget {
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.only(bottom: 16),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          title: Text('Correspondencia modelo-código (AG-C7.3)'),
+          title: Text('Correspondencia modelo-código'),
           subtitle: Text('Vínculo entre el modelo G=(V,E,w) y los módulos Python'),
           children: [
             Text(

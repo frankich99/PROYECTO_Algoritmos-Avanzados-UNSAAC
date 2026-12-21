@@ -290,7 +290,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 serverRepo.catalog?.networks.any(
                   (n) => n.kind == 'urban' && n.available,
                 ) ??
-                false,
+                instRepo.examples.any((e) => e.id == 'osm_ampliado_3000m'),
           );
           final mainPane = _buildVisualizationAndResults(
             context,
@@ -973,7 +973,7 @@ class _RouteResultCard extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  'No existe camino dirigido entre el origen y el destino seleccionados (costo: null). Revisa el sentido de las aristas o prueba otro destino.',
+                  'No existe camino dirigido entre el origen y el destino seleccionados (costo: sin valor). Revisa el sentido de las aristas o prueba otro destino.',
                 ),
               )
             else ...[
@@ -1119,7 +1119,7 @@ class _RouteResultCard extends StatelessWidget {
                   ),
                   trailing: Text(
                     row.cost == null
-                        ? 'null'
+                        ? 'Sin valor'
                         : '${row.cost!.toStringAsFixed(2)} ${route.unit}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,

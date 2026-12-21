@@ -44,8 +44,8 @@ export default function EvidencePage({ onMethod }: { onMethod: () => void }) {
   const normalizeBranch = (name: string) => {
     if (name === 'Grupo 5 - Algoritmos Avanzados' || name === 'Noe Choquenaira' || name === 'Noe Franklin Choquenaira Quispe' || name === 'ramaFRANKI' || name === 'frankich99') return 'ramaFRANKI'
     if (name === 'Aldo Yaranga' || name === 'aldobaz01' || name === 'ramaAldo') return 'ramaAldo'
-    if (name === 'Yeni Porroa' || name === 'ramaYeni') return 'ramaYeni'
-    if (name === 'Romario Quispe' || name === 'RamaRomario') return 'RamaRomario'
+    if (name === 'Yeni Porroa' || name === 'porroayeni' || name === 'ramaYeni') return 'ramaYeni'
+    if (name === 'Romario Quispe' || name === 'RomarioLABS' || name === 'RamaRomario') return 'RamaRomario'
     return name
   }
   const allContributors = report?.contributors.map(c => ({ name: normalizeBranch(c.name), count: c.count })) ?? []
@@ -64,10 +64,10 @@ export default function EvidencePage({ onMethod }: { onMethod: () => void }) {
     if (!leaders.has(key) || row.median_us < leaders.get(key)!.median_us) leaders.set(key, row)
   }
   return <div className="reading-page delivery-page">
-    <h1>Segunda entrega: evidencias</h1>
-    <p className="page-intro">Del requisito a la prueba: implementación, integración, mediciones y aportes del grupo. Este registro técnico no sustituye la evaluación ni la defensa individual.</p>
+    <h1>Evidencias de integración y cierre</h1>
+    <p className="page-intro">Implementación, integración, mediciones y aportes del grupo vinculados a cada requisito. Este registro técnico no sustituye la evaluación ni la defensa individual.</p>
     <div className="delivery-downloads"><a href="./data/segunda_entrega.md" download>Guía de reproducción</a><a href="./data/bitacora_github.md" download>Bitácora GitHub</a><a href="./data/delivery_evidence.json" download>Evidencias JSON</a><a href="./data/informe_final_unsaac.pdf" download>Informe PDF guardado</a></div>
-    <div className="table-scroll"><table className="requirements-table"><caption>Organización según los productos de la segunda entrega</caption><thead><tr><th>Producto</th><th>Secciones del informe</th><th>Evidencia</th></tr></thead>
+    <div className="table-scroll"><table className="requirements-table"><caption>Organización de productos y evidencias del proyecto</caption><thead><tr><th>Producto</th><th>Secciones del informe</th><th>Evidencia</th></tr></thead>
       <tbody>{requirements.map(([product, sections, evidence, id]) => <tr key={product}><th scope="row"><a href={`#${id}`}>{product}</a></th><td>{sections}</td><td>{evidence}</td></tr>)}</tbody></table></div>
     {!report && !error && <p role="status">Cargando el registro de pruebas y el piloto…</p>}
     {error && <div className="error" role="alert"><p>No se pudo cargar la evidencia: {error}. No se muestran conteos sin verificar.</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Reintentar lectura</button></div>}
@@ -93,8 +93,8 @@ export default function EvidencePage({ onMethod }: { onMethod: () => void }) {
         <details><summary>Consultar gráficos históricos</summary><p>Banco canónico de 1350 tiempos y piloto histórico de 18 tiempos; no se mezclan con este piloto.</p><img className="evidence-img" src="./data/benchmark_canonico.png" alt="Medianas e IQR del banco histórico, no del piloto actual" loading="lazy" /></details>
       </section>
       <section className="section-space" id="entrega-documentacion"><h2>Documentación y alcance</h2><p>La guía descargable describe instalación, módulos, parámetros, formatos, pruebas y almacenamiento. El PDF adjunto corresponde al informe compilado desde los archivos fuente LaTeX del repositorio.</p><ul className="evidence-list"><li>Local: FastAPI sirve la web compilada, todos los algoritmos y los resultados del perfil de memoria con tracemalloc.</li><li>Pages sin API: snapshots y mediciones guardadas. No produce nuevos benchmarks ni datos de proveedores.</li><li>Alcance académico: las mediciones técnicas y la bitácora Git complementan, pero no sustituyen, la sustentación individual ni las actas del equipo.</li></ul></section>
-      <section className="section-space" id="entrega-bitacora"><h2>Bitácora de aportes en GitHub (4 Ramas)</h2>
-        <p>Aportes y commits estructurados en las 4 ramas oficiales de trabajo del equipo. La rama «ramaFRANKI» integra el núcleo algorítmico, la plataforma fullstack, las condiciones dinámicas y el informe general.</p>
+      <section className="section-space" id="entrega-bitacora"><h2>Bitácora de aportes en GitHub (4 ramas)</h2>
+        <p>Aportes y commits registrados en las cuatro ramas de trabajo del equipo. La rama «ramaFRANKI» integra el núcleo algorítmico, la plataforma fullstack, las condiciones dinámicas y el informe general.</p>
 
         <div className="four-parts-grid">
           <div className="part-card part-leader">
@@ -110,7 +110,7 @@ export default function EvidencePage({ onMethod }: { onMethod: () => void }) {
           <div className="part-card">
             <div className="part-badge">Parte 3 · Heap 4-ario</div>
             <h4>ramaYeni · Yeni Porroa</h4>
-            <p>Montículo 4-ario indexado (D-ary Heap, d=4), análisis de localidad de caché L1/L2/L3 y matriz de selección de colas.</p>
+            <p>Montículo 4-ario indexado (D-ary Heap, d=4), modelado de cotas de peor caso, pruebas de aridad de <code>DAryHeap</code> y matriz de selección de colas.</p>
           </div>
           <div className="part-card">
             <div className="part-badge">Parte 4 · Fibonacci & Benchmark</div>

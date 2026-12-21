@@ -26,6 +26,8 @@ class AnalysisRepository extends ChangeNotifier {
   String _profile = 'sparse';
   BenchmarkResponse? _canonicalBenchmark;
   bool _benchmarkFromOfflineBundle = false;
+  bool _benchmarkIsOfflineError = false;
+  String? _benchmarkFallbackNotice;
   Map<String, dynamic>? _rawCanonicalJson;
   BenchmarkSeries? _pilotSparse;
   BenchmarkSeries? _pilotDense;
@@ -46,6 +48,8 @@ class AnalysisRepository extends ChangeNotifier {
   String get profile => _profile;
   BenchmarkResponse? get canonicalBenchmark => _canonicalBenchmark;
   bool get benchmarkFromOfflineBundle => _benchmarkFromOfflineBundle;
+  bool get benchmarkIsOfflineError => _benchmarkIsOfflineError;
+  String? get benchmarkFallbackNotice => _benchmarkFallbackNotice;
   Map<String, dynamic>? get rawCanonicalJson => _rawCanonicalJson;
   BenchmarkSeries? get pilotSeries =>
       _profile == 'sparse' ? _pilotSparse : _pilotDense;
@@ -93,6 +97,8 @@ class AnalysisRepository extends ChangeNotifier {
       _rawCanonicalJson = results[0];
       _canonicalBenchmark = BenchmarkResponse.fromJson(results[0]);
       _benchmarkFromOfflineBundle = false;
+      _benchmarkIsOfflineError = false;
+      _benchmarkFallbackNotice = null;
       _applyPilotMap(results[1]);
       await _loadMemoryProfile();
       _loadingBenchmark = false;
@@ -101,10 +107,13 @@ class AnalysisRepository extends ChangeNotifier {
       if (!_benchGuard.isCurrent(token)) return;
       final loadedOffline = await _loadBundledOffline(targetProfile);
       _loadingBenchmark = false;
+      _benchmarkIsOfflineError = err.isNetworkRelated;
       if (loadedOffline) {
         _benchmarkFromOfflineBundle = true;
+        _benchmarkFallbackNotice = err.message;
         _benchmarkError = null;
       } else {
+        _benchmarkFallbackNotice = null;
         _benchmarkError = err.message;
       }
       notifyListeners();

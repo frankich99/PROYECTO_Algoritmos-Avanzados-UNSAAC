@@ -3,9 +3,9 @@
 
 \subsection*{Anexo A: Manual de instalación y configuración}
 \label{anexo:instalacion}
-Los resultados guardados se obtuvieron con Python 3.12.8 en Windows 11. Todos los \textit{snapshots} de red OSM, clima y benchmarks están versionados en el repositorio, por lo que las pruebas y la demostración local funcionan sin conexión externa ni credenciales.
+Los resultados versionados se obtuvieron con Python 3.12.8 en Windows 11. Como los \textit{snapshots} OSM, clima y benchmarks residen en el repositorio, pruebas y demo local corren sin red externa ni claves.
 
-\noindent\textbf{1. Núcleo Python y entorno virtual (\path{.venv}).} Requisitos: Python 3.10 o superior y Git. Desde la raíz del repositorio:
+\noindent\textbf{1. Python (\path{.venv}).} Requisitos: Python 3.10+ y Git.
 \begin{lstlisting}[language=bash, caption={Clonación, entorno virtual e instalación de dependencias Python}]
 git clone https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC.git
 cd PROYECTO_Algoritmos-Avanzados-UNSAAC
@@ -13,59 +13,41 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r python/requirements.txt
 \end{lstlisting}
-El archivo \path{python/requirements.txt} instala \texttt{pytest}, \texttt{networkx}, \texttt{osmnx}, \texttt{fastapi}, \texttt{uvicorn}, \texttt{httpx}, \texttt{pandas}, \texttt{matplotlib} y \texttt{seaborn}. Para despliegue mínimo de la API sin herramientas científicas se utiliza \path{python/requirements-runtime.txt}.
+\path{python/requirements.txt} incluye \texttt{pytest}, \texttt{networkx}, \texttt{osmnx}, \texttt{fastapi}, \texttt{uvicorn}, \texttt{httpx}, \texttt{pandas}, \texttt{matplotlib} y \texttt{seaborn}; para despliegue mínimo de API se usa \path{python/requirements-runtime.txt}.
 
-\noindent\textbf{2. Cliente Web (React + TypeScript + Vite).} Requisitos: Node.js 22+ y \texttt{npm}. Desde la raíz:
+\noindent\textbf{2. Cliente Web (React + TypeScript + Vite).} Requisitos: Node.js 22+ y \texttt{npm}. El paquete \path{web/dist/} se sirve automáticamente desde \path{python/web_api.py}.
 \begin{lstlisting}[language=bash, caption={Instalación limpia, pruebas Vitest y compilación de producción Web}]
-cd web
-npm ci
-npm test
-npm run build
-cd ..
+cd web; npm ci; npm test; npm run build; cd ..
 \end{lstlisting}
-La compilación genera el paquete estático en \path{web/dist/}, servido de forma automática por \path{python/web_api.py} cuando el directorio existe.
 
-\noindent\textbf{3. Aplicación Móvil Flutter e instaladores APK (\path{mobile/} y \path{apk-mobile/}).} Para pruebas directas en un teléfono Android sin compilar, se proporcionan dos instaladores firmados listos para instalar: \path{apk-mobile/rutas_cusco_pro_v1.2_arm64.apk} (dispositivos ARM64 recientes) y \path{apk-mobile/rutas_cusco_pro_v1.2_universal.apk} (compatibilidad general). Si se desea compilar desde código fuente (requiere Flutter 3.47+, Dart 3.13+ y Android SDK):
+\noindent\textbf{3. App Móvil Flutter (\path{mobile/}, \texttt{1.2.0+2}) e instaladores APK (\path{apk-mobile/}).} Existen dos APKs firmados en \path{apk-mobile/} (\path{rutas_cusco_pro_v1.2_arm64.apk} y \path{rutas_cusco_pro_v1.2_universal.apk}) generados en \texttt{f2edc40}; para recompilar con los assets actuales (requiere Flutter 3.47+, Dart 3.13+ y Android SDK):
 \begin{lstlisting}[language=bash, caption={Verificación y compilación opcional del cliente móvil Flutter}]
-cd mobile
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --release
-cd ..
+cd mobile; flutter pub get; flutter analyze; flutter test; flutter build apk --release; cd ..
 \end{lstlisting}
 
-\noindent\textbf{4. Despliegue unificado con Docker.} El archivo \path{Dockerfile} compila el frontend en una etapa \texttt{node:22-alpine} y empaqueta la API FastAPI sobre \texttt{python:3.12-slim} con usuario no privilegiado (\texttt{appuser}):
+\noindent\textbf{4. Docker y variables de entorno opcionales.} \path{Dockerfile} compila el frontend en \texttt{node:22-alpine} y sirve FastAPI en \texttt{python:3.12-slim} con usuario \texttt{appuser} en \url{http://127.0.0.1:8000} (Swagger en \path{/docs}):
 \begin{lstlisting}[language=bash, caption={Construcción y ejecución del contenedor Docker unificado}]
 docker build -t rutas-cusco .
 docker run --rm -p 8000:8000 rutas-cusco
 \end{lstlisting}
-Con el contenedor activo, la interfaz web y la documentación Swagger quedan disponibles en \url{http://127.0.0.1:8000} y \url{http://127.0.0.1:8000/docs}.
-
-\noindent\textbf{5. Configuración opcional de \path{python/.env} y variables de entorno.} No existen claves embebidas en el código fuente. Para consultas en vivo a proveedores con cuota o personalización del servidor, se crea \path{python/.env} (excluido en \path{.gitignore}) o se exportan variables de entorno:
-\begin{lstlisting}[language=bash, caption={Variables de entorno opcionales para servicios externos y despliegue}]
-$env:OPENWEATHERMAP_API_KEY = "SU_CLAVE_PROPIA"
-$env:TOMTOM_API_KEY = "SU_CLAVE_PROPIA"
-$env:RUTAS_CORS_ORIGINS = "http://127.0.0.1:5173"
-\end{lstlisting}
-Open-Meteo no requiere clave. La compilación del informe en PDF requiere una distribución LaTeX con \texttt{pdflatex} y \texttt{biber}.
+No hay claves embebidas. Para proveedores con cuota en vivo, cree \path{python/.env} (ignorado por Git) o exporte \texttt{OPENWEATHERMAP\_API\_KEY}, \texttt{TOMTOM\_API\_KEY} y \texttt{RUTAS\_CORS\_ORIGINS} (Open-Meteo no requiere clave). El PDF requiere \texttt{pdflatex} y \texttt{biber}.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.3}{10.2}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3.5pt}
+    \fontsize{7.9}{9.5}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Solución rápida de problemas comunes durante la instalación y arranque}
     \label{tab:troubleshooting_instalacion}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Síntoma} & \textbf{Causa probable} & \textbf{Acción correctiva} \\
         \midrule
-        PowerShell bloquea \path{Activate.ps1} & Política de ejecución restringida en Windows. & Invocar directamente \path{.venv/Scripts/python.exe} sin activar el script o ajustar \texttt{Set-ExecutionPolicy -Scope CurrentUser RemoteSigned}. \\
-        Puerto 8000 ocupado al iniciar FastAPI & Otro servicio local escucha en el puerto 8000. & Ejecutar \path{iniciar_local.bat} (selecciona el primer puerto libre desde 8000) o pasar \texttt{-{}-port 8001} a \texttt{uvicorn}. \\
-        Fallo en \texttt{npm ci} o \texttt{npm run build} & Versión de Node.js inferior a 22 o caché corrupta. & Verificar \texttt{node -v} ($\ge 22$), eliminar \path{web/node_modules} y repetir \texttt{npm ci}. \\
-        HTTP 422 en clima o tráfico en vivo & Falta clave en \path{python/.env} o la instancia usa pesos abstractos. & Usar proveedor \texttt{open-meteo}, activar modo \textit{snapshot} o configurar \path{OPENWEATHERMAP_API_KEY} / \path{TOMTOM_API_KEY}. \\
-        Android bloquea instalación del APK & Restricción de orígenes desconocidos o arquitectura incompatible. & Habilitar instalación desde el gestor de archivos y usar \path{rutas_cusco_pro_v1.2_universal.apk} si \texttt{arm64} no coincide. \\
+        PowerShell bloquea \path{Activate.ps1} & Política de ejecución restringida en Windows. & Usar \path{.venv/Scripts/python.exe} directo o ajustar \texttt{Set-ExecutionPolicy -Scope CurrentUser RemoteSigned}. \\
+        Puerto 8000 ocupado & Otro servicio escucha en el puerto 8000. & Iniciar con \path{iniciar_local.bat} (elige puerto libre desde 8000) o pasar \texttt{-{}-port 8001} a \texttt{uvicorn}. \\
+        Fallo en \texttt{npm ci}/\texttt{build} & Node.js menor a 22 o caché dañada. & Comprobar \texttt{node -v} ($\ge 22$), borrar \path{web/node_modules} y repetir \texttt{npm ci}. \\
+        HTTP 422 en clima/tráfico & Sin clave en \path{python/.env} o pesos abstractos. & Elegir \texttt{open-meteo}, usar \textit{snapshot} o definir \texttt{OPENWEATHERMAP\_API\_KEY} / \texttt{TOMTOM\_API\_KEY}. \\
+        Android bloquea el APK & Orígenes desconocidos o arquitectura incompatible. & Habilitar instalación local y probar \path{rutas_cusco_pro_v1.2_universal.apk}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -73,16 +55,9 @@ Open-Meteo no requiere clave. La compilación del informe en PDF requiere una di
 \subsection*{Anexo B: Manual de uso, demostración extremo a extremo y reproducción}
 \label{anexo:uso}
 
-\noindent\textbf{1. Formatos de entrada admitidos, límites y códigos de estado.} El módulo \path{python/src/io/graph_io.py} unifica cuatro formatos para todas las colas y $A^*$:
-\begin{itemize}
-    \item \textbf{JSON vial:} objetos \texttt{nodes} y \texttt{edges} con \texttt{length\_m}, \texttt{street\_type}, \texttt{gradient\_pct} y opcionalmente \texttt{travel\_time\_sec}; admite \texttt{-{}-metric time} o \texttt{distance}.
-    \item \textbf{JSON genérico:} \texttt{nodes} (cadenas, enteros u objetos con \texttt{id}, \texttt{name}, \texttt{x}/\texttt{y} o \texttt{lon}/\texttt{lat}) y \texttt{edges} como objetos con \texttt{origin}/\texttt{destination}/\texttt{weight} o tripletas \texttt{[u, v, w]}.
-    \item \textbf{Texto y CSV (\path{.txt}, \path{.csv}):} una arista \texttt{u v w} o \texttt{u,v,w} por línea, comentarios \texttt{\#}, directivas \texttt{directed}, \texttt{undirected}, \texttt{source X} y \texttt{node X}.
-    \item \textbf{En línea y tablas de referencia:} parámetro \texttt{-{}-inline "A B 4; B C 2"} en la CLI, además de las tablas legibles con separador \texttt{|} en \path{instancias_pruebas/nodos_aristas/}.
-\end{itemize}
-La CLI devuelve código \textbf{\texttt{0}} ante ejecución y verificación correctas, \textbf{\texttt{1}} si falla el certificado de optimalidad o la equivalencia entre métodos, y \textbf{\texttt{2}} ante cualquier entrada inválida (archivo ausente, JSON roto, peso negativo o no finito, ciclo negativo, origen o destino inexistente). En FastAPI, el endpoint \path{/api/v1/catalog} expone los límites vigentes (\texttt{MAX\_NODES = 5000}, \texttt{MAX\_EDGES = 30000}, \texttt{MAX\_PAYLOAD\_BYTES = 2 MB}, generador de \texttt{2..500} nodos o cuadrícula \texttt{1..30}, y experimentos de sesión de hasta 4 tamaños en \texttt{[5, 200]} con \texttt{2..10} corridas); toda entrada fuera de dominio responde \textbf{HTTP 422} y las rutas inexistentes bajo \path{/api/*} responden \textbf{HTTP 404}.
+\noindent\textbf{1. Entradas, límites y códigos de estado.} \path{python/src/io/graph_io.py} acepta cuatro formatos: JSON vial (\texttt{nodes}/\texttt{edges} con \texttt{length\_m}, \texttt{street\_type}, \texttt{gradient\_pct} y \texttt{travel\_time\_sec}; \texttt{-{}-metric time|distance}), JSON genérico (\texttt{origin}/\texttt{destination}/\texttt{weight} o tripletas \texttt{[u,v,w]}), texto/CSV (\path{.txt}/\path{.csv} con \texttt{\#}, \texttt{directed}, \texttt{undirected}, \texttt{source X}, \texttt{node X}) e inline (\texttt{-{}-inline "A B 4; B C 2"}), además de las tablas \texttt{|} en \path{instancias_pruebas/nodos_aristas/}. La CLI devuelve \texttt{0} (OK), \texttt{1} (fallo de certificado o equivalencia) o \texttt{2} (entrada inválida: peso negativo/no finito, ciclo negativo o nodo ausente). FastAPI expone en \path{/api/v1/catalog} sus límites (\texttt{MAX\_NODES=5000}, \texttt{MAX\_EDGES=30000}, \texttt{MAX\_PAYLOAD\_BYTES=2 MB}, generador \texttt{2..500} o cuadrícula \texttt{1..30}, experimentos \texttt{5..200} nodos con \texttt{2..10} corridas); errores de dominio devuelven HTTP 422 y rutas desconocidas bajo \path{/api/*}, HTTP 404.
 
-\noindent\textbf{2. Referencia rápida de la CLI.} Desde el directorio \path{python/}:
+\noindent\textbf{2. CLI (\path{python/}).} Comandos principales:
 \begin{lstlisting}[language=bash, caption={Comandos disponibles en la interfaz de línea de comandos}]
 ..\.venv\Scripts\python.exe main.py list
 ..\.venv\Scripts\python.exe main.py validate -i data/instances/cusco_centro.json
@@ -96,198 +71,200 @@ La CLI devuelve código \textbf{\texttt{0}} ante ejecución y verificación corr
 ..\.venv\Scripts\python.exe main.py menu
 \end{lstlisting}
 
-\noindent\textbf{3. Vistas Web, endpoints FastAPI clave y aplicación Móvil.} En Windows se inicia backend y frontend con \path{iniciar_local.bat} (o manualmente con \texttt{uvicorn web\_api:app -{}-app-dir python -{}-port 8000} y \texttt{cd web; npm run dev}). La interfaz React dispone de ocho vistas: \textit{Rutas}, \textit{Instancias}, \textit{Comparar} (banco canónico, piloto y perfil espacial \texttt{tracemalloc}), \textit{Experimentos}, \textit{Cobertura Cusco}, \textit{Evidencias}, \textit{Datos y método} (tabla modelo-código) y \textit{Acerca de}. La Tabla~\ref{tab:endpoints_api} resume los endpoints REST principales consumidos tanto por la web como por la app móvil Flutter (\path{mobile/}, desplegada contra \url{https://rutas-cusco-unsaac.onrender.com}), que además persiste borradores, rutas y experimentos en SQLite local (\path{rutas_cusco_local.db}) e incluye 16 ejemplos offline.
+\noindent\textbf{3. Web, API REST y Móvil.} \path{iniciar_local.bat} levanta backend y frontend en Windows (o manualmente \texttt{uvicorn web\_api:app -{}-app-dir python -{}-port 8000} y \texttt{npm run dev} en \path{web/}). React ofrece ocho vistas (\textit{Rutas}, \textit{Instancias}, \textit{Comparar}, \textit{Experimentos}, \textit{Cobertura Cusco}, \textit{Evidencias}, \textit{Datos y método}, \textit{Acerca de}). La app Flutter (\texttt{1.2.0+2}) consume la API desplegada en \url{https://rutas-cusco-unsaac.onrender.com}, incluye 16 ejemplos offline y persiste historial en \path{rutas_cusco_local.db}.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.3}{10.2}\selectfont
-    \renewcommand{\arraystretch}{1.11}
-    \setlength{\tabcolsep}{3.5pt}
+    \fontsize{7.9}{9.5}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Endpoints principales del contrato REST en \texttt{python/web\_api.py} (v1.5.0)}
     \label{tab:endpoints_api}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{4.7cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.15cm} >{\raggedright\arraybackslash}p{4.8cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Método} & \textbf{Ruta} & \textbf{Función y contrato} \\
         \midrule
-        GET & \path{/api/v1/health}, \path{/api/v1/version}, \path{/api/v1/catalog} & Estado de servicio, versiones y catálogo de redes, colas y límites operativos. \\
-        POST & \path{/api/v1/instances/validate}, \path{/api/v1/instances/export} & Validación de grafos (JSON/texto/generados), vista previa y exportación sin recorte. \\
-        POST & \path{/api/v1/routes/solve} & Cálculo punto a punto con Dijkstra o $A^*$, comparación de las 3 colas + $A^*$ y escenario uniforme. \\
-        GET & \path{/api/v1/benchmarks/}\texttt{\{profile\}}, \path{/api/v1/benchmarks/pilot/summary}, \path{/api/v1/benchmarks/memory} & Series del banco canónico (\texttt{sparse}/\texttt{dense}), piloto y perfil espacial \texttt{tracemalloc}. \\
-        POST & \path{/api/v1/experiments}, \path{/api/v1/conditions} & Experimentos reproducibles en vivo (5--200 nodos) y consulta puntual de clima o tráfico. \\
+        GET & \path{/api/v1/health}, \path{/api/v1/version}, \path{/api/v1/catalog} & Estado, versiones y catálogo de redes, colas y límites. \\
+        POST & \path{/api/v1/instances/validate}, \path{/api/v1/instances/export} & Validación de grafos, vista previa y exportación completa. \\
+        POST & \path{/api/v1/routes/solve} & Ruta punto a punto (3 colas + $A^*$) y escenario uniforme. \\
+        GET & \path{/api/v1/benchmarks/}\texttt{\{profile\}}, \path{/api/v1/benchmarks/pilot/summary}, \path{/api/v1/benchmarks/memory} & Banco canónico (\texttt{sparse}/\texttt{dense}), piloto y memoria \texttt{tracemalloc}. \\
+        POST & \path{/api/v1/experiments}, \path{/api/v1/conditions} & Experimentos en vivo (5--200 nodos) y clima/tráfico puntual. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\noindent\textbf{4. Protocolo de demostración extremo a extremo (E2E) en 5 etapas.} La Tabla~\ref{tab:protocolo_e2e} detalla una secuencia verificable en vivo sin depender de red externa, cubriendo validación, generación, poda heurística, verificación multimétodo, plataforma web/móvil y reproducción de reportes.
+\noindent\textbf{4. Protocolo E2E en 5 etapas.} La Tabla~\ref{tab:protocolo_e2e} detalla la verificación sin red externa. En la etapa~2, la consulta OSM de demostración ($1008097623 \to 995446309$) difiere del caso canónico ($30972889 \to 5996728243$, $887 \to 823$ expansiones, $-7.2\%$, $387.197$~s).
 
 \begin{table}[H]
     \centering
-    \fontsize{8.1}{9.9}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3.2pt}
+    \fontsize{7.7}{9.2}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{2.8pt}
     \caption{Protocolo de demostración extremo a extremo en 5 etapas con salidas esperadas}
     \label{tab:protocolo_e2e}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.85cm} >{\raggedright\arraybackslash}p{5.55cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.7cm} >{\raggedright\arraybackslash}p{5.5cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Etapa} & \textbf{Comandos / Acción} & \textbf{Salida esperada y criterio de éxito} \\
+        \textbf{Etapa} & \textbf{Comandos / Acción} & \textbf{Salida esperada y criterio} \\
         \midrule
-        1. Validación & Desde \path{python/}: \texttt{main.py validate -i} \path{data/instances/cusco_centro.json} y \texttt{main.py validate -i} \path{data/instances/invalidas/peso_negativo.txt}. & Imprime \texttt{[OK] Instancia válida:} \path{cusco_centro} (\texttt{|V|=6, |E|=9}) con \texttt{RC=0}; el caso negativo informa \texttt{[ERROR] Entrada inválida: ... peso negativo (-3.0)} con \texttt{RC=2}. \\
-        2. Generación y poda $A^*$ & \texttt{main.py generate -{}-type road-grid -{}-rows 6 -{}-cols 6 -{}-seed 42 -o grid.json}, \texttt{main.py astar -i grid.json} y \texttt{main.py astar -i} \path{data/processed/cusco_osm_drive.json}. & \path{road_grid_6x6_s42} ($|V|=36, |E|=120$) incluye coordenadas 2D, autoelige destino \texttt{5\_5}, activa $A^*$ (\path{scaled_euclidean}) y reduce expansiones de 36 a 33 (8.3\%, costo \texttt{193.68 s}); en OSM ($|V|=891$, IDs enteros) reduce de 245 a 76 (69.0\%, costo \texttt{118.70 s}, \texttt{RC=0}). \\
-        3. Comparación y \texttt{verify} & \texttt{main.py compare -i} \path{data/instances/clrs_24_6.txt} \texttt{-s s -o rep.json} y \texttt{main.py verify -i} \path{data/instances/clrs_24_6.txt} \texttt{-r rep.json}. & Distancias exactas $\langle 0, 5, 7, 8, 9 \rangle$ con veredicto \texttt{EQUIVALENTES}; \texttt{verify} certifica los 4 métodos (\texttt{OK: todos los métodos verificados (4/4).}, \texttt{RC=0}). Alterar una distancia del 2.\textsuperscript{o} método dispara \texttt{[FALLÓ]} y \texttt{RC=1}. \\
-        4. Web/API y Móvil & Ejecutar \path{iniciar_local.bat}, consultar \path{/api/v1/health}, calcular una ruta comparada en la vista \textit{Rutas}, revisar memoria en \textit{Comparar} y abrir el APK de \path{apk-mobile/}. & \path{/api/v1/health} responde \texttt{\{"ok": true\}}, las 3 colas + $A^*$ devuelven costos idénticos en la UI y la app Android guarda el historial en \path{rutas_cusco_local.db}. \\
-        5. Suites y compilación & Ejecutar \texttt{pytest} \path{python/tests} \texttt{-q}, \texttt{npm test} en \path{web/}, \texttt{flutter test} en \path{mobile/}, scripts \path{reproduce_*.py} y \path{./compilar.ps1} en \path{latex/}. & 380 Python + 44 Web + 40 Móvil = \textbf{464 pruebas aprobadas (0 fallos)}, tablas/figuras regeneradas sin alterar datos históricos y PDF compilado limpiamente. \\
+        1. Validación & \texttt{main.py validate -i} \path{data/instances/cusco_centro.json} y \path{data/instances/invalidas/peso_negativo.txt} (desde \path{python/}). & \texttt{[OK] Instancia válida:} \path{cusco_centro} ($|V|=6, |E|=9$, \texttt{RC=0}); negativo reporta \texttt{[ERROR] ... peso negativo (-3.0)} (\texttt{RC=2}). \\
+        2. Generación y $A^*$ & \texttt{main.py generate -{}-type road-grid -{}-rows 6 -{}-cols 6 -{}-seed 42 -o grid.json}; \texttt{main.py astar -i grid.json}; \texttt{main.py astar -i} \path{data/processed/cusco_osm_drive.json}. & \path{road_grid_6x6_s42} ($|V|=36, |E|=120$): destino \texttt{5\_5}, $A^*$ (\path{scaled_euclidean}) baja expansiones $36 \to 33$ ($-8.3\%$, \texttt{193.68 s}). En OSM ($|V|=891$), el par demo \texttt{1008097623 -> 995446309} baja $245 \to 76$ ($-69.0\%$, \texttt{118.70 s}, \texttt{RC=0}). \\
+        3. Comparar y \texttt{verify} & \texttt{main.py compare -i} \path{data/instances/clrs_24_6.txt} \texttt{-s s -o rep.json} y \texttt{main.py verify -i} \path{data/instances/clrs_24_6.txt} \texttt{-r rep.json}. & Distancias $\langle 0, 5, 7, 8, 9 \rangle$ (\texttt{EQUIVALENTES}); \texttt{verify} aprueba 4/4 (\texttt{RC=0}). Alterar una distancia produce \texttt{[FALLÓ]} y \texttt{RC=1}. \\
+        4. Web/API y Móvil & \path{iniciar_local.bat}, consultar \path{/api/v1/health}, comparar en \textit{Rutas}/\textit{Comparar} y abrir APK de \path{apk-mobile/}. & \texttt{\{"ok": true\}}, costos idénticos entre las 3 colas + $A^*$ e historial persistido en \path{rutas_cusco_local.db}. \\
+        5. Suites y PDF & \texttt{pytest} \path{python/tests} \texttt{-q}, suites web/móvil del Anexo~A, scripts \path{reproduce_*.py} y \path{./compilar.ps1} en \path{latex/}. & 380 Python + 44 Web + 40 Móvil = \textbf{464 aprobadas (0 fallos)}, artefactos regenerados y PDF compilado. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\noindent\textbf{5. Reproducción de suites, tablas, figuras e informe.} Desde la raíz del proyecto:
-\begin{lstlisting}[language=bash, caption={Ejecución de suites multiplataforma y regeneración de tablas y figuras}]
+\noindent\textbf{5. Reproducción de pruebas y artefactos.} Desde la raíz (las pruebas web/móvil ya figuran en el Anexo~A):
+\begin{lstlisting}[language=bash, caption={Ejecución de pytest y regeneración de tablas y figuras}]
 .\.venv\Scripts\python.exe -m pytest python/tests -q
-cd web; npm test; npm run build; cd ..
-cd mobile; flutter analyze; flutter test; cd ..
 .\.venv\Scripts\python.exe python/scripts/reproduce_canonical.py --skip-benchmark --skip-applied
 .\.venv\Scripts\python.exe python/scripts/reproduce_pilot.py --plot-only
 .\.venv\Scripts\python.exe python/scripts/reproduce_memory.py --plot-only
 \end{lstlisting}
-Sin \texttt{-{}-plot-only}, \path{python/scripts/reproduce_memory.py} repite el perfilado \texttt{tracemalloc} y regenera \path{memory_benchmark_results.json}, \path{latex/tablas/memoria_colas.tex} y \path{latex/figuras/memoria_colas.png}. Para compilar el informe desde \path{latex/}, se ejecuta \texttt{.\textbackslash compilar.ps1} (flujo \texttt{pdflatex} + \texttt{biber}).
+Omitir \texttt{-{}-plot-only} en \path{reproduce_memory.py} repite \texttt{tracemalloc} y regenera \path{memory_benchmark_results.json}, \path{latex/tablas/memoria_colas.tex} y \path{latex/figuras/memoria_colas.png}. En \path{latex/}, \texttt{.\textbackslash compilar.ps1} ejecuta \texttt{pdflatex} y \texttt{biber}.
 
 \subsection*{Anexo C: Cronología verificable del repositorio}
 \label{anexo:bitacora}
-La Tabla~\ref{tab:bitacora_detallada} reúne hitos históricos comprobables con \texttt{git show -{}-stat} en la rama \texttt{main} hasta el corte \texttt{f2edc40} (14/11/2026), seguidos de los entregables de cierre preparados de manera independiente en las cuatro ramas del equipo (\texttt{ramaFRANKI}, \texttt{ramaYeni}, \texttt{RamaRomario} y \texttt{ramaAldo}). Para no fijar hashes volátiles antes de la fusión final, los hashes de cierre se consultan directamente en \texttt{docs/BITACORA\_GITHUB.md} y mediante \texttt{git log -{}-oneline f2edc40..HEAD}. El registro pedagógico individual y grupal se entrega aparte en hojas Excel externas al repositorio Git.
+La Tabla~\ref{tab:bitacora_detallada} recoge hitos verificables con \texttt{git show -{}-stat} hasta el estado integrado en \texttt{main} (144 commits, base \texttt{8f71bf4} del 14/12/2026). El detalle completo consta en \texttt{docs/BITACORA\_GITHUB.md} y \texttt{git log -{}-oneline f2edc40..8f71bf4}. Los registros pedagógicos se entregan en tres Excel externos al repositorio.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.1}{10.0}\selectfont
-    \renewcommand{\arraystretch}{1.11}
-    \setlength{\tabcolsep}{3.5pt}
-    \caption{Hitos fechados comprobables en Git (\texttt{main} hasta \texttt{f2edc40}) y cierre por rama}
+    \fontsize{7.7}{9.2}\selectfont
+    \renewcommand{\arraystretch}{1.04}
+    \setlength{\tabcolsep}{2.8pt}
+    \caption{Hitos fechados comprobables en Git (\texttt{main} hasta \texttt{8f71bf4}, 144 commits)}
     \label{tab:bitacora_detallada}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.75cm} >{\centering\arraybackslash}p{1.55cm} >{\raggedright\arraybackslash}p{2.05cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.65cm} >{\centering\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Autor en Git} & \textbf{Fecha} & \textbf{Commit / Rama} & \textbf{Cambios verificables en archivos} \\
+        \textbf{Autor en Git} & \textbf{Fecha} & \textbf{Commit(s)} & \textbf{Cambios verificables en archivos} \\
         \midrule
-        Choquenaira, Noe & 02/10/2026 & \texttt{24e526f} & \texttt{dijkstra.py}, \texttt{indexed\_min\_heap.py}, \texttt{cost\_model.py} y primera versión del informe. \\
-        Porroa, Yeni & 04/10/2026 & \texttt{442ea56} & \texttt{d\_ary\_heap.py}, capítulos de fundamentos y evaluación del stack, y tabla comparativa. \\
-        Quispe, Romario & 04/10/2026 & \texttt{221bf21} & \texttt{fibonacci\_heap.py}, \texttt{scalability\_benchmark.py}, resultados preliminares y capítulos 9--10. \\
-        Yaranga, Aldo & 04/10/2026 & \texttt{ee3109d} & \texttt{test\_dijkstra.py}, cuaderno Colab, exportador LaTeX y generación de figuras. \\
+        Choquenaira, Noe & 02/10/2026 & \texttt{24e526f} & \texttt{dijkstra.py}, \texttt{indexed\_min\_heap.py}, \texttt{cost\_model.py} e informe inicial. \\
+        Porroa, Yeni & 04/10/2026 & \texttt{442ea56} & \texttt{d\_ary\_heap.py}, capítulos de fundamentos/stack y tabla comparativa. \\
+        Quispe, Romario & 04/10/2026 & \texttt{221bf21} & \texttt{fibonacci\_heap.py}, \texttt{scalability\_benchmark.py} y capítulos 9--10. \\
+        Yaranga, Aldo & 04/10/2026 & \texttt{ee3109d} & \texttt{test\_dijkstra.py}, Colab, exportador LaTeX y figuras. \\
         \midrule
-        Yaranga, Aldo & 22--23/10 & \texttt{4b080db}, \texttt{82e7dd1} & \texttt{cli.py}, \texttt{graph\_io.py}, \texttt{instance\_generator.py}, \texttt{certificate.py}, instancias inválidas y \texttt{test\_cli.py}. \\
-        Choquenaira, Noe / Grupo 5 & 23--28/10 & \texttt{1abbfb5}, \texttt{80e2593} & \texttt{a\_star.py} (Noe en \texttt{1abbfb5}); \textit{snapshots} OSM y clima, banco canónico (1\,350 tiempos) y caso aplicado (cuenta grupal \texttt{Grupo 5} en \texttt{80e2593}). \\
-        Porroa, Yeni & 23/10/2026 & \texttt{fbb14f8} & Ampliación del capítulo de diseño algorítmico (\texttt{06\_diseno\_algoritmico.tex}). \\
-        Quispe, Romario & 23/10/2026 & \texttt{83ea30a} & Actualización de \texttt{benchmark\_results.json} previa a la consolidación canónica. \\
+        Yaranga, Aldo & 22--23/10 & \texttt{4b080db}, \texttt{82e7dd1} & \texttt{cli.py}, \texttt{graph\_io.py}, \texttt{instance\_generator.py}, \texttt{certificate.py}, \texttt{test\_cli.py}. \\
+        Choquenaira / Grupo 5 & 23--28/10 & \texttt{1abbfb5}, \texttt{80e2593} & \texttt{a\_star.py} (Noe); \textit{snapshots} OSM/clima, \texttt{benchmark\_results.json} (1\,350 muestras) y caso aplicado (\texttt{Grupo 5}). \\
+        Porroa, Yeni & 23/10/2026 & \texttt{fbb14f8} & Ampliación de \texttt{06\_diseno\_algoritmico.tex}. \\
+        Quispe, Romario & 23/10/2026 & \texttt{83ea30a} & Actualización de \texttt{benchmark\_results.json} (60 ins./60 del.). \\
         \midrule
-        Choquenaira, Noe F. / Grupo 5 & 04--10/11 & \texttt{f574216}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602} & Experimento piloto (cuenta \texttt{Grupo 5} en \texttt{f574216}); cargador OSM (\texttt{fe6a950}), API FastAPI (\texttt{afd523a}) y visor MapLibre React (\texttt{570f602}) con autoría individual de Noe. \\
-        Yaranga, Aldo & 08--10/11 & \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70} & Auditoría de hashes y conteo de pruebas (\texttt{5c44a86}), certificado $O(|V|+|E|)$ (\texttt{37c1ce1}), instancias de prueba (\texttt{ecb9283}) y suite Vitest (\texttt{bd9ba70}). \\
-        Quispe, Romario & 10/11/2026 & \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc} & Servicios de clima (\texttt{2a6c6b2}) y tráfico (\texttt{672c20d}), modelo de pendiente (\texttt{c4c0b40}), benchmark canónico de 1\,350 muestras (\texttt{4fe5483}) y paneles web clima/tráfico (\texttt{8e7d2cc}). \\
+        Choquenaira / Grupo 5 & 04--10/11 & \texttt{f574216}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602} & Piloto (\texttt{Grupo 5} en \texttt{f574216}); cargador OSM, FastAPI y visor MapLibre React (Noe). \\
+        Yaranga, Aldo & 08--10/11 & \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70} & Auditoría de hashes, certificado $O(|V|+|E|)$, instancias de prueba y suite Vitest. \\
+        Quispe, Romario & 10/11/2026 & \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc} & Clima, tráfico, pendiente, protocolo benchmark y utilidades \texttt{perf\_counter\_ns} (\texttt{4fe5483}: \texttt{scalability\_benchmark.py}, \texttt{measurement.py}, \texttt{benchmark\_canonico.png}; no toca \texttt{benchmark\_results.json}) y paneles web. \\
+        Choquenaira / Grupo 5 & 12--14/11 & \texttt{3280038}, \texttt{adbaa59}, \texttt{f2edc40} & Docker/Render (\texttt{Grupo 5}); app Flutter (SQLite, 40 pruebas) y APKs en \texttt{apk-mobile/}. \\
         \midrule
-        Choquenaira, Noe F. / Grupo 5 & 12--14/11 & \texttt{3280038}, \texttt{adbaa59}, \texttt{f2edc40} & Despliegue Docker/Render (cuenta \texttt{Grupo 5} en \texttt{3280038}); app móvil Flutter (\texttt{mobile/}, SQLite, 40 pruebas en \texttt{adbaa59}) y APKs en \texttt{apk-mobile/} (\texttt{f2edc40}). \\
-        \midrule
-        Choquenaira, Noe F. & 07/12/2026 & \texttt{ramaFRANKI} & Caché OSM por \texttt{mtime} (\texttt{web\_api.py}, OpenAPI, \texttt{test\_web\_api\_perf.py}), soporte de memoria en Web y Móvil standalone, \texttt{README.md}, CI Node 22 y \texttt{05b\_modelo\_computacional.tex} (Sección 5). \\
-        Porroa, Yeni & 07/12/2026 & \texttt{ramaYeni} & Pruebas especializadas de aridad (\texttt{test\_dary\_specialized.py}), tabla modelo-código en \texttt{ComplexityTable.tsx} y ampliación de fundamentos, stack y especialización en Secciones 2, 3 y 6. \\
-        Quispe, Romario & 07/12/2026 & \texttt{RamaRomario} & Retiro de claves embebidas (\texttt{provider\_keys.py}), perfilado espacial \texttt{tracemalloc} (\texttt{memory\_benchmark.py}, \texttt{test\_memory\_benchmark.py}), formato APA 7 de tablas y Secciones 9--12. \\
-        Yaranga, Aldo & 07/12/2026 & \texttt{ramaAldo} & Subcomando \texttt{validate}, corrección de \texttt{cmd\_astar}, \texttt{verify} multimétodo, validación 9/9 de \path{instancias_pruebas/}, cuaderno Colab, \path{test_model_validation.py}, \path{referencias.bib} y Secciones 4, 8 y 14. \\
+        Choquenaira, Noe F. & 07/12/2026 & \texttt{d096164} (\texttt{ramaFRANKI}) & Merge Avance 8: caché OSM por \texttt{mtime}, OpenAPI, memoria en Web/Móvil, \texttt{README.md}, CI Node 22 y \texttt{05b\_modelo\_computacional.tex}. \\
+        Quispe, Romario (\texttt{RomarioLABS}) & 10/12/2026 & \texttt{2ebc268} (PR \#2 \texttt{RamaRomario}) & Merge Avance 10: \texttt{provider\_keys.py} sin claves embebidas, perfil \texttt{tracemalloc}, tablas APA~7 y Secciones 9--12. \\
+        Yaranga, Aldo (\texttt{aldobaz01}) & 14/12/2026 & \texttt{04cde33} (PR \#3 \texttt{ramaAldo}) & Merge: \texttt{validate}, \texttt{cmd\_astar}, \texttt{verify} multimétodo, 9/9 instancias, Colab, \texttt{test\_model\_validation.py}, \texttt{referencias.bib} y Secciones 4, 8 y 14. \\
+        Porroa, Yeni (\texttt{porroayeni}) & 14/12/2026 & \texttt{baea7e1} (PR \#4 \texttt{ramaYeni}) & Merge: \texttt{test\_dary\_specialized.py}, \texttt{ComplexityTable.tsx} y ampliación de Secciones 2, 3 y 6. \\
+        Choquenaira, Noe F. & 07/12--14/12 & \texttt{8c3af8c} (release, 143 commits) & PDF final compilado, assets Web/Móvil (\texttt{memory\_benchmark\_results.json}) y bundle GitHub Pages. \\
+        Choquenaira, Noe F. & 14/12/2026 & \texttt{8f71bf4} (144.\textsuperscript{o} commit) & Regeneración de \texttt{delivery\_evidence.json} (\texttt{2026-12-14T20:31:45Z}, \texttt{github\_head: null}), \texttt{delivery\_pilot.json} (\texttt{14/12/2026}) y \texttt{BITACORA\_GITHUB.md}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection*{Anexo D: Matriz de trazabilidad dual AG\_C06 y AG\_C07 y síntesis de aprendizaje}
 \label{anexo:trazabilidad}
-La Tabla~\ref{tab:matriz_trazabilidad} vincula los objetivos técnicos (OE1--OE4) y los indicadores de ambos atributos del graduado (\textbf{AG\_C06} y \textbf{AG\_C07}) con las secciones del informe y los artefactos verificables del repositorio. Para que el indicador \textbf{AG-C06.01} también sea verificable dentro de este documento sin depender solo de hojas externas, la Tabla~\ref{tab:bitacora_ag_c0601} resume los hitos de aprendizaje autónomo y sus evidencias técnicas por integrante.
+Las Tablas~\ref{tab:matriz_trazabilidad} y~\ref{tab:bitacora_ag_c0601} vinculan objetivos (OE1--OE4) e indicadores \textbf{AG\_C06}/\textbf{AG\_C07} con secciones y artefactos del repositorio.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.5}{10.4}\selectfont
-    \renewcommand{\arraystretch}{1.13}
+    \fontsize{7.9}{9.5}\selectfont
+    \renewcommand{\arraystretch}{1.06}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Matriz de trazabilidad entre objetivos, atributos AG\_C06/AG\_C07, componentes y evidencias}
     \label{tab:matriz_trazabilidad}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Eje / Criterio} & \textbf{Componente principal} & \textbf{Evidencia verificable en informe y repositorio} \\
         \midrule
-        OE1 / AG-C7.3 & Formulación y modelo formal $G=(V,E,w)$ & Secciones~\ref{sec:formulacion} y~\ref{sec:modelo_computacional}; Tabla~\ref{tab:modelo_codigo} (correspondencia modelo-código); \texttt{graph\_io.py}, \texttt{cost\_model.py}, \texttt{test\_model\_validation.py}. \\
-        OE2 / AG-C7.2 & Colas indexadas (\texttt{Decrease-Key}) y $A^*$ & Secciones~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}; \texttt{src/datastructures/}, \texttt{a\_star.py}; 61 + 15 pruebas de colas y aridades. \\
-        OE3 / AG-C7.1 & Fundamentos, complejidad, pruebas y optimización & Secciones~\ref{sec:fundamentos},~\ref{sec:implementacion} y~\ref{sec:pruebas}; suite multiplataforma Python/Web/Móvil; certificado $O(|V|+|E|)$; caché OSM en \texttt{web\_api.py}; memoria \texttt{tracemalloc}. \\
-        OE4 / AG-C06.03 & Experimentación y discusión técnica & Secciones~\ref{sec:metodologia},~\ref{sec:resultados} y~\ref{sec:discusion}; 1\,350 tiempos, perfil \texttt{tracemalloc} (Tabla~\ref{tab:memoria_colas}), caso OSM y poda $A^*$ (7.2\%). \\
-        AG-C06.01 & Aprendizaje autónomo y continuo & Sección~\ref{sec:fundamentos}; Tabla~\ref{tab:bitacora_ag_c0601}; Anexo~C y \texttt{docs/BITACORA\_GITHUB.md}; complementados por la ficha individual y la bitácora grupal entregadas en Excel externo al repositorio. \\
-        AG-C06.02 & Selección e integración del stack & Sección~\ref{sec:stack}; Tabla~\ref{tab:matriz_multicriterio}; FastAPI v1.5, React/MapLibre, Flutter/SQLite (\texttt{mobile/}), Docker/Render. \\
-        Ficha AG\_C07 & Localización de evidencias por integrante & Hoja externa \texttt{ficha\_tecnica\_AG\_C07.xlsx} (hoja \texttt{Grupo 5}, adjunta en la entrega del curso y no almacenada en la raíz del repositorio Git). \\
+        OE1 / AG-C7.3 & Modelo formal $G=(V,E,w)$ & Secciones~\ref{sec:formulacion} y~\ref{sec:modelo_computacional}; Tabla~\ref{tab:modelo_codigo}; \texttt{graph\_io.py}, \texttt{cost\_model.py}, \texttt{test\_model\_validation.py}. \\
+        OE2 / AG-C7.2 & Colas indexadas y $A^*$ & Secciones~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}; \texttt{src/datastructures/}, \texttt{a\_star.py}; 61 + 15 pruebas. \\
+        OE3 / AG-C7.1 & Fundamentos, pruebas y optimización & Secciones~\ref{sec:fundamentos},~\ref{sec:implementacion} y~\ref{sec:pruebas}; 464 pruebas; certificado $O(|V|+|E|)$; caché OSM; \texttt{tracemalloc}. \\
+        OE4 / AG-C06.03 & Experimentación y discusión & Secciones~\ref{sec:metodologia},~\ref{sec:resultados} y~\ref{sec:discusion}; 1\,350 tiempos, Tabla~\ref{tab:memoria_colas}, OSM y poda $A^*$ (7.2\%). \\
+        AG-C06.01 & Aprendizaje autónomo continuo & Sección~\ref{sec:fundamentos}; Tabla~\ref{tab:bitacora_ag_c0601}; Anexo~C y \texttt{docs/BITACORA\_GITHUB.md}; Excel externos al repositorio. \\
+        AG-C06.02 & Selección e integración del stack & Sección~\ref{sec:stack}; Tabla~\ref{tab:matriz_multicriterio}; FastAPI \texttt{v1.5.0}, React/MapLibre, Flutter \texttt{1.2.0+2}, Docker/Render. \\
+        Ficha AG\_C07 & Evidencias por integrante & \texttt{ficha\_tecnica\_AG\_C07.xlsx} (hoja \texttt{Grupo 5}, adjunta en plataforma externa al repositorio). \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \begin{table}[H]
     \centering
-    \fontsize{8.2}{10.1}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3.5pt}
+    \fontsize{7.7}{9.2}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{2.8pt}
     \caption{Resumen verificable de aprendizaje autónomo por integrante (AG-C06.01)}
     \label{tab:bitacora_ag_c0601}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{5.5cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Integrante (Rama)} & \textbf{Hitos de aprendizaje autónomo aplicados} & \textbf{Evidencias directas en el repositorio} \\
         \midrule
-        Choquenaira, Noe (\texttt{ramaFRANKI}) & Implementación de Dijkstra con cola indexada y $A^*$ con heurística consistente escalada; geoprocesamiento OSMnx con snapping Haversine; arquitectura FastAPI con caché en memoria, React/MapLibre y cliente móvil Flutter/SQLite. & \texttt{dijkstra.py}, \texttt{indexed\_\allowbreak min\_\allowbreak heap.py}, \texttt{a\_star.py}, \texttt{osm\_loader.py}, \texttt{web\_api.py}, \texttt{web/}, \texttt{mobile/}, \texttt{test\_web\_api.py}, \texttt{05b\_\allowbreak modelo\_\allowbreak computacional.tex}; commits \texttt{24e526f}, \texttt{1abbfb5}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602}, \texttt{adbaa59}, \texttt{f2edc40}. \\
-        Porroa, Yeni (\texttt{ramaYeni}) & Especialización del montículo $d$-ario indexado ($d \in \{2,3,4,8,16\}$), compensación entre profundidad $\log_d |V|$ y comparaciones de extracción, y evaluación multicriterio del stack tecnológico. & \texttt{d\_ary\_heap.py}, \texttt{test\_\allowbreak dary\_\allowbreak specialized.py}, \texttt{ComplexityTable.tsx}, Secciones 2, 3 y 6; commits \texttt{442ea56}, \texttt{fbb14f8} y cierre en \texttt{ramaYeni}. \\
-        Quispe, Romario (\texttt{RamaRomario}) & Listas circulares, consolidación y cortes en cascada en \texttt{FibonacciHeap}; modelo de impedancia vial con pendiente e integración de clima/tráfico; diseño experimental con mediana/IQR y perfilado espacial \texttt{tracemalloc}. & \texttt{fibonacci\_heap.py}, \texttt{cost\_model.py}, \texttt{weather.py}, \texttt{traffic.py}, \texttt{provider\_keys.py}, \texttt{scalability\_\allowbreak benchmark.py}, \texttt{memory\_\allowbreak benchmark.py}, \texttt{test\_\allowbreak memory\_\allowbreak benchmark.py}, Secciones 9--12; commits \texttt{221bf21}, \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc} y cierre en \texttt{RamaRomario}. \\
-        Yaranga, Aldo (\texttt{ramaAldo}) & Pruebas automatizadas con patrón AAA y oráculos (Bellman-Ford, NetworkX y trazas manuales); certificador $O(|V|+|E|)$; validación estricta de I/O y CLI; cuaderno Colab y auditoría de trazabilidad Git. & \texttt{cli.py}, \texttt{graph\_io.py}, \texttt{certificate.py}, \texttt{instancias\_\allowbreak pruebas/} (9/9), \texttt{colab/}, \texttt{test\_\allowbreak model\_\allowbreak validation.py}, \texttt{python/tests/}, \texttt{web/tests/}, Secciones 4, 8 y 14; commits \texttt{ee3109d}, \texttt{4b080db}, \texttt{82e7dd1}, \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70} y cierre en \texttt{ramaAldo}. \\
+        Choquenaira, Noe (\texttt{ramaFRANKI}) & Dijkstra con cola indexada y $A^*$ consistente; geoprocesamiento OSMnx/Haversine; API FastAPI cacheada, React/MapLibre y Flutter/SQLite. & \texttt{dijkstra.py}, \texttt{indexed\_\allowbreak min\_\allowbreak heap.py}, \texttt{a\_star.py}, \texttt{osm\_loader.py}, \texttt{web\_api.py}, \texttt{web/}, \texttt{mobile/}, \texttt{05b\_\allowbreak modelo\_\allowbreak computacional.tex}; \texttt{24e526f}, \texttt{1abbfb5}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602}, \texttt{adbaa59}, \texttt{f2edc40}, \texttt{d096164}, \texttt{8c3af8c}, \texttt{8f71bf4}. \\
+        Porroa, Yeni (\texttt{ramaYeni}) & Especialización de \texttt{DAryHeap} ($d \in \{2,3,4,8,16\}$), equilibrio entre altura $\log_d |V|$ y extracción, y evaluación multicriterio del stack. & \texttt{d\_ary\_heap.py}, \texttt{test\_\allowbreak dary\_\allowbreak specialized.py}, \texttt{ComplexityTable.tsx}, Secciones 2, 3 y 6; \texttt{442ea56}, \texttt{fbb14f8}, \texttt{baea7e1}. \\
+        Quispe, Romario (\texttt{RamaRomario}) & Listas circulares y cortes en cascada en \texttt{FibonacciHeap}; modelo de pendiente, clima/tráfico; mediana/IQR, protocolo \texttt{perf\_counter\_ns} y \texttt{tracemalloc}. & \texttt{fibonacci\_heap.py}, \texttt{cost\_model.py}, \texttt{weather.py}, \texttt{traffic.py}, \texttt{provider\_keys.py}, \texttt{scalability\_\allowbreak benchmark.py}, \texttt{measurement.py}, \texttt{memory\_\allowbreak benchmark.py}, Secciones 9--12; \texttt{221bf21}, \texttt{83ea30a}, \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc}, \texttt{2ebc268}. \\
+        Yaranga, Aldo (\texttt{ramaAldo}) & Pruebas AAA y oráculos (Bellman-Ford, NetworkX); certificado $O(|V|+|E|)$; CLI e I/O estrictos; Colab y auditoría Git. & \texttt{cli.py}, \texttt{graph\_io.py}, \texttt{certificate.py}, \texttt{instancias\_\allowbreak pruebas/} (9/9), \texttt{colab/}, \texttt{test\_\allowbreak model\_\allowbreak validation.py}, \texttt{python/tests/}, \texttt{web/tests/}, Secciones 4, 8 y 14; \texttt{ee3109d}, \texttt{4b080db}, \texttt{82e7dd1}, \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70}, \texttt{04cde33}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection*{Anexo E: Distribución de commits y contribuciones por integrante}
 \label{anexo:contribuciones}
-La Tabla~\ref{tab:distribucion_commits} reporta el conteo base verificable con \texttt{git shortlog -sn f2edc40} sobre los 125 commits históricos hasta el corte del 14/11/2026 (\texttt{f2edc40}), separando explícitamente los commits individuales de los 51 commits de integración compartida firmados como \texttt{Grupo 5 - Algoritmos Avanzados}. Con transparencia de auditoría, el historial previo al 14/11/2026 incluyó malas prácticas iniciales de control de versiones (uso de cuenta grupal, 16 commits vacíos del 08/11 y sincronizaciones redundantes del 10--11/11) que se mantuvieron sin reescribir para no alterar hashes ya entregados; todas las contribuciones de cierre posteriores a \texttt{f2edc40} se estandarizaron en cuatro ramas estrictamente disjuntas por responsable con correo institucional individual, verificables en \texttt{docs/BITACORA\_GITHUB.md} y mediante \texttt{git log -{}-stat f2edc40..HEAD}. La Tabla~\ref{tab:contribuciones} resume módulos y evidencias reales por integrante.
+La Tabla~\ref{tab:distribucion_commits} desglosa con \texttt{git shortlog -sn 8f71bf4} las identidades exactas de los \textbf{144 commits} en \texttt{main}. El corte \texttt{8c3af8c} (143 commits) sirvió de base a \path{delivery_evidence.json} (\texttt{2026-12-14T20:31:45Z}, \texttt{github\_head: null}) y \path{delivery_pilot.json} (\texttt{14/12/2026}), registrados en \texttt{8f71bf4} (144.\textsuperscript{o} commit). Por transparencia de auditoría, se conservaron sin reescribir las prácticas previas al 14/11/2026 (51 commits compartidos bajo \texttt{Grupo 5} y 16 commits vacíos del 08/11); las integraciones finales se efectuaron por rama individual y PR (\texttt{d096164}, \texttt{2ebc268}, \texttt{04cde33}, \texttt{baea7e1}).
 
 \begin{table}[H]
     \centering
-    \fontsize{8.5}{10.4}\selectfont
-    \renewcommand{\arraystretch}{1.13}
-    \caption{Distribución verificable de los 125 commits históricos hasta \texttt{f2edc40} y ramas de cierre}
+    \fontsize{7.8}{9.3}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{2.8pt}
+    \caption{Distribución verificable de los 144 commits en \texttt{main} hasta \texttt{8f71bf4} por identidad Git}
     \label{tab:distribucion_commits}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{2.2cm} r >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}p{2.05cm} r >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Autor(es) registrados en Git} & \textbf{Rama asociada} & \textbf{Base} & \textbf{Alcance comprobable y cierre de rama} \\
+        \textbf{Identidades registradas en Git} & \textbf{Rama} & \textbf{Commits} & \textbf{Alcance y merge integrado en \texttt{main}} \\
         \midrule
-        Choquenaira Quispe, Noe Franklin (23 individuales) + \texttt{Grupo 5 - Algoritmos Avanzados} (51 de integración) & \texttt{ramaFRANKI} & 74 & Dijkstra, $A^*$, heap binario, cargador OSM, API FastAPI, React/MapLibre y Flutter/SQLite. Los 74 commits base combinan 23 individuales de Noe y 51 de integración compartida bajo \texttt{Grupo 5}; cierre en \texttt{ramaFRANKI} (caché OSM, memoria en Web/Móvil standalone, \texttt{README.md} y Sección~\ref{sec:modelo_computacional}). \\
-        Yaranga Achahui, Aldo (\texttt{Aldo Yaranga}: 21, \texttt{aldobaz01}: 1) & \texttt{ramaAldo} & 22 & Suite \texttt{pytest} (AAA), certificado $O(|V|+|E|)$, CLI, \path{graph_io.py}, \path{instancias_pruebas/}, Colab y Vitest; cierre en \texttt{ramaAldo} (\texttt{validate}, \texttt{cmd\_astar}, \texttt{verify} multimétodo, coordenadas en cuadrículas, 9/9 instancias, Colab, \path{test_model_validation.py}, \path{referencias.bib} y Secciones~\ref{sec:formulacion},~\ref{sec:pruebas} y~\ref{sec:anexos}). \\
-        Quispe Rimachi, Romario (\texttt{Romario Quispe}) & \texttt{RamaRomario} & 19 & \texttt{FibonacciHeap}, \texttt{CuscoCostModel}, clima/tráfico, benchmark canónico de 1\,350 muestras y paneles web; cierre en \texttt{RamaRomario} (\texttt{provider\_keys.py}, \texttt{memory\_benchmark.py}, \texttt{test\_memory\_benchmark.py}, tablas APA~7 y Secciones~\ref{sec:metodologia}--\ref{sec:conclusiones}). \\
-        Porroa Sivana, Yeni Ruth (\texttt{Yeni Porroa}) & \texttt{ramaYeni} & 10 & Montículo 4-ario (\texttt{DAryHeap}) y secciones iniciales de fundamentos, stack y diseño; cierre en \texttt{ramaYeni} (\texttt{test\_dary\_specialized.py}, \texttt{ComplexityTable.tsx} y ampliación de Secciones~\ref{sec:fundamentos},~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}). \\
+        \texttt{Grupo 5 - Algoritmos Avanzados} (51) + \texttt{Noe Franklin Choquenaira Quispe} (21) + \texttt{Noe Choquenaira} (7) + \texttt{ramaFRANKI} (2) & \texttt{ramaFRANKI} & 81 & Dijkstra, $A^*$, heap binario, OSM, FastAPI \texttt{v1.5.0}, React/MapLibre, Flutter \texttt{1.2.0+2}/SQLite, caché OSM, \texttt{README.md} y Sección~\ref{sec:modelo_computacional}. Merges/cierre: \texttt{d096164}, \texttt{8c3af8c}, \texttt{8f71bf4}. \\
+        \texttt{Aldo Yaranga} (24) + \texttt{aldobaz01} (2) & \texttt{ramaAldo} & 26 & Suite \texttt{pytest} (AAA), certificado $O(|V|+|E|)$, CLI (\texttt{validate}, \texttt{cmd\_astar}, \texttt{verify}), 9/9 instancias, Colab, \texttt{referencias.bib}, Vitest y Secciones~\ref{sec:formulacion},~\ref{sec:pruebas} y~\ref{sec:anexos}. Merge PR~\#3: \texttt{04cde33}. \\
+        \texttt{Romario Quispe} (22) + \texttt{RomarioLABS} (1) & \texttt{RamaRomario} & 23 & \texttt{FibonacciHeap}, \texttt{CuscoCostModel}, clima/tráfico, \texttt{provider\_keys.py}, protocolo benchmark (\texttt{4fe5483}), \texttt{tracemalloc} y Secciones~\ref{sec:metodologia}--\ref{sec:conclusiones}. Merge PR~\#2: \texttt{2ebc268}. \\
+        \texttt{Yeni Porroa} (13) + \texttt{porroayeni} (1) & \texttt{ramaYeni} & 14 & \texttt{DAryHeap}, \texttt{test\_dary\_specialized.py}, \texttt{ComplexityTable.tsx} y ampliación de Secciones~\ref{sec:fundamentos},~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}. Merge PR~\#4: \texttt{baea7e1}. \\
         \midrule
-        \textbf{Total base (\texttt{f2edc40})} & \textbf{4 ramas} & \textbf{125} & Verificable con \texttt{git shortlog -sn f2edc40}; los commits de cierre posteriores figuran en \texttt{docs/BITACORA\_GITHUB.md} y \texttt{git log f2edc40..HEAD}. \\
+        \textbf{Total en \texttt{main} (\texttt{8f71bf4})} & \textbf{4 ramas} & \textbf{144} & 143 commits en \texttt{8c3af8c} + \texttt{8f71bf4} (evidencias); verificable con \texttt{git shortlog -sn 8f71bf4}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \begin{table}[H]
     \centering
-    \fontsize{8.6}{10.5}\selectfont
-    \renewcommand{\arraystretch}{1.14}
+    \fontsize{7.9}{9.4}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Matriz de componentes por integrante y evidencia verificable en el repositorio}
     \label{tab:contribuciones}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Integrante} & \textbf{Componentes principales} & \textbf{Evidencia (commits hasta \texttt{f2edc40}, rama y secciones)} \\
+        \textbf{Integrante} & \textbf{Componentes principales} & \textbf{Evidencia (commits, merges y secciones)} \\
         \midrule
-        Choquenaira, Noe & Dijkstra, \texttt{IndexedMinHeap}, $A^*$, OSM, FastAPI con caché, React/MapLibre, Flutter/SQLite y modelo formal & \texttt{24e526f}, \texttt{1abbfb5}, \texttt{c0c51d7}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602}, \texttt{adbaa59}, \texttt{f2edc40} + cierre \texttt{ramaFRANKI}; Secciones~\ref{sec:modelo_computacional} y~\ref{sec:implementacion}. \\
-        Porroa, Yeni & \texttt{DAryHeap} ($d=4$), pruebas especializadas de aridad, \texttt{ComplexityTable.tsx} y análisis de fundamentos/stack & \texttt{442ea56}, \texttt{fbb14f8} + cierre \texttt{ramaYeni}; \texttt{d\_ary\_heap.py}, \texttt{test\_dary\_specialized.py} y Secciones~\ref{sec:fundamentos},~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}. \\
-        Quispe, Romario & \texttt{FibonacciHeap}, \texttt{CuscoCostModel}, servicios clima/tráfico, benchmark canónico y perfil \texttt{tracemalloc} & \texttt{221bf21}, \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc} + cierre \texttt{RamaRomario}; \texttt{memory\_benchmark.py} y Secciones~\ref{sec:metodologia}--\ref{sec:discusion}. \\
-        Yaranga, Aldo & Suite AAA, certificado $O(|V|+|E|)$, CLI, validación 9/9 de \path{instancias_pruebas/}, Colab, bibliografía y auditoría Git & \texttt{ee3109d}, \texttt{4b080db}, \texttt{82e7dd1}, \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70} + cierre \texttt{ramaAldo}; \path{python/tests/} (380 pruebas) y Secciones~\ref{sec:formulacion},~\ref{sec:pruebas} y~\ref{sec:anexos}. \\
+        Choquenaira, Noe & Dijkstra, \texttt{IndexedMinHeap}, $A^*$, OSM, FastAPI con caché, React/MapLibre, Flutter/SQLite y modelo formal & \texttt{24e526f}, \texttt{1abbfb5}, \texttt{c0c51d7}, \texttt{fe6a950}, \texttt{afd523a}, \texttt{570f602}, \texttt{adbaa59}, \texttt{f2edc40}, \texttt{d096164}, \texttt{8c3af8c}, \texttt{8f71bf4}; Secciones~\ref{sec:modelo_computacional} y~\ref{sec:implementacion}. \\
+        Porroa, Yeni & \texttt{DAryHeap} ($d=4$), pruebas de aridad, \texttt{ComplexityTable.tsx} y fundamentos/stack & \texttt{442ea56}, \texttt{fbb14f8}, \texttt{baea7e1}; \texttt{d\_ary\_heap.py}, \texttt{test\_dary\_specialized.py}; Secciones~\ref{sec:fundamentos},~\ref{sec:stack} y~\ref{sec:diseno_algoritmico}. \\
+        Quispe, Romario & \texttt{FibonacciHeap}, \texttt{CuscoCostModel}, clima/tráfico, protocolo benchmark (\texttt{4fe5483}) y perfil \texttt{tracemalloc} & \texttt{221bf21}, \texttt{83ea30a}, \texttt{2a6c6b2}, \texttt{672c20d}, \texttt{c4c0b40}, \texttt{4fe5483}, \texttt{8e7d2cc}, \texttt{2ebc268}; \texttt{memory\_benchmark.py}; Secciones~\ref{sec:metodologia}--\ref{sec:discusion}. \\
+        Yaranga, Aldo & Suite AAA, certificado $O(|V|+|E|)$, CLI, 9/9 de \path{instancias_pruebas/}, Colab, bibliografía y auditoría Git & \texttt{ee3109d}, \texttt{4b080db}, \texttt{82e7dd1}, \texttt{5c44a86}, \texttt{37c1ce1}, \texttt{ecb9283}, \texttt{bd9ba70}, \texttt{04cde33}; \path{python/tests/} (380); Secciones~\ref{sec:formulacion},~\ref{sec:pruebas} y~\ref{sec:anexos}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\noindent\textbf{Guía de defensa individual con evidencia directa en el repositorio.} Para sustentar la evaluación individual de los atributos \textbf{AG\_C07} (C7.1 Fundamentos, C7.2 Especialización y C7.3 Modelamiento) y \textbf{AG\_C06}, la Tabla~\ref{tab:guia_defensa} asocia a cada integrante sus archivos y líneas exactas, su comando \texttt{pytest} reproducible y tres preguntas técnicas verificables en el código.
+\noindent\textbf{Guía de defensa individual (\textbf{AG\_C07} y \textbf{AG\_C06}).} La Tabla~\ref{tab:guia_defensa} asocia archivos, líneas, pruebas \texttt{pytest} y preguntas técnicas verificables en el repositorio.
 
 \begin{table}[H]
     \centering
-    \fontsize{7.8}{9.6}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3pt}
+    \fontsize{7.5}{9.0}\selectfont
+    \renewcommand{\arraystretch}{1.04}
+    \setlength{\tabcolsep}{2.6pt}
     \caption{Guía de defensa individual con archivos, pruebas y preguntas por criterio (AG\_C07 y AG\_C06)}
     \label{tab:guia_defensa}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Integrante} & \textbf{Archivos y líneas clave} & \textbf{Comando \texttt{pytest} individual} & \textbf{Preguntas de defensa (C7.1 / C7.2 / C7.3 + C06)} \\
+        \textbf{Integrante} & \textbf{Archivos y líneas clave} & \textbf{Comando \texttt{pytest}} & \textbf{Preguntas de defensa (C7.1 / C7.2 / C7.3 + C06)} \\
         \midrule
         Choquenaira, Noe (\texttt{ramaFRANKI}) & \path{dijkstra.py} (L38--115), \path{indexed_min_heap.py} (L19--115), \path{a_star.py} (L22--163), \path{web_api.py} (L64--79, L857--937), \path{05b_modelo_computacional.tex}. & \texttt{pytest} \path{python/tests/test_a_star.py} \path{python/tests/test_web_api.py} \path{python/tests/test_web_api_perf.py} \texttt{-q} & \textbf{C7.1:} ¿Por qué el caché OSM en \path{web_api.py} (L64--79) invalida por \path{mtime_ns} y tamaño? \textbf{C7.2:} ¿Cómo asegura \path{admissible_scale} (\path{a_star.py}, L22--36) consistencia sin velocidades reales? \textbf{C7.3 / C06:} ¿Qué precondiciones evitan inconsistencias entre FastAPI, React y Flutter? \\
         Porroa, Yeni (\texttt{ramaYeni}) & \path{d_ary_heap.py} (L20--120), \path{test_dary_specialized.py}, \path{ComplexityTable.tsx}, Secciones 2, 3 y 6. & \texttt{pytest} \path{python/tests/test_dary_specialized.py} \path{python/tests/test_priority_queues.py} \texttt{-q} & \textbf{C7.1:} ¿Por qué \texttt{DAryHeap} reduce comparaciones en \path{_sift_up} (L75--84) y aumenta trabajo en \path{_sift_down} (L86--104)? \textbf{C7.2:} ¿Cómo cambia el compromiso $d\in\{2,3,4,8,16\}$ entre grafos dispersos y densos? \textbf{C7.3 / C06:} ¿Qué criterios multicriterio sustentaron elegir Python/FastAPI y React frente a otras pilas? \\
@@ -297,30 +274,32 @@ La Tabla~\ref{tab:distribucion_commits} reporta el conteo base verificable con \
     \end{tabularx}
 \end{table}
 
-\subsection*{Anexo F: Estado de cierre y elementos pendientes antes de la entrega final}
+\subsection*{Anexo F: Estado de cierre post-merge y pendientes externos}
 \label{anexo:seguimiento}
-El repositorio integra el núcleo Python, las suites automatizadas multiplataforma (380 Python, 44 Web Vitest y 40 Móvil Flutter; 464 pruebas aprobadas), el banco temporal canónico (1\,350 muestras + piloto de 18 y 120 muestras), el perfil espacial empírico con \texttt{tracemalloc}, el modelo computacional formal con correspondencia directa al código, el despliegue en Render y GitHub Pages, la aplicación Android en Flutter (\path{apk-mobile/}) y la documentación consolidada en \path{README.md} y \path{docs/BITACORA_GITHUB.md}. La Tabla~\ref{tab:estado_cierre} separa con claridad las acciones pendientes previas a la entrega definitiva de los elementos explícitamente fuera del alcance del semestre.
+Las cuatro ramas del equipo ya están integradas en \texttt{main} (\texttt{8f71bf4}, 144 commits) junto con las 464 pruebas automatizadas (380 Python, 44 Web, 40 Flutter), el banco canónico (1\,350 muestras), el piloto del 14/12/2026 (\path{delivery_pilot.json}), el perfil \texttt{tracemalloc} y el despliegue web/API (\texttt{v1.5.0}). La Tabla~\ref{tab:estado_cierre} separa lo integrado, los pendientes externos previos a la sustentación y lo excluido del semestre.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.3}{10.2}\selectfont
-    \renewcommand{\arraystretch}{1.13}
-    \setlength{\tabcolsep}{3.5pt}
-    \caption{Elementos pendientes pre-entrega y elementos fuera de alcance del semestre}
+    \fontsize{7.8}{9.3}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{3.0pt}
+    \caption{Estado post-merge (\texttt{8f71bf4}), pendientes externos y elementos fuera de alcance}
     \label{tab:estado_cierre}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Clasificación} & \textbf{Elemento} & \textbf{Detalle operativo y verificación requerida} \\
+        \textbf{Estado} & \textbf{Elemento} & \textbf{Detalle verificable} \\
         \midrule
-        Pendiente pre-entrega & Integración remota de ramas & Subir (\texttt{git push}) las cuatro ramas de cierre (\texttt{ramaFRANKI}, \texttt{ramaYeni}, \texttt{RamaRomario}, \texttt{ramaAldo}, respaldadas en paquetes \path{.bundle}) y aprobar los 4 Pull Requests hacia \texttt{origin/main}. \\
-        Pendiente pre-entrega & Regeneración de evidencias finales & Tras el último merge en \texttt{main}, regenerar \path{python/data/processed/delivery_evidence.json} (y sus espejos web/móvil) con \path{python/scripts/review_delivery.py} usando \texttt{-{}-github-check} para registrar el hash final y las 464 pruebas. \\
-        Pendiente pre-entrega & Verificación en máquina limpia & Repetir en un entorno nuevo la instalación de \path{.venv}, \texttt{npm ci \&\& npm run build}, el protocolo E2E del Anexo~B y la instalación del APK Android. \\
-        Pendiente pre-entrega & Adjuntos externos en plataforma & Subir a la plataforma del curso los tres libros Excel (\path{ficha_tecnica_AG_C07.xlsx}, hoja \texttt{Grupo 5}; \path{bitacora_grupal_proyecto_semestral_2026_II}; \path{ficha_individual_acumulativa_aprendizaje_AvanceI.xlsx}) y la carpeta de exposición. \\
-        Pendiente pre-entrega & Defensa individual presencial & Sustentar de forma individual código, pruebas y criterios AG-C7.1, AG-C7.2, AG-C7.3 y AG-C06 conforme a la Tabla~\ref{tab:guia_defensa}. \\
+        Integrado en \texttt{main} & Fusión de las 4 ramas (PR \#2--\#4) y release & \texttt{d096164} (\texttt{ramaFRANKI}), \texttt{2ebc268} (PR \#2 \texttt{RamaRomario}), \texttt{04cde33} (PR \#3 \texttt{ramaAldo}), \texttt{baea7e1} (PR \#4 \texttt{ramaYeni}) y \texttt{8c3af8c} (PDF, assets Web/Móvil y bundle Pages). \\
+        Integrado en \texttt{main} & Evidencias y piloto regenerados & \texttt{8f71bf4} registra \path{delivery_evidence.json} (\texttt{2026-12-14T20:31:45Z}, base \texttt{8c3af8c}, \texttt{github\_head: null}), \path{delivery_pilot.json} (\texttt{14/12/2026}) y \texttt{BITACORA\_GITHUB.md}. \\
         \midrule
-        Fuera de alcance del semestre & Compilación iOS en macOS & Requiere equipo macOS con Xcode y firma Apple; el entregable móvil se validó y empaquetó en Android (\path{apk-mobile/}). \\
-        Fuera de alcance del semestre & Contadores hardware \texttt{perf} L1/L2/L3 & Requiere instrumentación bare-metal en Linux; la caracterización espacial empírica se cubrió en Python mediante \texttt{tracemalloc}. \\
-        Fuera de alcance del semestre & Aforos de tráfico por tramo & No se levantaron mediciones vehiculares en campo por arista; se emplearon tiempos OSM, modelo horario analítico y consulta puntual opcional de TomTom. \\
+        Pendiente externo & Verificación en clon limpio & Repetir en una máquina limpia \path{.venv}, \texttt{npm ci}, \texttt{npm run build} y el protocolo E2E del Anexo~B (y consultar \texttt{github\_head} en remoto si se solicita). \\
+        Pendiente externo & Recompilar APK móvil (\texttt{1.2.0+2}) & Los binarios en \path{apk-mobile/} provienen de \texttt{f2edc40}; recompilar desde \path{mobile/} para empaquetar los assets recientes de memoria y evidencias. \\
+        Pendiente externo & Adjuntos en plataforma del curso & Subir los tres libros Excel (\path{ficha_tecnica_AG_C07.xlsx}, hoja \texttt{Grupo 5}; \path{bitacora_grupal_proyecto_semestral_2026_II}; \path{ficha_individual_acumulativa_aprendizaje_AvanceI.xlsx}) y la carpeta de exposición. \\
+        Pendiente externo & Defensa oral individual & Sustentar código, pruebas y criterios AG-C7.1, AG-C7.2, AG-C7.3 y AG-C06 según la Tabla~\ref{tab:guia_defensa}. \\
+        \midrule
+        Fuera de alcance & Compilación iOS en macOS & Requiere macOS con Xcode y firma Apple; entrega móvil validada en Android. \\
+        Fuera de alcance & Contadores \texttt{perf} L1/L2/L3 & Requiere instrumentación hardware en Linux; memoria medida en Python con \texttt{tracemalloc}. \\
+        Fuera de alcance & Aforos vehiculares por tramo & Sin levantamiento en campo; se usaron tiempos OSM, modelo horario y consulta opcional TomTom. \\
         \bottomrule
     \end{tabularx}
 \end{table}

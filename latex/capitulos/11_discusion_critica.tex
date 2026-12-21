@@ -2,33 +2,33 @@
 \label{sec:discusion}
 
 \subsection{Contraste entre Teoría, Modelo, Implementación y Resultados}
-De acuerdo con el análisis amortizado de \textcite{fredman1987fibonacci} y el marco de análisis de \textcite{cormen2022introduction}, la cota de Dijkstra con Fibonacci Heap mejora la dependencia respecto de $|E|$ frente a un heap binario:
+Según \textcite{fredman1987fibonacci} y \textcite{cormen2022introduction}, Dijkstra con Fibonacci Heap mejora la dependencia respecto de $|E|$ frente al montículo binario:
 \begin{equation}
     T_{\text{Fib}} = O(|E| + |V| \log |V|) \quad \text{frente a} \quad T_{\text{Bin}} = O((|V| + |E|) \log |V|)
     \label{eq:asintotica_comparativa}
 \end{equation}
-Esa ventaja asintótica cobra peso al crecer la densidad de aristas, pero la notación $O(\cdot)$ oculta factores constantes propios de cada estructura y entorno de ejecución. En las diez escalas sintéticas medidas en Python 3.12, el Fibonacci Heap registró medianas entre 1.05 y 1.59 veces las del binario, en concordancia con la evidencia empírica clásica reportada por \textcite{moret1991}, donde montículos basados en arreglos con menor sobrecarga de punteros superan al Fibonacci Heap en grafos de escala práctica.
+Sin embargo, la notación $O(\cdot)$ oculta constantes propias de la estructura y del intérprete. En las diez escalas sintéticas medidas en Python 3.12, el Fibonacci Heap registró medianas entre 1.05 y 1.59 veces las del binario, en línea con el hallazgo empírico de \textcite{moret1994}: los montículos sobre arreglos superan al Fibonacci Heap en escalas prácticas por su menor sobrecarga de punteros.
 
-Como expone \textcite{tarjan1983data} mediante el método del potencial, el Fibonacci Heap logra \texttt{Decrease-Key} amortizado en $O(1)$ a costa de manipular nodos doblemente enlazados, marcas y consolidaciones diferidas al extraer el mínimo. El perfilado con \texttt{tracemalloc} (Sección~\ref{sec:resultados_memoria}) aporta evidencia directa de ese sobrecosto en Python: asigna 153.7~B/vértice en cola ($1.15\times$ el binario) y hasta 1\,531.3~KiB en el solver con $|V|=5\,000$ ($+30.1\%$ frente a 1\,177.0~KiB del binario). Aunque \texttt{\_\_slots\_\_} limita la huella de cada \texttt{FibNode}, el manejo de ocho referencias por nodo y las listas circulares penalizan el tiempo de pared en CPython.
+Con el método del potencial \parencite{tarjan1983data}, \texttt{Decrease-Key} amortizado en $O(1)$ exige listas doblemente enlazadas, marcas y consolidación diferida. El perfilado con \texttt{tracemalloc} (Sección~\ref{sec:resultados_memoria}) cuantifica ese costo en Python: 153.7~B/vértice en cola aislada ($1.15\times$ como mediana de razones por instancia, exacto $1.154$, frente a $1.16\times$ como cociente de medianas $153.7/132.6$) y 1\,531.3~KiB en el solver con $|V|=5\,000$ ($+30.1\%$ respecto a 1\,177.0~KiB del binario). Aunque \texttt{\_\_slots\_\_} suprime \texttt{\_\_dict\_\_} en \texttt{FibNode}, las cuatro referencias de nodo y cuatro campos por \texttt{FibNode}, junto con las listas circulares, penalizan el tiempo de pared en CPython.
 
-La Tabla~\ref{tab:contraste_escalamiento} contrasta directamente los factores de crecimiento observados entre las escalas extremas de las Tablas~\ref{tab:benchmark_sparse},~\ref{tab:benchmark_dense} y~\ref{tab:memoria_colas} frente a las razones derivadas de las cotas asintóticas de peor caso. En el perfil denso ($|V|=50 \to 800$, $|E|=196 \to 51\,136$), el tiempo empírico crece mucho menos ($64.9\times$ en binario, $66.8\times$ en 4-ario y $58.1\times$ en Fibonacci) que la cota de peor caso ($360.8\times$ para $(|V|+|E|)\log_2|V|$, $234.5\times$ para $(4|V|+|E|)\log_4|V|$ y $123.1\times$ para $|E|+|V|\log_2|V|$): con pesos positivos aleatorios uniformes, solo una fracción sublineal de las aristas dispara efectivamente \texttt{decrease\_key} (en $|V|=800$, únicamente 2\,976 de las 51\,136 aristas, es decir, el 5.8\%), mientras que el resto solo ejecuta una verificación en $O(1)$. Por el contrario, en el perfil disperso ($|V|=100 \to 5\,000$), aunque las comparaciones escalan casi igual que la teoría ($92.1\times$ frente a $92.5\times$ en binario), el tiempo empírico crece $154.5\times$ en binario ($127.2\times$ en 4-ario y $111.0\times$ en Fibonacci) porque al alcanzar 5\,000 vértices domina la sobrecarga por nodo del intérprete CPython y de los diccionarios (\texttt{dist}, \texttt{prev}, \texttt{pos}, \texttt{nodes\_map}). En memoria, el perfil \texttt{tracemalloc} confirma el crecimiento lineal $O(|V|)$ ($44.1\times$--$52.8\times$ en cola aislada y $40.6\times$--$46.9\times$ en el solver para un aumento de $50\times$ en $|V|$), modulado únicamente por el redimensionamiento en potencias de dos de las tablas hash y listas de Python.
+La Tabla~\ref{tab:contraste_escalamiento} contrasta el crecimiento empírico entre los extremos de las Tablas~\ref{tab:benchmark_sparse},~\ref{tab:benchmark_dense} y~\ref{tab:memoria_colas} con las cotas de peor caso. En el perfil denso ($|V|=50 \to 800$, $|E|=196 \to 51\,136$), el tiempo crece mucho menos ($58.1\times$--$66.8\times$) que la cota teórica ($123.1\times$--$360.8\times$) porque, con pesos positivos uniformes, solo 2\,976 decrementos de clave se ejecutan en $|V|=800$: apenas el 5.8\% de las 51\,136 aristas totales y el 11.7\% de los 25\,527.3 intentos de relajación (\texttt{relax\_attempts}); el resto se descarta en $O(1)$. En el perfil disperso ($|V|=100 \to 5\,000$), las comparaciones del binario escalan casi según la teoría ($92.1\times$ vs. $92.5\times$), pero el tiempo sube $154.5\times$ ($127.2\times$ en 4-ario y $111.0\times$ en Fibonacci) debido a la sobrecarga por nodo del intérprete y de los diccionarios (\texttt{dist}, \texttt{prev}, \texttt{pos}, \texttt{nodes\_map}). En memoria, \texttt{tracemalloc} confirma un escalamiento lineal $O(|V|)$ ($44.1\times$--$52.8\times$ en cola y $40.6\times$--$46.9\times$ en solver para $50\times$ vértices), ajustado por el redimensionamiento en potencias de dos de listas y tablas hash.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.3}{10.2}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3.5pt}
+    \fontsize{8.0}{9.6}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Contraste cuantitativo entre escalamiento teórico (peor caso) y empírico en tiempo y memoria}
     \label{tab:contraste_escalamiento}
     \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X l r r r@{}}
         \toprule
         \textbf{Perfil, métrica y cambio de escala} & \textbf{Cola} & \textbf{Mediana inicio $\to$ fin} & \textbf{Empírico} & \textbf{Teórico} \\
         \midrule
-        \multirow{3}{*}{\makecell[l]{Tiempo disperso ($\mu$s)\\$|V|: 100 \to 5\,000$\\$|E|: 400 \to 20\,000$}} & Binary & $1\,648.4 \to 254\,749.2$ & $154.5\times$ & $92.5\times$ \\
+        \multirow{3}{*}{\makecell[l]{Tiempo disperso ($\mu$s)\\$|V|: 100 \to 5\,000$, $|E|: 400 \to 20\,000$}} & Binary & $1\,648.4 \to 254\,749.2$ & $154.5\times$ & $92.5\times$ \\
         & 4-ary & $1\,673.3 \to 212\,803.0$ & $127.2\times$ & $92.5\times$ \\
         & Fibonacci & $2\,574.3 \to 285\,718.4$ & $111.0\times$ & $76.5\times$ \\
         \midrule
-        \multirow{3}{*}{\makecell[l]{Tiempo denso ($\mu$s)\\$|V|: 50 \to 800$\\$|E|: 196 \to 51\,136$}} & Binary & $892.0 \to 57\,923.5$ & $64.9\times$ & $360.8\times$ \\
+        \multirow{3}{*}{\makecell[l]{Tiempo denso ($\mu$s)\\$|V|: 50 \to 800$, $|E|: 196 \to 51\,136$}} & Binary & $892.0 \to 57\,923.5$ & $64.9\times$ & $360.8\times$ \\
         & 4-ary & $872.9 \to 58\,345.2$ & $66.8\times$ & $234.5\times$ \\
         & Fibonacci & $1\,284.4 \to 74\,614.7$ & $58.1\times$ & $123.1\times$ \\
         \midrule
@@ -41,69 +41,45 @@ La Tabla~\ref{tab:contraste_escalamiento} contrasta directamente los factores de
         & Fibonacci & $32.6 \to 1\,531.3$ & $46.9\times$ & $50.0\times$ \\
         \bottomrule
     \end{tabularx}
-    \par\vspace{0.1cm}
-    \raggedright\fontsize{8}{10}\selectfont\textit{Nota.} Las razones teóricas corresponden a $(|V|+|E|)\log_2|V|$ (Binary), $(4|V|+|E|)\log_4|V|$ (4-ary), $|E|+|V|\log_2|V|$ (Fibonacci) y espacio lineal $O(|V|)$. En el perfil denso ($|V|: 50 \to 800$, razón teórica $16.0\times$), la memoria del solver creció $16.1\times$ (Binary), $16.0\times$ (4-ary) y $14.7\times$ (Fibonacci).
+    \par\vspace{0.08cm}
+    \raggedright\fontsize{7.7}{9.3}\selectfont\textit{Nota.} Cotas teóricas: $(|V|+|E|)\log_2|V|$ (Binary), $(4|V|+|E|)\log_4|V|$ (4-ary), $|E|+|V|\log_2|V|$ (Fibonacci) y espacio $O(|V|)$. En denso ($|V|: 50 \to 800$, razón teórica $16.0\times$), la memoria del solver creció $16.1\times$ (Binary), $16.0\times$ (4-ary) y $14.7\times$ (Fibonacci).
 \end{table}
 
-\subsection{Montículo 4-ario: cotas y mediciones}
-El 4-ario obtuvo la menor mediana en 7 de 10 escalas sintéticas. La mediana de las razones 4-ario/binario fue 0.964 en el perfil disperso y 0.954 en el denso. Su menor altura teórica ($\log_4 |V|$ frente a $\log_2 |V|$) reduce el recorrido en \texttt{decrease\_key}, mientras que \texttt{extract\_min} compara hasta cuatro hijos por nivel. En la literatura experimental, \textcite{lamarca1996cache} mostraron que los montículos $d$-arios contiguos suelen beneficiar la localidad espacial y reducir fallos de caché en implementaciones nativas; sin embargo, en nuestro experimento no se midieron contadores físicos de caché y los IQR del binario y el 4-ario se solapan en las diez escalas, por lo que estos datos no bastan para atribuir la diferencia a la caché ni para afirmar una ventaja general del 4-ario en Python.
+\subsection{Montículo 4-ario, Red Real de Cusco y Densidad}
+El montículo 4-ario obtuvo la menor mediana en 7 de las 10 escalas sintéticas (razón mediana 4-ario/binario de 0.964 en disperso y 0.954 en denso). Su altura $\log_4 |V|$ acorta \texttt{decrease\_key}, aunque \texttt{extract\_min} examina hasta cuatro hijos por nivel. Aunque \textcite{lamarca1996cache} atribuyen ventajas de caché a los montículos $d$-arios en código nativo, este estudio no instrumentó contadores físicos y los IQR de binario y 4-ario se solapan en las diez escalas, por lo que no se puede atribuir esa diferencia a la caché ni declarar superioridad general en Python.
 
-\subsection{Desempeño del Montículo Binario en la Red Real de Cusco}
-En la consulta OSM de Cusco (891 intersecciones y 2,139 aristas), el binario registró la menor mediana de cómputo: 15.65 ms, frente a 19.87 ms del 4-ario y 26.09 ms del Fibonacci. Este comportamiento concuerda con los hallazgos experimentales de \textcite{cherkassky1996shortest}, quienes observaron que el rendimiento práctico de los algoritmos de caminos mínimos depende con fuerza de la topología vial y de la distribución real de relajaciones, más que de la cota asintótica del peor caso. Al tratarse de un par origen-destino sobre una sola red urbana, el resultado no implica que el binario gane siempre por debajo de mil vértices; de hecho, el 4-ario obtuvo menor mediana en varias escalas sintéticas menores que mil.
+En la consulta OSM real de Cusco (891 nodos, 2\,139 aristas, 2.40 aristas dirigidas por vértice), el binario logró la menor mediana de cómputo: 15.65~ms frente a 19.87~ms del 4-ario y 26.09~ms del Fibonacci. Ello coincide con \textcite{cherkassky1996shortest}: en redes viales reales pesa más la topología y la distribución efectiva de relajaciones que la cota de peor caso. Como se midió un solo par origen-destino, este resultado no implica que el binario gane bajo mil vértices en general (el 4-ario lo superó en varias escalas sintéticas menores). Asimismo, los decrementos dependen de la instancia: en $|V|=5\,000$ disperso ocurrieron 6\,695 en 10\,415 intentos de relajación (64.3\%), cifra insuficiente por sí sola para explicar las brechas de tiempo entre colas.
 
-\subsection{Influencia de la Densidad del Grafo y Operaciones Decrease-Key}
-En el recorte OSM se registran 2.40 aristas dirigidas por vértice. Para $|V|=5000$ disperso, el banco contabilizó 6,695 decrementos de clave entre 10,415 intentos de relajación (64.3\%). Este recuento depende de la instancia; por sí solo no explica la diferencia de tiempos entre colas.
+\subsection{Poda Heurística \texorpdfstring{$A^*$}{A*} y Sensibilidad Climática}
+En el par canónico OSM, $A^*$ expandió 823 vértices frente a 887 de Dijkstra (7.2\% menos) y mantuvo el costo exacto de 387.197~s. Como su tiempo de ejecución no formó parte del banco de colas, menos expansiones no demuestran por sí solas menor latencia; tampoco se midieron pendientes reales ni accesos peatonales en el \textit{snapshot}.
 
-\subsection{Evaluación de la Poda Espacial con Búsqueda Heurística \texorpdfstring{$A^*$}{A*}}
-En el mismo par OSM, $A^*$ expandió 823 vértices frente a 887 de Dijkstra (7.2\% menos) y devolvió el mismo costo de viaje, 387.197 s. No se midió el tiempo de cómputo de $A^*$ como parte de la comparación de colas; reducir expansiones no demuestra por sí solo una reducción de tiempo. Tampoco se evaluaron pendientes ni pasajes peatonales en el \textit{snapshot} vial.
-
-\subsection{Análisis de Sensibilidad de Factores Ambientales e Invariancia de Ruta}
-La simulación con el factor uniforme $m_{\text{clima}} = 1.0691$ conserva el orden de costos entre caminos:
+Respecto al clima, aplicar el factor uniforme $m_{\text{clima}} = 1.0691$ preserva el orden estricto entre caminos:
 \begin{equation}
     w_{\text{clima}}(e) = m_{\text{clima}} \cdot w(e), \quad \forall e \in E \implies \sum_{e \in P_1} w_{\text{clima}}(e) < \sum_{e \in P_2} w_{\text{clima}}(e) \iff \sum_{e \in P_1} w(e) < \sum_{e \in P_2} w(e)
     \label{eq:invariancia_clima}
 \end{equation}
-El costo calculado pasó de 387.197 s a 413.952 s y la ruta de 17 vértices permaneció igual. Es un escenario uniforme basado en una observación meteorológica guardada, no una medición de tráfico ni una estimación calibrada por tramo.
+El costo subió de 387.197~s a 413.952~s sin alterar la ruta de 17 vértices. El factor refleja una observación meteorológica guardada y no tráfico ni congestión calibrada por tramo.
 
-\subsection{Guía Práctica y Marco de Decisión para Selección de Colas}
-Para esta implementación en Python, las mediciones sugieren lo siguiente:
-\begin{enumerate}
-    \item \textbf{Binario:} Punto de partida sencillo; tuvo la menor mediana en la consulta OSM y en tres escalas sintéticas.
-    \item \textbf{4-ario:} Conviene incluirlo al repetir mediciones en otras redes; registró menor mediana en siete escalas sintéticas, con IQR solapados frente al binario.
-    \item \textbf{Fibonacci:} Conserva el interés por su cota amortizada, aunque no ganó ninguna de las escalas medidas aquí. No extrapolamos este resultado a C++ ni a otros tipos de grafo.
-    \item \textbf{$A^*$:} Permite explorar menos vértices en la consulta OSM evaluada sin cambiar el costo; sus tiempos requieren una medición aparte.
+\subsection{Guía Práctica de Selección de Colas}
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{Binario:} Base recomendada en Python; ganó la consulta OSM y tres escalas sintéticas con menor complejidad de código.
+    \item \textbf{4-ario:} Conviene probarlo junto al binario en cada red objetivo; logró menor mediana en siete escalas sintéticas, con IQR solapados.
+    \item \textbf{Fibonacci:} Conserva valor por su cota amortizada, pero no ganó ninguna escala medida; no se extrapola a C++ ni a otros grafos.
+    \item \textbf{$A^*$:} Reduce expansiones en la consulta OSM evaluada sin alterar el costo; requiere cronometraje dedicado para comparar latencia.
 \end{enumerate}
 
 \subsection{Oportunidades de Optimización Técnica}
 \label{sec:oportunidades_optimizacion}
-El contraste entre modelo, implementación y mediciones permitió ejecutar dos optimizaciones concretas e identificar cuatro mejoras futuras de mayor impacto:
-\begin{enumerate}
-    \item \textbf{Optimizaciones ya aplicadas:} (a) uso de \texttt{\_\_slots\_\_} en \texttt{FibNode} para acotar el costo espacial en Python; y (b) caché en memoria de \textit{snapshots} OSM invalidado por \texttt{mtime}/tamaño en \texttt{python/web\_api.py}, evitando volver a analizar los 2.5~MB de \texttt{cusco\_urbano\_drive.json} en cada solicitud HTTP.
-    \item \textbf{Inserción perezosa en consultas punto a punto:} actualmente \texttt{dijkstra\_solver} preinserta los $|V|$ vértices al iniciar; en consultas con destino fijo (\texttt{target != None}), insertar vértices al descubrirlos reduciría tanto la memoria pico como el costo de inicialización.
-    \item \textbf{Índice espacial para \textit{snapping}:} \texttt{nearest\_node} recorre linealmente todos los vértices ($O(|V|)$); un árbol $k$-d reduciría el ajuste GPS a $O(\log |V|)$ en redes urbanas extensas.
-    \item \textbf{Heurísticas más informadas y compilación nativa:} reemplazar la escala mínima global $\lambda$ de $A^*$ por puntos de referencia (ALT) aumentaría la poda en redes viales, y portar las colas a C++/Cython permitiría aislar la sobrecarga de objetos de Python.
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{Ya aplicadas:} \texttt{\_\_slots\_\_} en \texttt{FibNode} para acotar memoria en Python y caché en memoria de \textit{snapshots} OSM invalidado por \texttt{mtime}/tamaño en \texttt{python/web\_api.py}, evitando releer los 2.5~MB de \texttt{cusco\_urbano\_drive.json} por petición.
+    \item \textbf{Inserción perezosa:} en consultas con destino fijo (\texttt{target != None}), insertar vértices al descubrirlos evitaría preinsertar los $|V|$ nodos en \texttt{dijkstra\_solver}.
+    \item \textbf{Índice espacial para \textit{snapping}:} sustituir el barrido lineal $O(|V|)$ de \texttt{nearest\_node} por un árbol $k$-d bajaría el ajuste GPS a $O(\log |V|)$.
+    \item \textbf{ALT y código nativo:} cambiar la escala global $\lambda$ de $A^*$ por puntos de referencia (ALT) mejoraría la poda, y portar las colas a C++/Cython aislaría el costo de objetos de CPython.
 \end{enumerate}
 
-\subsection{Limitaciones del Estudio, Variables No Controladas y Amenazas a la Validez}
-
-\subsubsection{Limitaciones técnicas y del modelo}
-\begin{itemize}
-    \item \textbf{Hallazgos acotados a CPython:} Todos los tiempos y asignaciones se midieron en Python 3.12.8 sobre un único equipo (AMD Ryzen 5 5600H en Windows 11). Las constantes de ejecución propias del intérprete no permiten trasladar directamente el orden observado a implementaciones nativas en C++ o Rust.
-    \item \textbf{Ausencia de contadores físicos de rendimiento:} Si bien \texttt{tracemalloc} midió el consumo en el heap de Python, no se instrumentaron contadores de hardware (\texttt{perf}/VTune) para registrar fallos reales de caché L1/L2/L3; por ello no se atribuyen diferencias de latencia a la jerarquía de caché sin medición directa.
-    \item \textbf{Alcance del modelo urbano y consulta OSM única:} El caso aplicado OSM evalúa un único par origen-destino sin pendientes topográficas medidas por tramo, y tanto el multiplicador climático ($m_{\text{clima}}$) como la congestión horaria operan como factores uniformes de escenario que requieren calibración posterior mediante aforos vehiculares en Cusco.
-\end{itemize}
-
-\subsubsection{Variables no controladas}
-\begin{itemize}
-    \item \textbf{Planificador y procesos del sistema operativo:} Interrupciones de Windows 11, cambios de contexto y servicios en segundo plano pueden introducir picos de latencia entre muestras consecutivas.
-    \item \textbf{Frecuencia dinámica y comportamiento térmico:} El escalado turbo del Ryzen 5 5600H (3.3--4.2 GHz) y la regulación térmica varían durante el lote de ejecuciones sin bloqueo de frecuencia a nivel de sistema.
-    \item \textbf{Estado interno de memoria y cachés físicas:} La fragmentación del asignador interno de memoria de CPython y el contenido residual de las cachés L1/L2/L3 entre corridas no se reinician ni se monitorizan por hardware.
-\end{itemize}
-
-\subsubsection{Amenazas a la validez}
-\begin{itemize}
-    \item \textbf{Validez interna:} El ruido del planificador de Windows 11 y la variación de frecuencia turbo afectan el reloj de pared pese a los calentamientos, la permutación reproducible del orden de colas y la desactivación del GC por muestra.
-    \item \textbf{Validez externa:} Los resultados están restringidos a CPython 3.12 en un solo equipo y a un único par origen-destino sobre el recorte OSM de Cusco; generalizar hacia compiladores nativos, otras topologías o un muestreo amplio de pares urbanos requiere repetir las corridas.
-    \item \textbf{Validez de constructo:} \texttt{tracemalloc} cuantifica memoria asignada por el intérprete Python y no sustituye contadores físicos \texttt{perf} de fallos de caché L1/L2/L3; de igual modo, el factor climático uniforme mide sensibilidad proporcional y no congestión real diferenciada por calle.
-    \item \textbf{Validez de conclusión:} No se ejecutó una prueba no paramétrica de significación estadística (como Wilcoxon pareado) en las escalas donde los IQR de Binary y 4-ary se solapan; en consecuencia, las diferencias entre medianas se reportan como observaciones empíricas y no como superioridad estadísticamente demostrada.
+\subsection{Limitaciones, Variables No Controladas y Amenazas a la Validez}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Entorno y variables no controladas:} Las corridas se ejecutaron en CPython 3.12.8 sobre Windows 11 (AMD Ryzen 5 5600H, frecuencia turbo 3.3--4.2~GHz sin bloqueo térmico). Interrupciones del planificador del SO, fragmentación del asignador interno y estado residual de las cachés L1/L2/L3 afectan la dispersión pese a calentamientos, orden permutado y GC desactivado por muestra.
+    \item \textbf{Limitaciones de modelo y medición:} El caso OSM evalúa un único par origen-destino sin pendientes medidas por arista; clima y tráfico operan como factores uniformes sin aforos de campo. Además, \texttt{tracemalloc} mide el heap de Python y no reemplaza contadores hardware (\texttt{perf}/VTune) de fallos de caché.
+    \item \textbf{Amenazas a la validez:} \textit{Interna:} ruido del planificador y escalado dinámico de CPU en reloj de pared. \textit{Externa:} resultados acotados a CPython 3.12, un equipo y una sola consulta OSM, no generalizables sin repetir en lenguajes nativos ni múltiples pares urbanos. \textit{Constructo:} \texttt{tracemalloc} no mide caché física y el factor climático no modela congestión diferenciada por calle. \textit{Conclusión:} sin pruebas no paramétricas (por ejemplo, Wilcoxon pareado), las diferencias con IQR solapados entre binario y 4-ario se reportan como tendencias observadas, no como superioridad estadística demostrada.
 \end{itemize}

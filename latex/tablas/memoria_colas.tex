@@ -1,9 +1,9 @@
-\begin{table}[H]
+\begin{table}[htbp]
     \centering
-    \fontsize{8.6}{10.5}\selectfont
-    \renewcommand{\arraystretch}{1.12}
+    \fontsize{8.2}{9.8}\selectfont
+    \renewcommand{\arraystretch}{1.06}
     \setlength{\tabcolsep}{4pt}
-    \caption{Memoria pico medida con \texttt{tracemalloc} por estructura de cola y núcleo de Dijkstra (mediana en KiB y bytes/vértice)}
+    \caption{Memoria pico medida con \texttt{tracemalloc} por cola y núcleo de Dijkstra (mediana en KiB y B/vértice)}
     \label{tab:memoria_colas}
     \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r@{}}
         \toprule
@@ -13,9 +13,9 @@
         \midrule
         Disperso ($|V|=100$) & 12.8 & 28.8 & 12.9 & 29.0 & 15.6 & 32.6 \\
         Disperso ($|V|=500$) & 63.2 & 119.9 & 64.3 & 120.1 & 72.0 & 137.4 \\
-        Disperso ($|V|=1,000$) & 133.1 & 210.2 & 136.1 & 211.2 & 143.3 & 228.2 \\
-        Disperso ($|V|=2,500$) & 328.0 & 544.2 & 336.9 & 544.8 & 344.3 & 599.7 \\
-        Disperso ($|V|=5,000$) & 663.1 & 1177.0 & 681.8 & 1177.1 & 688.0 & 1531.3 \\
+        Disperso ($|V|=1\,000$) & 133.1 & 210.2 & 136.1 & 211.2 & 143.3 & 228.2 \\
+        Disperso ($|V|=2\,500$) & 328.0 & 544.2 & 336.9 & 544.8 & 344.3 & 599.7 \\
+        Disperso ($|V|=5\,000$) & 663.1 & 1\,177.0 & 681.8 & 1\,177.1 & 688.0 & 1\,531.3 \\
         \midrule
         Denso ($|V|=50$) & 6.5 & 12.0 & 6.6 & 12.2 & 7.9 & 14.4 \\
         Denso ($|V|=100$) & 12.6 & 28.7 & 12.7 & 28.9 & 15.4 & 32.5 \\
@@ -25,7 +25,9 @@
         \midrule
         OSM Cusco ($|V|=891$) & 131.1 & 223.2 & 133.8 & 224.6 & 141.0 & 246.7 \\
         \midrule
-        \textbf{Mediana (B/vértice, cola)} & \multicolumn{2}{c}{\textbf{132.6 B/v (1.00$\times$)}} & \multicolumn{2}{c}{\textbf{134.8 B/v (1.02$\times$)}} & \multicolumn{2}{c}{\textbf{153.7 B/v (1.15$\times$)}} \\
+        \textbf{Mediana (B/vértice, cola)} & \multicolumn{2}{c}{\textbf{132.6 B/vértice (1.00$\times$)}} & \multicolumn{2}{c}{\textbf{134.8 B/vértice (1.02$\times$)}} & \multicolumn{2}{c}{\textbf{153.7 B/vértice (1.15$\times$)}} \\
         \bottomrule
     \end{tabularx}
+    \par\vspace{0.08cm}
+    \raggedright\fontsize{7.7}{9.2}\selectfont\textit{Nota.} En la fila final, $1.15\times$ es la mediana de las razones por escala (\texttt{median\_structure\_ratio\_vs\_binary} $=1.154$); el cociente de las medianas globales ($153.7/132.6$) es $1.16\times$.
 \end{table}

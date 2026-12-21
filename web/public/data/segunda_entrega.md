@@ -1,6 +1,8 @@
 # Segunda entrega: guía técnica y evidencias
 
-La web organiza los siete productos requeridos en **Evidencias**. La matriz usa las secciones del informe: implementación (6/7), pruebas (8), integración (7/8), complejidad (6), experimentos (9/10/11), documentación (7/14) y bitácora (14). No es una calificación ni una acreditación de defensa individual.
+La web organiza los siete productos requeridos en **Evidencias**. La matriz usa las secciones del informe: implementación (6/7), pruebas (8), integración (7/8), complejidad (6), experimentos (9/10/11), documentación (7/14) y bitácora (14). No sustituye una calificación ni acredita la defensa individual.
+
+Revisado el 14/12/2026 sobre `origin/main` (`8f71bf4`, 144 commits), con revisión editorial del 20/12/2026 en `ramaFRANKI`. Las cuatro ramas ya fueron integradas en `main`: `d096164` (`ramaFRANKI`), `2ebc268` (PR #2, `RamaRomario`), `04cde33` (PR #3, `ramaAldo`) y `baea7e1` (PR #4, `ramaYeni`), seguidas de `8c3af8c` (release de PDF y assets) y `8f71bf4` (evidencias base). El cliente Android **Rutas Cusco Pro v1.2.0** comparte el mismo contrato API que la web; los APK de `apk-mobile/` se compilaron el 14/11/2026, por lo que no incluyen cambios posteriores de `mobile/assets/` hasta recompilar con Flutter.
 
 ## Instalación y ejecución local
 
@@ -59,13 +61,13 @@ npm run build
 
 `--github-check` consulta una vez el commit remoto vía GitHub, sin claves. Sin ese argumento, el informe marca que no se verificó el remoto. El programa no hace reset, checkout, commit ni push. Si las pruebas fallan, no genera una evidencia de éxito. Los resultados web con jsdom prueban los componentes, no el renderizado WebGL; ese último requiere navegador.
 
-Resultados: XML en `python/test-results/`, JSON Vitest en `web/test-results/`, `delivery_evidence.json` y `delivery_pilot.json` en `python/data/processed/` y copias publicables en `web/public/data/` y `data/`. Una ejecución nueva varía en tiempo; las semillas reproducen grafos, no latencias idénticas. El reporte conserva fecha, entorno y base Git; los cambios sin commit se identifican como locales.
+Resultados: XML en `python/test-results/`, JSON Vitest en `web/test-results/`, `delivery_evidence.json` y `delivery_pilot.json` (120 muestras, 14/12/2026) en `python/data/processed/`, con copias publicables en `web/public/data/`, `data/` y `mobile/assets/docs/` (`delivery_evidence.json`). Una ejecución nueva varía en tiempo; las semillas reproducen grafos, no latencias idénticas. El reporte guarda fecha, entorno y base Git; los cambios sin commit quedan marcados como locales.
 
-## Diseño experimental definitivo y piloto
+## Diseño experimental y piloto
 
 Banco canónico: disperso V = 100, 500, 1000, 2500, 5000; denso V = 50, 100, 200, 400, 800. E ≈ 4V o 0,08V(V−1), respetando los límites de grafo simple del generador. Tres instancias por tamaño, 15 repeticiones por instancia/cola, 2 calentamientos, tres colas: 1350 tiempos. Semilla base 12345; semilla efectiva = base + (10000 si denso) + 31V + índice. Se conservan las semillas efectivas y tiempos crudos.
 
-Piloto de esta revisión: disperso V = 30/100, denso V = 30/60, 2 instancias y 5 repeticiones por cola: 120 tiempos. Comprueba equivalencia contra NetworkX, certificados, reproducción del grafo y orden Q1 ≤ mediana ≤ Q3 antes de publicar. Es distinto del piloto histórico de 18 tiempos y no modifica ninguno de los dos bancos históricos.
+Piloto de revisión (`delivery_pilot.json`, 14/12/2026): disperso V = 30/100, denso V = 30/60, 2 instancias y 5 repeticiones por cola: 120 tiempos. Comprueba equivalencia contra NetworkX, certificados, reproducción del grafo y orden Q1 ≤ mediana ≤ Q3 antes de publicar. No es el piloto histórico de 18 tiempos (04/11/2026) y no modifica ninguno de los dos bancos históricos.
 
 Medición: `perf_counter_ns`, microsegundos, GC desactivado durante cada muestra, orden de colas barajado por semilla. Solo solver con `validate=False`, `build_paths=False` y sin traza. I/O, construcción, validación, oráculos y gráficos quedan fuera. Registrar mediana, Q1/Q3, V/E, semillas, muestras y contadores. Mantener máquina/intérprete, grafo, pesos y origen iguales para las tres colas. Evitar cargas concurrentes. El cronómetro del benchmark no mide caché de hardware ni memoria en paralelo para no distorsionar los tiempos; el pico de memoria asignada se perfila por separado con `tracemalloc` mediante `python/scripts/reproduce_memory.py` (`python/data/processed/memory_benchmark_results.json`), y no se deben atribuir ventajas a caché sin instrumentación específica.
 
@@ -89,11 +91,11 @@ Grafo O(V+E). Validar y calibrar h cuestan O(V+E); la calibración conserva solo
 
 Con E lineal, las extracciones y disminuciones de clave pesan en el costo; al crecer E cuadráticamente dominan las relajaciones y la diferencia amortizada de Fibonacci cobra relevancia asintótica. En instancias pequeñas las constantes pueden dominar. Un ganador por mediana no demuestra significación ni superioridad universal. A* no descarta todas las aristas opuestas a la meta; usa h consistente y puede explorar tanto como Dijkstra. Las cachés no se midieron.
 
-## Correcciones y dificultades pendientes
+## Correcciones y pendientes
 
-- Se corrige el modelo para rechazar NaN/infinito/tipos no numéricos antes de calcular.
-- Se retiran la falsa cobertura «100 %», el 60 % fijo de A* y las explicaciones causales de caché sin medición.
-- Se añaden resultados de pruebas de componentes y referencia exhaustiva con semillas.
-- Se separan resultados reales de respaldos sintéticos: no se fabrican observaciones ni benchmarks en Pages.
-- La bitácora lista hashes reales verificables del repositorio; la fuente actual es `docs/BITACORA_GITHUB.md`.
-- El informe compilado está disponible en `latex/main.pdf` (con copias en `web/public/data/informe_final_unsaac.pdf` y `mobile/assets/docs/informe_final_unsaac.pdf`); este documento no certifica instalación en máquina limpia, aprendizaje individual, actas de reunión, defensa ni recepción formal de la entrega, aspectos que deben verificarse por el equipo y el docente.
+- Validación numérica: el modelo rechaza NaN, infinito y tipos no numéricos antes de calcular.
+- Texto y métricas: se retiraron la afirmación de cobertura «100 %», el 60 % fijo de A* y las explicaciones de caché sin medición.
+- Pruebas de referencia: el repositorio incluye pruebas de componentes y comparación exhaustiva con semillas.
+- Separación de fuentes: los resultados reales y los respaldos sintéticos están separados; Pages no fabrica observaciones ni benchmarks.
+- Bitácora: lista hashes reales verificables del repositorio; la fuente vigente es `docs/BITACORA_GITHUB.md` (144 commits en `8f71bf4`).
+- Informe compilado: disponible en `latex/main.pdf`, con copias en `data/informe_final_unsaac.pdf`, `web/public/data/informe_final_unsaac.pdf` y `mobile/assets/docs/informe_final_unsaac.pdf`. Este archivo no acredita instalación en máquina limpia, carga de los 3 Excel externos en la plataforma, aprendizaje individual, actas de reunión, defensa oral ni recepción formal; esos puntos los verifican el equipo y el docente.

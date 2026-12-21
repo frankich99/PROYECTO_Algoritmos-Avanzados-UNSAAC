@@ -62,6 +62,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(reads, 1);
       expect(find.text(AppConfig.appTitle), findsOneWidget);
+      expect(find.text('Edición v1.2.0 · Cusco'), findsOneWidget);
+      expect(
+        find.text('Docente: Ing. Héctor Eduardo Ugarte Rojas'),
+        findsOneWidget,
+      );
       expect(find.text('Versión 2.7.1'), findsOneWidget);
       expect(find.text('Compilación 42'), findsOneWidget);
       expect(
@@ -163,7 +168,7 @@ void main() {
       await tester.ensureVisible(find.text('Licencias de software'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Algoritmos Avanzados · Semestre 2026-2'),
+        find.text('Algoritmos Avanzados · Semestre 2026-II'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

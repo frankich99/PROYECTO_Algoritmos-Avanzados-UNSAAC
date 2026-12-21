@@ -229,6 +229,7 @@ class InstanceRepository extends ChangeNotifier {
     );
     _localValidationErrors = updated.validateLocally();
     _validationError = null;
+    _lastPreview = null;
     notifyListeners();
   }
 

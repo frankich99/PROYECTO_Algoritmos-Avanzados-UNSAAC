@@ -8,7 +8,7 @@ El endpoint `GET /api/v1/version` expone por separado:
 
 - `version` / `api_version`: versión del servicio y contrato HTTP (`1.5.0`).
 - `data_version`: fecha de corte de los snapshots canónicos (`2026-10-28`).
-- `docs_version`: revisión vigente de documentación y notas metodológicas (`2026-11-06`).
+- `docs_version`: valor expuesto por `GET /api/v1/version` (`2026-11-06`, fijado en `python/web_api.py`). La evidencia de entrega (`delivery_evidence.json`) corresponde al `2026-12-14` y esta copia del contrato móvil se revisó el `2026-12-20`.
 - `generator_version`: versión de los generadores reproducibles en Python (`1.0.0`).
 - `web_build`: disponibilidad del compilado React servido por FastAPI.
 
@@ -37,7 +37,7 @@ El endpoint `GET /api/v1/version` expone por separado:
 | Validar instancia y previsualizar | Instancias / Editor / Grafo | `POST /api/v1/instances/validate` | `test_invalid_graph_rejected`, `test_preview_large_network_keeps_bounded_edges` |
 | Exportar instancia completa sin recorte | Instancias / Biblioteca | `POST /api/v1/instances/export` | `test_export_instance_is_complete_and_reimportable_without_truncation` |
 | Calcular ruta y comparar 4 alternativas | Rutas / Comparar | `POST /api/v1/routes/solve` | `test_manual_example_all_queues_and_edges`, `test_arbitrary_new_instance_and_no_path` |
-| Benchmark canónico (1350) y piloto (18) | Análisis / Comparar | `GET /api/v1/benchmarks/{profile}`, `GET /api/v1/benchmarks/pilot/summary` | `test_benchmark_read_only_and_new_experiment` |
+| Benchmark canónico (1350), piloto histórico (18) y piloto de revisión (120 muestras) | Análisis / Comparar / Referencia | `GET /api/v1/benchmarks/{profile}`, `GET /api/v1/benchmarks/pilot/summary`, `assets/docs/delivery_evidence.json` | `test_benchmark_read_only_and_new_experiment` |
 | Perfil espacial medido (`tracemalloc`) | Análisis / Comparar | `GET /api/v1/benchmarks/memory` | `test_memory_benchmark_protocol_and_api_endpoints`, `test_memory_benchmark_endpoint_returns_200_when_file_exists` |
 | Experimentos de sesión | Análisis / Experimentos | `POST /api/v1/experiments` | `test_contract_versions_limits_and_explicit_openapi_schemas`, `web/tests/experimentInput.test.ts` |
 | Clima y tráfico puntual | Rutas / Cobertura Cusco | `POST /api/v1/conditions` | `test_live_condition_mock_without_network`, `test_server_keys_used_without_browser_key_and_optional_override` |
@@ -51,3 +51,4 @@ El endpoint `GET /api/v1/version` expone por separado:
 5. **Vista previa vs exportación:** `display_edges` de `/instances/validate` puede estar muestreada hasta 3000 aristas (`display_limited: true`). Para guardar, duplicar o compartir una instancia generada o grande, usar siempre `POST /api/v1/instances/export`.
 6. **Semillas entre lenguajes:** una semilla en Dart no equivale al PRNG de Python. Toda generación oficial ocurre en el backend y se guarda junto con `generator`, `generator_version`, `seed` y el grafo completo exportado.
 7. **Errores HTTP:** los errores de validación devuelven HTTP `422` con `detail` en texto o lista de validaciones Pydantic; errores de servidor (`5xx`) o tiempo de espera deben mostrarse separados de «sin camino».
+8. **Conteo de aristas únicas en snapshots OSM:** al colapsar aristas paralelas en grafo simple dirigido (conservando el menor peso por par `(u, v)`), Cusco Centro (1,5 km) tiene `891` nodos y `2,139` aristas dirigidas únicas (`2,148` registros crudos) y Cusco Ampliado (3 km) tiene `1,938` nodos y `4,753` aristas dirigidas únicas (`4,798` registros crudos).

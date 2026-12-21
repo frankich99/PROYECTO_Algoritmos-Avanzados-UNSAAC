@@ -231,7 +231,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                             const SizedBox(height: 4),
                             Text(
                               r.cost == null
-                                  ? '${r.instanceName} · Sin camino dirigido (null)'
+                                  ? '${r.instanceName} · Sin camino dirigido'
                                   : '${r.instanceName} · Costo: ${r.cost!.toStringAsFixed(2)} ${r.unit}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),

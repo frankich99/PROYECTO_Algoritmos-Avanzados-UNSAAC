@@ -20,8 +20,8 @@ export default function ComplexityTable() {
         <tr><th scope="row">Bellman-Ford (referencia)</th><td>O(VE), peor caso</td><td>O(V)</td><td>Pasadas sobre todas las aristas</td></tr>
       </tbody>
     </table></div>
-    <div className="table-scroll"><table><caption>Correspondencia entre el modelo matemático G = (V, E, w) y la implementación (AG-C7.3)</caption>
-      <thead><tr><th>Componente del modelo</th><th>Definición formal</th><th>Implementación verificable</th></tr></thead>
+    <div className="table-scroll"><table><caption>Correspondencia entre modelo formal y código</caption>
+      <thead><tr><th>Componente del modelo</th><th>Definición formal</th><th>Implementación en código</th></tr></thead>
       <tbody>
         <tr><th scope="row">Grafo G = (V, E, w)</th><td>Vértices finitos, aristas dirigidas y pesos w(u, v) ≥ 0</td><td><code>python/src/io/graph_io.py</code> (<code>GraphInstance</code>, <code>validate_graph</code>)</td></tr>
         <tr><th scope="row">Costo vial ilustrativo</th><td>w = (L / v_nom) · (1 + 2.5 max(0, θ)) · Ω_clima · Ω_tráfico</td><td><code>python/src/utils/cost_model.py</code> (<code>CuscoCostModel.calculate_cost</code>)</td></tr>

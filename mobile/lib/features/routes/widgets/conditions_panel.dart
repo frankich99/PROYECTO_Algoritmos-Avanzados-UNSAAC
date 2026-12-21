@@ -172,7 +172,7 @@ class ConditionsPanel extends StatelessWidget {
     return ExpansionTile(
       tilePadding: EdgeInsets.zero,
       title: const Text(
-        '04 / Clima y tráfico (factor uniforme)',
+        'Clima y tráfico (factor uniforme)',
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
       ),
       subtitle: Text(
@@ -518,7 +518,7 @@ class _WeatherReadingCard extends StatelessWidget {
             ),
           ),
           Text(
-            'Grilla proveedor: (${obs.gridPoint.lat.toStringAsFixed(4)}, ${obs.gridPoint.lon.toStringAsFixed(4)}) · Factor climático: ${data.multiplier?.toStringAsFixed(4) ?? '—'}',
+            'Grilla proveedor: (${obs.gridPoint.lat.toStringAsFixed(4)}, ${obs.gridPoint.lon.toStringAsFixed(4)}) · Factor climático: ${data.multiplier?.toStringAsFixed(4) ?? 'Sin dato'}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

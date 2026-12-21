@@ -112,8 +112,10 @@ def main():
         "aldobaz01": "ramaAldo",
         "ramaAldo": "ramaAldo",
         "Yeni Porroa": "ramaYeni",
+        "porroayeni": "ramaYeni",
         "ramaYeni": "ramaYeni",
         "Romario Quispe": "RamaRomario",
+        "RomarioLABS": "RamaRomario",
         "RamaRomario": "RamaRomario",
     }
     for line in git("log", "--format=%H%x1f%aI%x1f%an%x1f%s", "HEAD").splitlines():

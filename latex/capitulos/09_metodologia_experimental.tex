@@ -1,158 +1,103 @@
 \section{Metodología Experimental}
 \label{sec:metodologia}
 
-\subsection{Preguntas de Investigación e Hipótesis de Evaluación}
-El diseño experimental responde a tres interrogantes computacionales centrales:
+\subsection{Preguntas de Investigación e Hipótesis}
+El diseño experimental evalúa tres preguntas:
 \begin{enumerate}
-    \item \textbf{PI1:} ¿Qué estructura de cola de prioridad minimiza el tiempo de pared (\textit{wall-clock time}) en el Algoritmo de Dijkstra sobre redes viales sintéticas dispersas y densas, y cómo evoluciona dicha relación frente al incremento de escala?
-    \item \textbf{PI2:} ¿Se traduce la cota asintótica teórica $O(1)$ amortizada en \texttt{Decrease-Key} del Fibonacci Heap en un menor tiempo real de ejecución en un entorno de software interpretado en Python 3.12?
-    \item \textbf{PI3:} ¿Qué medianas se observan en la consulta OSM, cuántos vértices expande $A^*$ y cómo cambia el costo estimado con un factor climático uniforme?
+    \setlength{\itemsep}{1pt}
+    \item \textbf{PI1:} ¿Qué cola de prioridad minimiza el tiempo de pared (\textit{wall-clock time}) de Dijkstra en redes sintéticas dispersas y densas al crecer la escala?
+    \item \textbf{PI2:} ¿Se traduce la cota amortizada $O(1)$ de \texttt{Decrease-Key} en \texttt{FibonacciHeap} en menor tiempo real en Python 3.12?
+    \item \textbf{PI3:} ¿Qué medianas se observan en la consulta OSM de Cusco, cuántos vértices expande $A^*$ y cómo varía el costo ante un factor climático uniforme?
 \end{enumerate}
 
-\subsubsection{Hipótesis de Trabajo de la Evaluación (H1 a H4)}
+Sobre estas preguntas se plantean cuatro hipótesis de trabajo: \textbf{H1}, en redes dispersas el heap binario y el 4-ario podrían ser más rápidos que Fibonacci (sin haber medido fallos de caché ni asignaciones para atribuir la causa); \textbf{H2}, la diferencia entre 4-ario y binario puede variar con la densidad y la escala (menos niveles teóricos frente a más comparaciones entre hijos al extraer); \textbf{H3}, $A^*$ con heurística euclidiana escalada consistente reducirá expansiones respecto a Dijkstra sin alterar el costo óptimo; y \textbf{H4}, un multiplicador positivo uniforme conserva el conjunto de rutas óptimas (solo se almacenó sensibilidad climática, no congestión por tramo).
+
+\subsection{Diseño Experimental e Instancias Sintéticas}
+El banco canónico evalúa 3 colas $\times$ 2 perfiles $\times$ 5 escalas \textbf{anidadas por perfil} (no es un diseño factorial cruzado, pues cada perfil emplea distintos tamaños $|V|$):
 \begin{itemize}
-    \item \textbf{H1 (Colas en redes dispersas):} En el perfil disperso, el heap binario y el 4-ario podrían registrar menores tiempos que Fibonacci. No se midieron fallos de caché ni asignaciones para atribuirles la diferencia.
-    \item \textbf{H2 (Densidad y ramificación):} La diferencia entre 4-ario y binario puede variar con el número de aristas y la escala. El 4-ario tiene menos niveles teóricos, pero compara más hijos al extraer el mínimo.
-    \item \textbf{H3 (Poda espacial con búsqueda heurística):} El algoritmo $A^*$ con heurística euclidiana escalada consistente reducirá el número de expansiones de vértices respecto a Dijkstra sin alterar el costo óptimo de la ruta.
-    \item \textbf{H4 (Factor uniforme):} Multiplicar por un mismo factor positivo todos los pesos conserva el conjunto de rutas óptimas. Solo se guardó un escenario de sensibilidad climática, no uno de congestión.
+    \setlength{\itemsep}{1pt}
+    \item \textbf{Colas (3):} Min-Heap Binario Indexado, 4-ary Heap ($d=4$) y Fibonacci Heap.
+    \item \textbf{Perfil disperso} ($|E|=4|V|$, parámetro sintético, no medición de Cusco): $|V|\in\{100, 500, 1\,000, 2\,500, 5\,000\}$.
+    \item \textbf{Perfil denso} ($|E|\approx 0.08\,|V|(|V|-1)$, redondeado a entero): $|V|\in\{50, 100, 200, 400, 800\}$.
 \end{itemize}
 
-\subsection{Diseño Factorial e Instancias Experimentales}
-El banco canónico de evaluación implementa un diseño factorial completo $3 \times 2 \times 5$:
-\begin{itemize}
-    \item \textbf{Estructura de cola de prioridad (3 niveles):} Min-Heap Binario Indexado, 4-ary Heap ($d=4$) y Fibonacci Heap.
-    \item \textbf{Perfil de densidad del grafo (2 niveles):}
-    \begin{itemize}
-        \item \textit{Perfil disperso:} $|E| = 4|V|$, parámetro del generador sintético; no es una medición de Cusco.
-        \item \textit{Perfil denso:} $|E| \approx 0.08 \, |V|(|V| - 1)$; el generador redondea la cantidad de aristas a un entero.
-    \end{itemize}
-    \item \textbf{Escala del grafo (5 niveles por perfil):}
-    \begin{itemize}
-        \item Perfil disperso: $|V| \in \{100, 500, 1000, 2500, 5000\}$.
-        \item Perfil denso: $|V| \in \{50, 100, 200, 400, 800\}$.
-    \end{itemize}
-\end{itemize}
-
-Por escala y perfil se generan tres instancias con semillas fijas. Cada cola se mide 15 veces por instancia, después de dos ejecuciones de calentamiento. Las mediciones repiten los mismos grafos y no son réplicas independientes de redes distintas:
+Por escala y perfil se generan tres instancias con semillas fijas y se cronometra cada cola 15 veces por instancia tras dos calentamientos (repeticiones sobre el mismo grafo, no redes independientes):
 \begin{equation}
-    2 \text{ perfiles} \times 5 \text{ escalas} \times 3 \text{ instancias} \times 3 \text{ colas} \times 15 \text{ réplicas} = 1,350 \text{ muestras cronometradas}
+    2 \text{ perfiles} \times 5 \text{ escalas} \times 3 \text{ instancias} \times 3 \text{ colas} \times 15 \text{ réplicas} = 1\,350 \text{ muestras cronometradas}
     \label{eq:muestras}
 \end{equation}
 
-\subsubsection{Generación Determinista de Instancias Sintéticas}
-\texttt{benchmark\_network} garantiza alcance desde el origen mediante una cadena dirigida $N_0 \to N_1 \to \dots \to N_{n-1}$; luego agrega aristas aleatorias hasta completar $|E|$. Los pesos provienen de $[1.0,1000.0]$ y son valores sintéticos \emph{sin unidad física}: no representan metros ni segundos de viaje. Con semilla base 12345 y $j\in\{0,1,2\}$ como índice de instancia:
+El generador \texttt{benchmark\_network} asegura alcanzabilidad con una cadena dirigida $N_0\to\dots\to N_{n-1}$ y añade aristas aleatorias hasta completar $|E|$, con pesos sintéticos adimensionales en $[1.0, 1\,000.0]$. Con semilla base $12\,345$ e índice de instancia $j\in\{0,1,2\}$ (sumando $+10\,000$ en el perfil denso):
 \begin{equation}
     s(n, j) = \begin{cases}
-        12345 + 31n + j, & \text{para perfil disperso}, \\
-        22345 + 31n + j, & \text{para perfil denso}.
+        12\,345 + 31n + j, & \text{perfil disperso}, \\
+        12\,345 + 10\,000 + 31n + j, & \text{perfil denso}.
     \end{cases}
     \label{eq:semillas}
 \end{equation}
 
-\subsection{Variables Experimentales y Métricas de Desempeño}
-\begin{itemize}
-    \item \textbf{Variables independientes:} Estructura de cola, escala de vértices $|V|$, densidad de aristas $|E|$ y tipo de grafo (sintético controlado vs. OpenStreetMap real).
-    \item \textbf{Variables dependientes:}
-    \begin{itemize}
-        \item Tiempo de cómputo con reloj de pared, almacenado en microsegundos ($\mu$s) y expresado en milisegundos (ms) cuando se indica.
-        \item Estadísticos de tendencia central y dispersión: Mediana e Intervalo Intercuartílico (IQR), seleccionados por su robustez frente a distribuciones asimétricas y ruido del sistema operativo.
-        \item Conteo unívoco de primitivas algorítmicas: inserciones (\texttt{Insert}), extracciones (\texttt{Extract-Min}), decrementos efectivos de prioridad (\texttt{Decrease-Key}), intentos totales de relajación y comparaciones de clave ejecutadas.
-        \item Memoria pico asignada en el heap de Python (\texttt{tracemalloc}), reportada en KiB totales y en bytes por vértice (B/v) tanto para la cola aislada como para el núcleo de Dijkstra.
-        \item Calidad y exactitud de la solución: igualdad de costo mínimo y vector de distancias entre las tres colas, coincidencia exacta frente a los oráculos independientes NetworkX (\texttt{single\_source\_dijkstra\_path\_length}) y Bellman-Ford, y validez del certificado de optimalidad $O(|V|+|E|)$ (condiciones de relajación, árbol de predecesores y consistencia de caminos reconstruidos).
-    \end{itemize}
-    \item \textbf{Variables controladas:} Semilla base fija (\texttt{12345}), exactamente el mismo grafo y los mismos pesos para las tres colas en cada instancia y réplica, dos ejecuciones de calentamiento descartadas en el banco sintético (tres en el caso OSM), recolector de basura (\texttt{gc}) desactivado durante cada muestra cronometrada, orden permutado reproducible de evaluación entre colas por instancia, y verificación previa frente a NetworkX y al certificado de optimalidad antes de cronometrar.
-    \item \textbf{Variables no controladas:} Planificador de hilos e interrupciones de Windows 11, frecuencia turbo dinámica (3.3--4.2 GHz) y comportamiento térmico del procesador AMD Ryzen 5 5600H, procesos y servicios en segundo plano del sistema operativo, fragmentación del asignador de memoria de CPython y estado previo de las cachés físicas L1/L2/L3 (no instrumentadas con contadores de hardware).
-\end{itemize}
+\subsection{Variables Experimentales y Métricas}
+Las \textbf{variables independientes} son la estructura de cola, $|V|$, $|E|$ y el tipo de red (sintética vs. OSM real). Las \textbf{variables dependientes} son el tiempo de reloj de pared (guardado en $\mu$s y resumido también en ms mediante mediana e IQR por asimetría), los conteos de primitivas (\texttt{Insert}, \texttt{Extract-Min}, \texttt{Decrease-Key} efectivos, intentos de relajación y comparaciones), la memoria pico del heap Python vía \texttt{tracemalloc} (KiB y B/vértice en cola aislada y núcleo de Dijkstra) y la exactitud (igualdad de distancias entre colas, contraste con NetworkX/Bellman-Ford y certificado $O(|V|+|E|)$). Se \textbf{controlan} la semilla base, el grafo idéntico entre colas, el calentamiento (2 en sintético, 3 en OSM), la desactivación de \texttt{gc} durante cada muestra, la permutación reproducible del orden de colas y la verificación previa. Permanecen \textbf{no controladas} la planificación de Windows 11, la frecuencia turbo (3.3--4.2\,GHz) y térmica del CPU, los procesos en segundo plano, la fragmentación de CPython y el estado de las cachés L1/L2/L3.
 
-\subsection{Entorno Experimental Controlado e Instrumentación de Precisión}
-El banco guardado registra Python y plataforma. La Tabla~\ref{tab:entorno} describe el equipo de trabajo usado; no se midió ni controló la carga del sistema o la jerarquía de caché durante cada ejecución.
+\subsection{Entorno Experimental e Instrumentación}
+La Tabla~\ref{tab:entorno} distingue los metadatos guardados automáticamente en \path{benchmark_results.json} (\texttt{environment}) frente a las especificaciones tomadas del registro del equipo de prueba.
 
-\begin{table}[H]
+\begin{table}[htbp]
     \centering
-    \fontsize{9.5}{11.5}\selectfont
-    \renewcommand{\arraystretch}{1.22}
-    \setlength{\tabcolsep}{10pt}
-    \caption{Especificaciones del entorno experimental de medición}
+    \fontsize{8.5}{10.2}\selectfont
+    \renewcommand{\arraystretch}{1.10}
+    \setlength{\tabcolsep}{7pt}
+    \caption{Especificaciones del entorno experimental y procedencia de cada dato}
     \label{tab:entorno}
-    \begin{tabular}{@{}ll@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.3cm}@{}}
         \toprule
-        \textbf{Componente / Parámetro} & \textbf{Especificación Técnica} \\
+        \textbf{Componente} & \textbf{Especificación Técnica} & \textbf{Fuente} \\
         \midrule
-        Procesador (CPU) & AMD Ryzen 5 5600H @ 3.30~GHz (Turbo hasta 4.2~GHz) \\
-        Configuración de núcleos & 6 núcleos físicos, 12 subprocesos lógicos \\
-        Jerarquía de caché & L1: 384~KB, L2: 3~MB, L3: 16~MB compartida \\
-        Memoria RAM & 24~GB DDR4 @ 3200~MHz \\
-        \addlinespace[5pt]
-        Sistema operativo & Microsoft Windows 11 Pro 64-bit (Build 10.0.26300) \\
-        Intérprete principal & Python 3.12.8 (64-bit, CPython) \\
-        Bibliotecas auxiliares & \texttt{pytest} 9.1.1, \texttt{NetworkX} 3.7, \texttt{OSMnx} 2.1.1 \\
+        Procesador (CPU) & AMD Ryzen 5 5600H @ 3.30\,GHz (Turbo 4.2\,GHz); familia \texttt{AMD64 Family 25 Model 80 Stepping 0} & Registro del equipo; cadena \texttt{processor} en JSON \\
+        Núcleos y cachés & 6 núcleos / 12 hilos; L1: 384\,KB, L2: 3\,MB, L3: 16\,MB & Registro del equipo de prueba \\
+        Memoria RAM & 24\,GB DDR4 @ 3\,200\,MHz & Registro del equipo de prueba \\
+        Sistema operativo & Microsoft Windows 11 Pro 64-bit (\texttt{Windows-11-10.0.26300-SP0}) & \texttt{benchmark\_results.json} (\texttt{platform}) \\
+        Intérprete principal & Python 3.12.8 (64-bit, CPython) & \texttt{benchmark\_results.json} (\texttt{python}) \\
+        Bibliotecas auxiliares & \texttt{pytest} 9.1.1, \texttt{NetworkX} 3.7, \texttt{OSMnx} 2.1.1 & Registro del equipo / entorno virtual \\
         \bottomrule
-    \end{tabular}
-    \par\vspace{0.15cm}
-    \raggedright\fontsize{8.5}{10.5}\selectfont\textit{Nota.} Especificación del equipo empleado en el banco canónico (1\,350 muestras), perfilado \texttt{tracemalloc} y consulta OSM de Cusco.
+    \end{tabularx}
 \end{table}
 
-\subsubsection{Protocolo de Aislamiento de Ruido y Precisión Temporal}
-\begin{enumerate}
-    \item \textbf{Temporizador:} Se usa \texttt{time.perf\_counter\_ns()} y se convierten los intervalos medidos a microsegundos. El nombre del reloj no implica una precisión efectiva de un nanosegundo.
-    \item \textbf{Recolector de basura:} Antes de cada muestra se invoca \texttt{gc.collect()} y se desactiva el recolector automático durante la llamada cronometrada; al terminar se restaura su estado anterior.
-    \item \textbf{Calentamiento:} Se descartan dos ejecuciones previas por combinación de instancia y cola; no se midió su efecto sobre la frecuencia del procesador ni sobre las cachés.
-    \item \textbf{Orden de colas:} Para cada instancia se permuta de forma reproducible el orden de las tres colas para reducir un posible sesgo de orden. Esto no elimina el ruido del sistema.
-    \item \textbf{Verificación previa:} Antes de medir cada instancia sintética se comparan las distancias de las tres colas, se contrastan con NetworkX y se certifica una solución. Bellman-Ford se contrasta por separado en la suite de pruebas.
-\end{enumerate}
+Para reducir ruido se emplea \texttt{time.perf\_counter\_ns()} convertido a microsegundos (sin implicar resolución efectiva de 1\,ns), se ejecuta \texttt{gc.collect()} desactivando el recolector automático durante cada muestra, se descartan dos calentamientos por instancia y cola, se permuta de forma reproducible el orden de las tres colas por instancia y se verifica cada instancia sintética contra las otras colas, NetworkX y el certificado antes de cronometrar.
 
-\subsection{Caso Aplicado sobre la Red Vial Urbana Real de Cusco}
-Para evaluar el comportamiento de los algoritmos en una red urbana real, se extrajo la malla vial del Centro y áreas adyacentes de la ciudad del Cusco mediante OSMnx 2.1.1 a partir de las coordenadas $(-13.5165, -71.9788)$ con un radio de 1.5 km en modalidad \texttt{drive}. La red comprende 891 intersecciones y 2,139 tramos dirigidos ($|E|/|V| = 2.40$).
-
-El par se seleccionó con una regla fija: el origen $s$ es el nodo más cercano al centro de extracción y el destino $t$ es el nodo alcanzable de mayor costo temporal base. La misma consulta se midió 30 veces por cola, con tres calentamientos previos; no se muestrearon pares de rutas independientes. Para $A^*$ se usó una heurística euclidiana escalada consistente:
+\subsection{Caso Aplicado sobre la Red Vial de Cusco}
+Se extrajo mediante OSMnx 2.1.1 la red \texttt{drive} centrada en $(-13.5165, -71.9788)$ con radio de 1.5\,km (891 nodos y 2\,139 aristas dirigidas únicas; $|E|/|V|=2.40$). Por regla fija, el origen $s$ es el nodo más cercano al centro y el destino $t$ es el nodo alcanzable de mayor tiempo nominal base. La consulta se midió 30 veces por cola tras tres calentamientos (un único par $s\to t$, no rutas independientes). Para $A^*$ se aplicó la heurística euclidiana escalada consistente:
 \begin{equation}
     h(u) = \lambda \cdot \|x_u - x_t\|, \quad \text{donde } \lambda = \min_{(u, v) \in E} \frac{w(u, v)}{\|x_u - x_v\|}
     \label{eq:heuristica_escalada}
 \end{equation}
-y se analizó la sensibilidad del trayecto bajo el factor meteorológico compuesto de Open-Meteo ($m_{\text{clima}} = 1.0691$).
+y se evaluó sensibilidad climática uniforme con el \textit{snapshot} Open-Meteo ($m_{\text{clima}} = 1.0691$).
 
-\subsection{Procedimiento Experimental Reproducible}
-El script siguiente conserva separadas la medición y la generación de tablas y figuras. Los tiempos guardados están en microsegundos ($\mu$s); las tablas del banco canónico y la Tabla~\ref{tab:benchmark_osm} de la consulta OSM también los reportan en microsegundos ($\mu$s), mientras que en el análisis textual se resumen además en milisegundos (ms) para facilitar la lectura. El tiempo de viaje calculado para la ruta está en segundos y no mide la ejecución del programa.
-\begin{lstlisting}[language=bash, caption={Comando de reproducción de figuras y tablas científicas}]
-# Regeneración sin repetir mediciones (reutiliza los 1350 datos guardados en JSON):
+\subsection{Procedimiento Reproducible y Pilotos de Verificación}
+El script \path{python/scripts/reproduce_canonical.py} separa la medición de la regeneración de tablas y figuras; los tiempos de cómputo están en $\mu$s (y ms en texto), mientras que el tiempo de viaje de la ruta se expresa en segundos. El piloto del 04/11/2026 (\path{pilot_benchmark_results.json}, Figura~\ref{fig:piloto_mediciones}) evaluó 18 muestras en dos grafos de 100 nodos (disperso con 400 aristas y denso con 792; 3 réplicas por cola, 2 calentamientos) \emph{después} del banco canónico del 28/10/2026 para comprobar repetibilidad. De forma complementaria, el 14/12/2026 (\texttt{2026-12-14T20:31:44Z}) se generó \path{python/data/processed/delivery_pilot.json} con 120 muestras ($|V|\in\{30,100\}$ disperso, $|V|\in\{30,60\}$ denso, 2 instancias, 3 colas y 5 réplicas) para auditar generación, verificación NetworkX, certificado y exportación.
+
+\begin{lstlisting}[language=bash, aboveskip=0.35em, belowskip=0.35em, caption={Comandos de reproducción del banco canónico y piloto}]
 python python/scripts/reproduce_canonical.py --skip-benchmark --skip-applied
-
-# Ejecución completa del benchmark canónico (1350 corridas):
-python python/scripts/reproduce_canonical.py
-\end{lstlisting}
-
-\subsection{Piloto de Verificación del Protocolo}
-El piloto guardado el 04/11/2026 verificó el protocolo en dos grafos de 100 vértices: uno disperso (400 aristas) y uno denso (792). Se usó una instancia por perfil, tres colas y tres mediciones por cola, con dos calentamientos previos: 18 muestras cronometradas. El script comprobó las distancias frente a NetworkX y el certificado antes de medir. \path{python/data/processed/pilot_benchmark_results.json} conserva muestras, semillas y estadísticos; la Figura~\ref{fig:piloto_mediciones} muestra esas muestras. El piloto se hizo \emph{después} del banco canónico fechado el 28/10/2026: comprueba que el procedimiento se puede repetir, pero sus tres mediciones por cola no bastan para decidir qué cola rinde mejor. De manera complementaria, el 12/11/2026 se registró un segundo piloto de verificación en \path{python/data/processed/delivery_pilot.json} (revalidado en el cierre de auditoría del 07/12/2026) con 120 muestras cronometradas (2 perfiles, 2 escalas reducidas por perfil: $|V|\in\{30,100\}$ disperso y $|V|\in\{30,60\}$ denso, 2 instancias, 3 colas y 5 réplicas), empleado para auditar la cadena completa de generación, verificación y exportación antes del cierre. La semilla reproduce los grafos, no el tiempo de reloj. Desde la raíz del repositorio:
-\begin{lstlisting}[language=bash, caption={Reproducción del ensayo piloto y su figura}]
-python python/scripts/reproduce_pilot.py
-# Solo regenerar la figura sin repetir mediciones:
 python python/scripts/reproduce_pilot.py --plot-only
 \end{lstlisting}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{figuras/piloto_mediciones.png}
-    \caption{Piloto del 04/11/2026. Cada punto representa una medición; el segmento, la mediana de tres repeticiones. Datos: \texttt{pilot\_benchmark\_results.json}. La comparación por escenario se presenta en la Sección~\ref{sec:resultados}.}
+    \includegraphics[width=0.95\textwidth, height=0.38\textheight, keepaspectratio]{figuras/piloto_mediciones.png}
+    \caption{Piloto del 04/11/2026 (18 muestras). Cada punto es una medición y el segmento indica la mediana de tres repeticiones. Datos: \texttt{pilot\_benchmark\_results.json}.}
     \label{fig:piloto_mediciones}
 \end{figure}
 
 \subsection{Protocolo de Perfilado Espacial (\texttt{tracemalloc})}
 \label{sec:protocolo_memoria}
-Para cubrir el análisis de complejidad espacial exigido por AG-C7.1 sin sobrescribir las 1\,350 muestras temporales históricas, se incorporó el módulo \path{python/src/benchmarks/memory_benchmark.py} y el script \path{python/scripts/reproduce_memory.py}. Empleando \texttt{tracemalloc} (biblioteca estándar de Python) y forzando \texttt{gc.collect()} antes de cada corrida, se registra el pico de memoria asignada (\texttt{get\_traced\_memory()[1]}) sobre exactamente las mismas diez escalas sintéticas (3 instancias por escala, semilla 12345) y sobre el recorte OSM de Cusco (891 vértices) en dos modos separados:
-\begin{enumerate}
-    \item \textbf{Estructura aislada:} inserción de los $|V|$ vértices en una cola limpia para aislar la sobrecarga de representación (\texttt{heap}+\texttt{pos} frente a \texttt{FibNode}+\texttt{nodes\_map}).
-    \item \textbf{Núcleo de Dijkstra:} ejecución completa de \texttt{dijkstra\_solver(..., validate=False, build\_paths=False)} para medir la memoria pico real durante las relajaciones y consolidaciones.
-\end{enumerate}
-\begin{lstlisting}[language=bash, caption={Reproducción del perfil espacial de colas con tracemalloc}]
-python python/scripts/reproduce_memory.py
-# Regenerar solo tabla y figura desde el JSON guardado:
-python python/scripts/reproduce_memory.py --plot-only
-\end{lstlisting}
+Sin sobrescribir las 1\,350 muestras temporales históricas, \path{python/src/benchmarks/memory_benchmark.py} y \path{python/scripts/reproduce_memory.py} (\texttt{--plot-only} para regenerar salidas) usan \texttt{tracemalloc} tras \texttt{gc.collect()} para registrar \texttt{get\_traced\_memory()[1]} en las mismas diez escalas sintéticas (3 instancias por escala, semilla 12\,345) y el recorte OSM de 891 vértices, separando dos modos: (1)~\textbf{estructura aislada} ($|V|$ inserciones para aislar la sobrecarga de \texttt{heap}+\texttt{pos} frente a \texttt{FibNode}+\texttt{nodes\_map}) y (2)~\textbf{núcleo de Dijkstra} (\texttt{validate=False, build\_paths=False}).
 
 \subsection{Amenazas a la Validez}
+Las principales amenazas se resumen en cuatro ejes y se discuten en detalle en la Sección~\ref{sec:discusion}:
 \begin{itemize}
-    \item \textbf{Validez interna:} El planificador de Windows 11, los procesos en segundo plano y la frecuencia turbo del procesador pueden alterar los tiempos medidos. El calentamiento, la permutación de orden y la desactivación del GC reducen algunas fuentes de variación, pero no las eliminan; la mediana y el IQR resumen las muestras sin suprimir el ruido del sistema.
-    \item \textbf{Validez externa:} Las mediciones proceden de Python 3.12.8 en un procesador AMD Ryzen 5 5600H y de un único par origen-destino sobre el recorte OSM de Cusco. No se puede extrapolar el orden observado a implementaciones compiladas (C++/Rust), otros equipos ni a otros pares de consulta sin repetir el experimento.
-    \item \textbf{Validez de constructo:} Las métricas instrumentadas aproximan, pero no reemplazan, mediciones de nivel físico o urbano más finas: \texttt{tracemalloc} registra asignaciones en el heap del intérprete Python y no contadores físicos de caché L1/L2/L3 del procesador, mientras que el multiplicador climático uniforme ($m_{\text{clima}}$) evalúa sensibilidad de escenario y no modela congestión diferenciada calle por calle.
-    \item \textbf{Validez de conclusión:} El solapamiento de IQR describe dispersión empírica, pero por sí solo no sustituye una prueba formal de significación estadística (como Wilcoxon pareado) ni demuestra igualdad entre colas.
+    \setlength{\itemsep}{1pt}
+    \item \textbf{Interna:} El ruido de Windows 11, los procesos en segundo plano y la frecuencia turbo del CPU se atenúan con calentamiento, permutación y pausa del GC, sin eliminarse por completo.
+    \item \textbf{Externa:} Los resultados corresponden a Python 3.12.8 en un Ryzen 5 5600H y un único par $s\to t$ en Cusco; no se extrapolan directamente a C++/Rust, otro hardware ni otras consultas.
+    \item \textbf{De constructo:} \texttt{tracemalloc} mide asignaciones en Python y no contadores de caché L1/L2/L3; asimismo, $m_{\text{clima}}$ es un factor uniforme y no modela congestión diferenciada por calle.
+    \item \textbf{De conclusión:} El solapamiento de IQR describe dispersión empírica, pero no sustituye pruebas de hipótesis pareadas (p.~ej., Wilcoxon) ni demuestra igualdad entre colas.
 \end{itemize}

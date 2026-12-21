@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Feature, FeatureCollection, LineString, Point as GeoPoint } from 'geojson'
@@ -12,6 +12,9 @@ type Props = { preview: Preview | null; route: RouteResponse | null; onPick: (po
 type Layers = { showNodes: boolean; showNames: boolean; showWeights: boolean; showNetwork: boolean; onlyRoute: boolean }
 
 function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwork, onlyRoute }: Pick<Props, 'preview' | 'route'> & Layers) {
+  const uid = useId().replace(/:/g, '')
+  const arrowId = `arrow-${uid}`
+  const arrowSelectedId = `arrow-selected-${uid}`
   const layout = useMemo(() => {
     if (!preview) return null
     const ids = [...new Set([...preview.ids.slice(0, 150).map(String), ...(route?.result.path ?? []).map(String)])]
@@ -47,7 +50,6 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
   const weightedPathEdges = new Set(routeEdges.filter((_, index) => index % weightStep === 0 || index === routeEdges.length - 1).map(edge => `${edge.from}|${edge.to}`))
   const selectedEdges = new Set((route?.result.edges ?? []).map(edge => `${edge.from}|${edge.to}`))
 
-  // Mapeo de pesos para visualizarlos sobre cada arista
   const weightMap = new Map<string, number | string>()
   preview.display_edges.forEach(e => {
     const u = String(e[0]), v = String(e[1])
@@ -64,7 +66,7 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
     })
   }
 
-  // Lista desduplicada de aristas dirigidas
+  // Aristas dirigidas sin duplicados
   const edgeMap = new Map<string, { u: string; v: string; weight?: number | string; selected: boolean }>()
   preview.display_edges.forEach(e => {
     const u = String(e[0]), v = String(e[1])
@@ -88,27 +90,25 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
   return <div className="graph-container" role="img" aria-label={`Grafo con ${preview.nodes} nodos y ${preview.edges} aristas. Ruta: ${route?.result.path.join(', ') || 'sin calcular'}`}>
     <svg viewBox="0 0 700 410" preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: 'auto' }}>
       <defs>
-        {/* Flecha estándar: delgada y estilizada */}
-        <marker id="arrow" viewBox="0 0 10 10" refX="20" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+        <marker id={arrowId} viewBox="0 0 10 10" refX="20" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
           <path d="M 1 2.2 L 8.5 5 L 1 7.8 L 2.8 5 z" fill="#9c8f83" />
         </marker>
-        {/* Flecha de ruta óptima: afilada, delgada y elegante */}
-        <marker id="arrow-selected" viewBox="0 0 10 10" refX="21" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse">
+        <marker id={arrowSelectedId} viewBox="0 0 10 10" refX="21" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse">
           <path d="M 1 2 L 9 5 L 1 8 L 3 5 z" fill="#681C32" />
         </marker>
       </defs>
 
-      {/* 1. Líneas de aristas con grosor refinado */}
+      {/* Aristas */}
       {visibleEdges.map(({ u, v, selected }, i) => {
         const [x1, y1] = layout.get(u)!
         const [x2, y2] = layout.get(v)!
         return <line key={`line-${u}-${v}-${i}`} x1={x1} y1={y1} x2={x2} y2={y2}
           stroke={selected ? '#681C32' : '#b4a89d'}
           strokeWidth={selected ? 2.6 : 1.2}
-          markerEnd={selected ? 'url(#arrow-selected)' : 'url(#arrow)'} />
+          markerEnd={selected ? `url(#${arrowSelectedId})` : `url(#${arrowId})`} />
       })}
 
-      {/* 2. Etiquetas de peso y costo compactas y legibles */}
+      {/* Pesos de aristas */}
       {visibleEdges.filter((edge, index) => showWeights && (edge.selected ? weightedPathEdges.has(`${edge.u}|${edge.v}`) :
         showBackgroundWeights && (preview.nodes <= 45 || index < 20))).map(({ u, v, weight, selected }, i) => {
         if (weight === undefined || weight === null) return null
@@ -136,7 +136,7 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
         </g>
       })}
 
-      {/* 3. Nodos proporcionados con borde de alto contraste (sin blanco que se pierda en fondo claro) */}
+      {/* Nodos con borde contrastado sobre fondo claro */}
       {[...layout].filter(([id]) => (!onlyRoute || pathNodes.has(id)) && (showNodes || id === String(route?.source) || id === String(route?.target))).map(([id, [x, y]]) => {
         const isSource = id === String(route?.source)
         const isTarget = id === String(route?.target)
@@ -233,7 +233,7 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
         m.on('click', event => {
           if (lockRef.current) {
             if (toastTimer.current) window.clearTimeout(toastTimer.current)
-            setToast('🔒 Selección bloqueada: zoom y exploración libres sin modificar origen ni destino.')
+            setToast('Selección fija: zoom y exploración libres sin modificar origen ni destino.')
             toastTimer.current = window.setTimeout(() => setToast(''), 2500)
             return
           }

@@ -2,113 +2,78 @@
 \label{sec:formulacion}
 
 \subsection{Resumen de Entradas, Salidas, Variables, Restricciones y Propiedades}
-Para delimitar la abstracción computacional conforme al criterio AG-C7.3, la Tabla~\ref{tab:abstraccion_resumen} sintetiza los elementos estructurales del problema antes de desarrollar las ecuaciones formales y las instancias manuales de verificación.
+La Tabla~\ref{tab:abstraccion_resumen} sintetiza los elementos estructurales del problema antes de desarrollar las ecuaciones formales y las instancias manuales de verificación.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.8}{10.8}\selectfont
-    \renewcommand{\arraystretch}{1.12}
+    \fontsize{8.6}{10.5}\selectfont
+    \renewcommand{\arraystretch}{1.08}
     \caption{Resumen formal de abstracción del problema de caminos mínimos en redes viales}
     \label{tab:abstraccion_resumen}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Elemento} & \textbf{Especificación en el sistema} \\
         \midrule
-        Entradas & Grafo dirigido $G=(V,E,w)$, origen $s \in V$, destino opcional $t \in V$, coordenadas $\mathcal{C}$ (opcionales para $A^*$) y factores uniformes $\Omega=(m_{\text{clima}}, c_{\text{tráfico}})$. \\
+        Entradas & Grafo dirigido $G=(V,E,w)$, origen $s \in V$, destino opcional $t \in V$, coordenadas $\mathcal{C}$ (opcionales para $A^*$) y factores escalares uniformes $\Omega=(m_{\text{clima}}, c_{\text{tráfico}})$ (en escenarios diferenciados por vía se sustituye el segundo componente por $c_{\text{tráfico}}(\tau)$). \\
         Salidas & Vector de distancias óptimas $d[v] \in \mathbb{R}_{\ge 0} \cup \{\infty\}$, predecesores $\pi[v]$, ruta simple $P(s,t)$, métricas de operaciones y certificado de optimalidad. \\
-        Variables y parámetros & Binarias de flujo $x_{uv} \in \{0,1\}$; parámetros físicos $L(u,v), v_{\text{nom}}, \theta(u,v), \alpha=2.5$ en el ámbito didáctico y \texttt{travel\_time\_sec} en OSM. \\
-        Restricciones y supuestos & No negatividad estricta $w(u,v) \ge 0$ finito, conservación de flujo unitario~\eqref{eq:flujo}, pesos estáticos por consulta y factores $\Omega \ge 1$ homogéneos. \\
+        Variables y parámetros & Binarias de flujo $x_{uv} \in \{0,1\}$; parámetros $L(u,v), v_{\text{nom}}, \theta(u,v), \alpha=2.5$ en el ámbito didáctico y \texttt{travel\_time\_sec} en OSM. \\
+        Restricciones y supuestos & No negatividad $w(u,v) \ge 0$ finito, conservación de flujo unitario~\eqref{eq:flujo}, pesos estáticos por consulta y factores $\Omega \ge 1$ homogéneos cuando se aplican de forma global. \\
         Requisitos y propiedades & Equivalencia exacta entre las tres colas y $A^*$, rechazo previo de entradas fuera de dominio (código \texttt{2} / HTTP \texttt{422}) y reproducibilidad por semilla. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Definición Formal del Grafo Vial Urbano}
-El problema de cálculo de rutas mínimas en la red vial urbana del Cusco se modela formalmente como la determinación de caminos de costo acumulado mínimo sobre un grafo dirigido y ponderado:
+La red vial urbana del Cusco se modela como un grafo dirigido ponderado $G = (V, E, w)$, donde $V$ es el conjunto finito de intersecciones o cambios de geometría del trazado, $E \subseteq V \times V$ agrupa los tramos dirigidos según el sentido reglamentario de circulación y $w: E \to \mathbb{R}_{\ge 0}$ asigna una impedancia o costo de viaje finito que satisface la restricción de no negatividad:
 \begin{equation}
-    G = (V, E, w)
+    w(u, v) \ge 0, \quad \forall (u, v) \in E.
 \end{equation}
-donde:
-\begin{itemize}
-    \item $V$ es el conjunto finito de intersecciones viales, nodos semaforizados o cambios de geometría del trazado urbano.
-    \item $E \subseteq V \times V$ es el conjunto de tramos viales dirigidos orientados según el sentido reglamentario de circulación vehicular. Cada par ordenado $(u, v) \in E$ indica que está permitido transitar desde la intersección $u$ hacia la intersección $v$.
-    \item $w: E \to \mathbb{R}_{\ge 0}$ es la función de costo aplicado o impedancia generalizada de viaje asignada a cada arista, cumpliendo estrictamente con la restricción de no negatividad:
-    \begin{equation}
-        w(u, v) \ge 0, \quad \forall (u, v) \in E
-    \end{equation}
-\end{itemize}
 
 \subsection{Parámetros de Entrada, Variables de Decisión y Salidas del Sistema}
-Para un origen designado $s \in V$ y un destino $t \in V$, el problema de camino mínimo consiste en hallar
+Dado un origen $s \in V$ y un destino $t \in V$, el problema consiste en hallar
 \begin{equation}
     \delta(s, t) = \min_{P \in \mathcal{P}(s, t)} \sum_{e \in P} w(e),
     \label{eq:objetivo}
 \end{equation}
-donde $\mathcal{P}(s, t)$ es el conjunto de todos los caminos dirigidos simples que conectan $s$ con $t$.
-
-\subsubsection{Variables de Decisión Binarias}
-Bajo el enfoque de optimización en redes, se define para cada arista dirigida $(u, v) \in E$ una variable de flujo binaria:
+donde $\mathcal{P}(s, t)$ denota el conjunto de caminos dirigidos simples de $s$ a $t$. En la formulación de optimización en redes se introduce una variable binaria por arista $(u,v) \in E$:
 \begin{equation}
     x_{uv} = \begin{cases}
-        1, & \text{si el tramo vial } (u, v) \text{ forma parte del camino mínimo óptimo;} \\
+        1, & \text{si } (u, v) \text{ pertenece al camino mínimo seleccionado;} \\
         0, & \text{en caso contrario.}
     \end{cases}
     \label{eq:variables}
 \end{equation}
+Como salida, el sistema devuelve el vector de distancias óptimas $d: V \to \mathbb{R}_{\ge 0} \cup \{\infty\}$, con $d[v] = \delta(s, v)$, y el vector de predecesores $\pi: V \to V \cup \{\text{NIL}\}$, que permite reconstruir un camino óptimo $P(s, t) = \langle s = v_0, v_1, \dots, v_k = t \rangle$ (pudiendo existir empates con igual costo).
 
-\subsubsection{Salidas del Sistema}
-El sistema calcula dos estructuras fundamentales:
-\begin{enumerate}
-    \item El vector de distancias mínimas definitivas $d: V \to \mathbb{R}_{\ge 0} \cup \{\infty\}$, donde $d[v] = \delta(s, v)$ representa el costo óptimo desde $s$ hasta $v$.
-    \item El vector de predecesores $\pi: V \to V \cup \{\text{NIL}\}$, que permite reconstruir el camino encontrado por el algoritmo; pueden existir otros caminos con el mismo costo:
-    \begin{equation}
-        P(s, t) = \langle s = v_0, v_1, v_2, \dots, v_k = t \rangle
-    \end{equation}
-\end{enumerate}
-
-\subsection{Restricciones de Conservación de Flujo y No Negatividad}
-El flujo unitario inyectado en el origen $s$ y absorbido en el destino $t$ debe satisfacer el principio de balance de conservación de flujo en cada vértice $u \in V$:
+\subsection{Restricciones de Conservación de Flujo y Función Objetivo}
+El flujo unitario desde la fuente $s$ hasta el sumidero $t$ debe conservarse en cada vértice $u \in V$:
 \begin{equation}
     \sum_{v: (u, v) \in E} x_{uv} - \sum_{v: (v, u) \in E} x_{vu} = \begin{cases}
-        1, & u = s \text{ (fuente)},\\
-        -1, & u = t \text{ (sumidero)},\\
-        0, & u \in V \setminus \{s, t\} \text{ (nodos de tránsito intermedio)},
+        1, & u = s,\\
+        -1, & u = t,\\
+        0, & u \in V \setminus \{s, t\},
     \end{cases}
     \label{eq:flujo}
 \end{equation}
-sujeto a las restricciones de integridad y no negatividad de costos:
+con $x_{uv} \in \{0, 1\}$ y $w(u, v) \ge 0$ para todo $(u, v) \in E$. Bajo esta formulación entera equivalente a~\eqref{eq:objetivo}, la función objetivo minimiza el costo acumulado del recorrido:
 \begin{equation}
-    x_{uv} \in \{0, 1\}, \quad w(u, v) \ge 0, \quad \forall (u, v) \in E
-\end{equation}
-La no negatividad de $w$ permite aplicar Dijkstra. Con costos cero puede haber varios caminos óptimos; basta escoger un camino simple.
-
-\subsection{Función Objetivo y Modelo de Costo con Impedancia Andina}
-La función objetivo minimiza el costo total acumulado del recorrido:
-\begin{equation}
-    \min Z = \sum_{(u, v) \in E} w(u, v) \, x_{uv}
+    \min Z = \sum_{(u, v) \in E} w(u, v) \, x_{uv}.
     \label{eq:z}
 \end{equation}
+La no negatividad de $w$ habilita la aplicación de Dijkstra; ante costos nulos basta seleccionar uno de los caminos simples de igual costo mínimo.
 
-\subsubsection{Formulación de la Impedancia Vial Andina}
-Se usan tres instancias distintas: la red didáctica de seis nodos, con longitudes y pendientes supuestas; el banco sintético, con pesos generados sin unidad física; y el recorte OSM, con longitudes y tiempos nominales guardados. La siguiente fórmula se aplica a los tiempos del ejemplo didáctico. No se aplica a los pesos sintéticos ni a la consulta OSM, que no incorpora pendientes por arista:
+\subsection{Modelo de Costo con Impedancia Andina}
+El proyecto emplea tres instancias diferenciadas: la red didáctica de seis nodos (con longitudes y pendientes supuestas), el banco sintético (pesos generados sin unidad física) y los recortes OSM (longitudes y tiempos nominales guardados). La expresión de impedancia siguiente se aplica solo a los tiempos del ejemplo didáctico, no a los pesos sintéticos ni a la consulta OSM (que carece de pendientes por arista):
 \begin{equation}
     w(u, v) = \frac{L(u, v)}{v_{\text{nom}}(\tau(u, v))} \cdot \Bigl(1 + \alpha \max\bigl(0, \theta(u, v)\bigr)\Bigr) \cdot m_{\text{clima}} \cdot c_{\text{tráfico}}(\tau(u, v)),
     \label{eq:costo}
 \end{equation}
-donde:
-\begin{itemize}
-    \item $L(u, v)$ es la longitud física del segmento vial en metros.
-    \item $\tau(u, v)$ representa la tipología de la vía (avenida, calle centro, calle residencial, peatonal restringida).
-    \item $v_{\text{nom}}(\tau)$ es la velocidad supuesta por tipo de vía para el ejemplo didáctico (Tabla~\ref{tab:velocidades}); no equivale a un límite legal ni a velocidad observada.
-    \item $\theta(u, v)$ es la pendiente longitudinal expresada como fracción decimal (por ejemplo, $0.03$ para una gradiente del $3\%$).
-    \item $\alpha = 2.5$ es un coeficiente supuesto para el ejemplo; $\max(0, \theta)$ deja sin penalización las pendientes no positivas.
-    \item $m_{\text{clima}} \ge 1$ es el factor de sensibilidad meteorológica.
-    \item $c_{\text{tráfico}}(\tau) \ge 1$ es el coeficiente de congestión vehicular.
-\end{itemize}
+donde $L(u, v)$ es la longitud física en metros, $\tau(u, v)$ la categoría vial (avenida, calle centro, calle residencial o peatonal restringida), $v_{\text{nom}}(\tau)$ la velocidad nominal supuesta de la Tabla~\ref{tab:velocidades} (no un límite legal ni velocidad medida), $\theta(u, v)$ la pendiente longitudinal en fracción decimal (e.g., $0.03$ para $3\%$), $\alpha = 2.5$ el coeficiente de penalización para pendientes positivas (las bajadas no reciben recargo), $m_{\text{clima}} \ge 1$ el factor meteorológico y $c_{\text{tráfico}}(\tau) \ge 1$ el coeficiente de congestión.
 
 \begin{table}[H]
     \centering
-    \fontsize{9.5}{11.5}\selectfont
+    \fontsize{8.8}{10.8}\selectfont
+    \renewcommand{\arraystretch}{1.08}
     \caption{Velocidades supuestas para la instancia didáctica; no usadas en la consulta OSM}
     \label{tab:velocidades}
     \begin{tabular}{@{}lrr@{}}
@@ -124,56 +89,49 @@ donde:
 \end{table}
 
 \subsubsection{Variables Meteorológicas}
-El multiplicador $m_{\text{clima}}$ procesa variables atmosféricas mediante el modelo de Open-Meteo consultado para las coordenadas del Cusco ($-13.5165, -71.9788$), según la implementación de \texttt{weather\_contributions} y \texttt{weather\_multiplier} en \texttt{python/src/services/weather.py}:
+El multiplicador $m_{\text{clima}}$ procesa variables de Open-Meteo para el centro del Cusco ($-13.5165, -71.9788$) mediante \texttt{weather\_contributions} y \texttt{weather\_multiplier} en \path{python/src/services/weather.py}:
 \begin{align}
-    m_{\text{clima}} = 1 &+ c_p \min\left(\frac{\max(P, 0)}{P_{\text{ref}}}, 1\right) + c_h \min\left(1, \max\left(0, \frac{H - H_0}{100 - H_0}\right)\right) \nonumber \\
-    &+ c_v \left(1 - \min\left(\frac{\max(V, 0)}{V_{\text{ref}}}, 1\right)\right) + c_w \min\left(\frac{\max(W, 0)}{W_{\text{ref}}}, 1\right),
+    m_{\text{clima}} = 1 &+ c_p \min\!\left(\frac{\max(p_r, 0)}{p_{r,\text{ref}}}, 1\right) + c_h \min\!\left(1, \max\!\left(0, \frac{hr - hr_0}{100 - hr_0}\right)\right) \nonumber \\
+    &+ c_v \left(1 - \min\!\left(\frac{\max(\mathrm{vis}, 0)}{\mathrm{vis}_{\text{ref}}}, 1\right)\right) + c_w \min\!\left(\frac{\max(W, 0)}{W_{\text{ref}}}, 1\right),
     \label{eq:clima_integral}
 \end{align}
-donde $P$ es la precipitación en mm por intervalo ($P_{\text{ref}}=10$ mm, $c_p=0.20$), $H$ es la humedad relativa en \% ($H_0=65\%$, $c_h=0.08$), $V$ es la visibilidad en metros ($V_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ es la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Cada contribución normalizada queda acotada al intervalo $[0, 1]$ (en particular, la humedad solo penaliza por encima del umbral $H_0=65\%$ y se trunca en $1$ para $H \ge 100\%$) y el factor final se redondea a cuatro decimales en \texttt{weather.py}. Los coeficientes son supuestos de sensibilidad, no calibración vial. La respuesta de modelo guardada en \texttt{applied\_results.json} indica 28/10/2026 a las 12:30 (hora de Lima), $P=0.1$ mm, $V=8920$ m y $W=40.7$ km/h. No contiene humedad medida: el cargador usa 50\% por defecto, sin efecto sobre el factor resultante $m_{\text{clima}}=1.0691$. El valor proviene de un punto de grilla de Open-Meteo, no de una estación en la ciudad.
+donde $p_r$ es la precipitación en mm por intervalo ($p_{r,\text{ref}}=10$ mm, $c_p=0.20$), $hr$ la humedad relativa en \% ($hr_0=65\%$, $c_h=0.08$, truncada en $1$ para $hr \ge 100\%$), $\mathrm{vis}$ la visibilidad en metros ($\mathrm{vis}_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Cada contribución queda acotada a $[0, 1]$ y el factor final se redondea a cuatro decimales como supuesto de sensibilidad (no calibración vial). La respuesta almacenada en \path{applied_results.json} (28/10/2026, 12:30 hora de Lima) registra $p_r=0.1$ mm, $\mathrm{vis}=8920$ m y $W=40.7$ km/h; al no incluir humedad, el cargador asigna 50\% por defecto sin efecto sobre $m_{\text{clima}}=1.0691$. El registro corresponde a un punto de grilla de Open-Meteo, no a una estación local.
 
 \subsubsection{Modelo de Congestión Horaria Hipotético}
-El servicio \texttt{traffic.py} formula multiplicadores por franja y tipo de vía según supuestos analíticos:
+El servicio \path{python/src/services/traffic.py} define multiplicadores horarios por categoría vial según supuestos analíticos:
 \begin{equation}
-    c_{\text{tráfico}}(\tau) = 1 + \bigl(c_{\text{base}}(t) - 1\bigr) \cdot s(\tau) \cdot \gamma_{\text{sinergia}},
+    c_{\text{tráfico}}(\tau) = 1 + \bigl(c_{\text{base}}(h_{\text{día}}) - 1\bigr) \cdot s(\tau) \cdot \gamma_{\text{sinergia}},
     \label{eq:trafico}
 \end{equation}
-donde $c_{\text{base}}(t) \in \{1.00, 1.25, 1.65, 2.20\}$ representa niveles horarios supuestos; $s(\tau)$ vale 1.35 para calle céntrica, 1.15 para avenida y 0.95 para residencial; y $\gamma_{\text{sinergia}}=1+0.20\max(0,m_{\text{clima}}-1)$. La consulta OSM guardada usa solo \texttt{travel\_time\_sec} y sensibilidad climática uniforme: no incluye un resultado experimental de congestión.
+donde $h_{\text{día}}$ representa la franja horaria decimal, $c_{\text{base}}(h_{\text{día}}) \in \{1.00, 1.25, 1.65, 2.20\}$ fija el nivel de congestión supuesto, $\gamma_{\text{sinergia}}=1+0.20\max(0,m_{\text{clima}}-1)$ y la sensibilidad vial $s(\tau)$ toma los valores $1.35$ (calle centro), $1.15$ (avenida), $0.95$ (calle residencial) y $1.00$ (peatonal). Mientras que la tupla $\Omega=(m_{\text{clima}}, c_{\text{tráfico}})$ del modelo general agrupa factores escalares uniformes aplicados a toda la red, $c_{\text{tráfico}}(\tau)$ introduce diferenciación por tipología de vía en análisis de sensibilidad; la consulta OSM guardada utiliza únicamente \texttt{travel\_time\_sec} y sensibilidad climática uniforme, sin incorporar congestión por tramo.
 
 \subsubsection{Supuestos del Modelo}
-El modelo computacional se apoya en cinco supuestos explícitos que delimitan la interpretación de cada resultado:
-\begin{enumerate}
-    \item \textbf{Pesos estáticos y reproducibles por instancia:} las semillas fijas y los archivos locales determinan por completo la topología y los pesos $w(u, v)$ de cada consulta, mientras que los tiempos de cómputo en microsegundos dependen del hardware y del estado del sistema operativo.
-    \item \textbf{Parámetros didácticos sin calibración de campo:} las velocidades nominales de la Tabla~\ref{tab:velocidades} y el coeficiente de pendiente $\alpha = 2.5$ corresponden a supuestos didácticos para la red de seis nodos y las cuadrículas sintéticas; no sustituyen límites legales ni velocidades medidas en campo.
-    \item \textbf{Tiempos base tomados del \textit{snapshot} OSM:} en la red vial real del Cusco (\path{python/data/processed/cusco_osm_drive.json}), el atributo \texttt{travel\_time\_sec} proviene directamente del recorte de OpenStreetMap generado con OSMnx y no incorpora pendientes longitudinales por tramo.
-    \item \textbf{Invariancia del camino óptimo bajo factor escalar uniforme:} el multiplicador climático global $m_{\text{clima}} \ge 1$ escala de forma proporcional todas las aristas, por lo que modifica el costo total calculado sin alterar el orden relativo ni la ruta óptima seleccionada.
-    \item \textbf{Alcance acotado del modelo de congestión:} la formulación horaria de \path{python/src/services/traffic.py} se emplea como análisis de sensibilidad por franja y tipo de vía; la consulta OSM guardada en \path{applied_results.json} no evalúa aforos de tráfico diferenciados por tramo.
-\end{enumerate}
+La interpretación de los resultados queda delimitada por cinco supuestos explícitos: (1) los pesos son estáticos y reproducibles mediante semillas y archivos locales, mientras que los tiempos de cómputo dependen del hardware y del sistema operativo; (2) las velocidades de la Tabla~\ref{tab:velocidades} y $\alpha = 2.5$ son parámetros didácticos sin calibración de campo ni validez como límites legales; (3) en los recortes OSM (\path{python/data/processed/cusco_osm_drive.json}), \texttt{travel\_time\_sec} proviene de OSMnx y no incluye pendientes por arista; (4) todo multiplicador global uniforme ($m_{\text{clima}} \ge 1$ o $c_{\text{tráfico}} \ge 1$) escala proporcionalmente todas las aristas, modificando el costo total sin alterar el orden relativo ni la ruta óptima; y (5) el modelo horario de \path{traffic.py} se emplea solo como escenario de sensibilidad, no como aforo medido sobre la red OSM.
 
 \subsection{Ejemplo Ilustrativo Resuelto Analíticamente (Red Nuclear de 6 Nodos)}
-Para validar analíticamente el comportamiento del algoritmo, se diseñó la instancia representativa del Centro Histórico del Cusco mostrada en la Figura~\ref{fig:grafo_tikz} y formalizada en la Tabla~\ref{tab:aristas_cusco}, con $|V|=6$ intersecciones y $|E|=9$ tramos viales dirigidos.
+Para validar el algoritmo de forma determinista se construyó la instancia didáctica del Centro Histórico del Cusco ($|V|=6$, $|E|=9$) de la Figura~\ref{fig:grafo_tikz} y la Tabla~\ref{tab:aristas_cusco}. Los topónimos facilitan la interpretación, pero las longitudes, pendientes y tiempos no son mediciones cartográficas; los experimentos aplicados usan recortes OpenStreetMap independientes.
 
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
         node distance=2.8cm and 3.5cm,
-        vertex/.style={circle, draw=blue!80, fill=blue!10, very thick, minimum size=1.1cm, font=\bfseries\large},
+        vertex/.style={circle, draw=blue!80, fill=blue!10, very thick, minimum size=1.0cm, font=\bfseries\large},
         edge_label/.style={font=\small\bfseries, fill=white, inner sep=2pt, rounded corners=2pt},
         every edge/.style={draw=black!75, -{Latex[length=3mm, width=2mm]}, very thick}
     ]
-        \node[vertex, fill=green!20, draw=green!70!black] (A) at (0, 3) {A};
-        \node[vertex] (B) at (4, 3) {B};
+        \node[vertex, fill=green!20, draw=green!70!black] (A) at (0, 2.7) {A};
+        \node[vertex] (B) at (4, 2.7) {B};
         \node[vertex] (C) at (0, 0) {C};
-        \node[vertex] (D) at (8, 3) {D};
+        \node[vertex] (D) at (8, 2.7) {D};
         \node[vertex] (E) at (8, 0) {E};
-        \node[vertex, fill=red!20, draw=red!70!black] (F) at (3.5, -1.8) {F};
+        \node[vertex, fill=red!20, draw=red!70!black] (F) at (3.5, -1.6) {F};
 
-        \node[above=0.15cm of A, font=\scriptsize\itshape] {Plaza Mayor};
-        \node[above=0.15cm of B, font=\scriptsize\itshape] {Plaza Regocijo};
-        \node[left=0.15cm of C, font=\scriptsize\itshape] {Qorikancha};
-        \node[above=0.15cm of D, font=\scriptsize\itshape] {San Francisco};
-        \node[right=0.15cm of E, font=\scriptsize\itshape] {Mercado San Pedro};
-        \node[below=0.15cm of F, font=\scriptsize\itshape] {Limacpampa};
+        \node[above=0.12cm of A, font=\scriptsize\itshape] {Plaza Mayor};
+        \node[above=0.12cm of B, font=\scriptsize\itshape] {Plaza Regocijo};
+        \node[left=0.12cm of C, font=\scriptsize\itshape] {Qorikancha};
+        \node[above=0.12cm of D, font=\scriptsize\itshape] {San Francisco};
+        \node[right=0.12cm of E, font=\scriptsize\itshape] {Mercado San Pedro};
+        \node[below=0.12cm of F, font=\scriptsize\itshape] {Limacpampa};
 
         \path (A) edge node[edge_label, above] {180 m} (B);
         \path (A) edge node[edge_label, left] {450 m} (C);
@@ -189,57 +147,27 @@ Para validar analíticamente el comportamiento del algoritmo, se diseñó la ins
     \label{fig:grafo_tikz}
 \end{figure}
 
-La Tabla~\ref{tab:aristas_cusco} y la Figura~\ref{fig:grafo_tikz} corresponden a una instancia didáctica. Usamos nombres de calles y lugares reales para facilitar la interpretación, pero no afirmamos que sus longitudes, pendientes o tiempos sean mediciones cartográficas. La red vial real empleada para los resultados aplicados se obtiene por separado desde OpenStreetMap mediante OSMnx.
-
 \input{tablas/tabla_aristas_cusco.tex}
 
 \subsection{Traza Manual Paso a Paso del Algoritmo de Dijkstra ($k=0$ a $k=6$)}
-A continuación, se desarrolla la traza paso a paso desde el origen $s = \text{A}$ (Plaza Mayor) bajo la métrica de distancia física para verificación determinista; la Tabla~\ref{tab:traza_detallada} resume el estado completo de distancias y predecesores en cada iteración:
-\begin{itemize}
-    \item \textbf{Inicialización ($k=0$):} $d[\text{A}]=0$, $d[v]=\infty$ para todo $v \ne \text{A}$, $\pi[v]=\text{NIL}$, $S=\emptyset$. La cola contiene todos los vértices: $Q = \{(\text{A}, 0), (\text{B}, \infty), (\text{C}, \infty), (\text{D}, \infty), (\text{E}, \infty), (\text{F}, \infty)\}$.
-    \item \textbf{Paso 1 ($k=1$):} Se extrae $u = \text{A}$ ($d[\text{A}]=0$). Vértice permanente: $S = \{\text{A}\}$. Relajación de aristas salientes:
-    \begin{itemize}
-        \item $(A, B)$: $d[\text{A}] + 180 = 180 < d[\text{B}] (\infty) \implies d[\text{B}] \leftarrow 180$, $\pi[\text{B}] \leftarrow \text{A}$, \texttt{Decrease-Key}$(Q, \text{B}, 180)$.
-        \item $(A, C)$: $d[\text{A}] + 450 = 450 < d[\text{C}] (\infty) \implies d[\text{C}] \leftarrow 450$, $\pi[\text{C}] \leftarrow \text{A}$, \texttt{Decrease-Key}$(Q, \text{C}, 450)$.
-    \end{itemize}
-    \item \textbf{Paso 2 ($k=2$):} Se extrae $u = \text{B}$ ($d[\text{B}]=180$). $S = \{\text{A}, \text{B}\}$. Relajaciones:
-    \begin{itemize}
-        \item $(B, D)$: $180 + 220 = 400 < d[\text{D}] (\infty) \implies d[\text{D}] \leftarrow 400$, $\pi[\text{D}] \leftarrow \text{B}$, \texttt{Decrease-Key}$(Q, \text{D}, 400)$.
-        \item $(B, C)$: $180 + 400 = 580 \not< d[\text{C}] (450)$. Se descarta sin cambio.
-    \end{itemize}
-    \item \textbf{Paso 3 ($k=3$):} El mínimo en $Q$ es $u = \text{D}$ ($d[\text{D}]=400$). $S = \{\text{A}, \text{B}, \text{D}\}$. Relajaciones:
-    \begin{itemize}
-        \item $(D, E)$: $400 + 250 = 650 < d[\text{E}] (\infty) \implies d[\text{E}] \leftarrow 650$, $\pi[\text{E}] \leftarrow \text{D}$, \texttt{Decrease-Key}$(Q, \text{E}, 650)$.
-        \item $(D, C)$: $400 + 500 = 900 \not< d[\text{C}] (450)$. Se descarta.
-    \end{itemize}
-    \item \textbf{Paso 4 ($k=4$):} Se extrae $u = \text{C}$ ($d[\text{C}]=450$). $S = \{\text{A}, \text{B}, \text{D}, \text{C}\}$. Relajaciones:
-    \begin{itemize}
-        \item $(C, F)$: $450 + 350 = 800 < d[\text{F}] (\infty) \implies d[\text{F}] \leftarrow 800$, $\pi[\text{F}] \leftarrow \text{C}$, \texttt{Decrease-Key}$(Q, \text{F}, 800)$.
-        \item $(C, E)$: $450 + 600 = 1050 \not< d[\text{E}] (650)$. Se descarta.
-    \end{itemize}
-    \item \textbf{Paso 5 ($k=5$):} Se extrae $u = \text{E}$ ($d[\text{E}]=650$). $S = \{\text{A}, \text{B}, \text{D}, \text{C}, \text{E}\}$. Relajaciones:
-    \begin{itemize}
-        \item $(E, F)$: $650 + 700 = 1350 \not< d[\text{F}] (800)$. Se descarta.
-    \end{itemize}
-    \item \textbf{Paso 6 ($k=6$):} Se extrae el último vértice $u = \text{F}$ ($d[\text{F}]=800$). $S = V$. La cola $Q$ queda vacía. Finaliza la ejecución.
-\end{itemize}
+Partiendo de $s = \text{A}$ bajo la métrica de distancia física (Tabla~\ref{tab:traza_detallada}), la inicialización ($k=0$) fija $d[\text{A}]=0$, $d[v]=\infty$ para $v \neq \text{A}$ y $\pi[v]=\text{NIL}$. En $k=1$ se extrae A y se relajan $(\text{A},\text{B})$ a $180$ y $(\text{A},\text{C})$ a $450$. En $k=2$ sale B ($180$), actualizando D a $400$ mientras $(\text{B},\text{C})=580$ no mejora $450$. En $k=3$ sale D ($400$), fijando E en $650$ y descartando $(\text{D},\text{C})=900$. En $k=4$ sale C ($450$), actualizando F a $800$ y descartando $(\text{C},\text{E})=1050$. Por último, $k=5$ extrae E ($650$, descartando $(\text{E},\text{F})=1350$) y $k=6$ cierra F ($800$) dejando $Q$ vacía, con orden de extracción $\langle \text{A}, \text{B}, \text{D}, \text{C}, \text{E}, \text{F} \rangle$.
 
 \input{tablas/tabla_traza_detallada.tex}
 
-Al cierre de la iteración $k=6$ (Tabla~\ref{tab:traza_detallada}), con el vector de predecesores $\pi = \{\text{A}: \text{NIL}, \text{B}: \text{A}, \text{C}: \text{A}, \text{D}: \text{B}, \text{E}: \text{D}, \text{F}: \text{C}\}$ se reconstruyen estas rutas mínimas desde A:
+Con $\pi = \{\text{A}: \text{NIL}, \text{B}: \text{A}, \text{C}: \text{A}, \text{D}: \text{B}, \text{E}: \text{D}, \text{F}: \text{C}\}$ se reconstruyen las rutas óptimas hacia Mercado San Pedro y Plazoleta Limacpampa:
 \begin{align}
     \text{Ruta hacia Mercado San Pedro (E):} & \quad \text{A} \to \text{B} \to \text{D} \to \text{E} \quad (180 + 220 + 250 = 650.0\text{ m}), \\
     \text{Ruta hacia Plazoleta Limacpampa (F):} & \quad \text{A} \to \text{C} \to \text{F} \quad (450 + 350 = 800.0\text{ m}).
 \end{align}
-Bajo la métrica de tiempo efectivo con impedancia topográfica (Tabla~\ref{tab:aristas_cusco}), los costos son $165.33$ s y $144.45$ s, respectivamente, coincidiendo exactamente con la salida del software (Tabla~\ref{tab:resultados_distancias}). Por formato compacto de presentación, la Tabla~\ref{tab:resultados_distancias} muestra dichos tiempos redondeados a un decimal ($165.3$ s y $144.4$ s), mientras que \path{python/data/instances/cusco_centro.json} y la narrativa reportan los dos decimales exactos ($165.33$ s y $144.45$ s).
+Bajo la métrica de tiempo con impedancia topográfica, las sumas exactas coinciden a dos decimales en las Tablas~\ref{tab:aristas_cusco} y~\ref{tab:resultados_distancias} y en \path{python/data/instances/cusco_centro.json}: $44.82 + 56.76 + 63.75 = 165.33$~s hacia E y $108.00 + 36.45 = 144.45$~s hacia F.
 
 \input{tablas/tabla_resultados_distancias.tex}
 
 \subsection{Instancia de verificación canónica de CLRS}
-Para contrastar el solver con un ejemplo clásico de la literatura, el sistema incluye el archivo \path{python/data/instances/clrs_24_6.txt}, que conserva la numeración de la tercera edición (fig.~24.6) y equivale a la figura~22.6 de la cuarta edición de \textcite{cormen2022introduction}. El orden de extracción obtenido por el software es $\langle s, y, z, t, x \rangle$, con distancias definitivas $\langle 0, 5, 7, 8, 9 \rangle$, iguales a la solución analítica. Desde el directorio \path{python/}, esta comprobación se reproduce en consola mediante:
+Para contrastar el solver con la literatura, \path{python/data/instances/clrs_24_6.txt} reproduce el grafo clásico de \textcite[fig.~22.6]{cormen2022introduction} conservando la numeración de la tercera edición (fig.~24.6). El orden de extracción obtenido es $\langle s, y, z, t, x \rangle$ con distancias $\langle 0, 5, 7, 8, 9 \rangle$, idénticas a la solución analítica. Desde \path{python/} se reproduce con:
 \begin{lstlisting}[language=bash, caption={Comando reproducible para la instancia canónica de CLRS}]
 python main.py compare -i data/instances/clrs_24_6.txt -s s
 \end{lstlisting}
 
 \subsection{Red Vial Urbana Real de Cusco (OpenStreetMap)}
-El recorte OSM de conducción se descargó con OSMnx 2.1.1 alrededor de $(-13.5165,-71.9788)$, en un radio de 1,500 m. El \textit{snapshot} \texttt{cusco\_osm\_drive.json} guarda 891 nodos y 2,139 aristas dirigidas (2.40 aristas por vértice). El origen de la consulta es el nodo más próximo al centro indicado, no el centroide del grafo; el destino es el nodo alcanzable de mayor costo base desde ese origen. La ruta calculada contiene 17 vértices, suma 2,810.6 m y tiene un costo estimado de viaje de 387.197 s. Este costo no es el tiempo de cómputo de Dijkstra.
+El recorte OSM de conducción se descargó con OSMnx 2.1.1 en un radio de 1,500 m alrededor de $(-13.5165,-71.9788)$. El \textit{snapshot} \path{cusco_osm_drive.json} contiene 891 nodos y 2,139 aristas dirigidas (2.40 aristas por vértice). El origen es el nodo más próximo al centro indicado (no el centroide) y el destino es el vértice alcanzable de mayor costo base desde él; la ruta óptima tiene 17 vértices, 2,810.6 m y un costo estimado de viaje de 387.197 s (magnitud física distinta del tiempo de cómputo de Dijkstra).

@@ -1,23 +1,27 @@
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
+\fontsize{9}{11.2}\selectfont
+\renewcommand{\arraystretch}{1.16}
 \caption{Caso OSM: tiempo de Dijkstra por cola, mediana e IQR.}
 \label{tab:benchmark_osm}
-\begin{tabular}{lrrr}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
 Cola & Mediana ($\mu$s) & Q1 ($\mu$s) & Q3 ($\mu$s) \\
 \midrule
-\textbf{Binary Heap} & 15655.0 & 13065.6 & 19550.7 \\
-4-ary Heap & 19872.2 & 17335.0 & 22675.6 \\
-Fibonacci Heap & 26088.7 & 24033.9 & 27343.9 \\
+\textbf{Binary Heap} & 15\,655.0 & 13\,065.6 & 19\,550.7 \\
+4-ary Heap & 19\,872.2 & 17\,335.0 & 22\,675.6 \\
+Fibonacci Heap & 26\,088.7 & 24\,033.9 & 27\,343.9 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Sensibilidad meteorológica uniforme en la consulta OSM.}
+\fontsize{9}{11.2}\selectfont
+\renewcommand{\arraystretch}{1.16}
+\caption{Sensibilidad meteorológica uniforme en OSM.}
 \label{tab:sensibilidad_clima}
-\begin{tabular}{lrr}
+\begin{tabular}{@{}lrr@{}}
 \toprule
 Escenario & Tiempo (s) & Cambio (\%) \\
 \midrule

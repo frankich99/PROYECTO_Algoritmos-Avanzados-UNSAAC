@@ -1,0 +1,133 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\decimalpoint
+\usepackage[margin=1.75cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\sloppy
+\emergencystretch=2em
+
+\definecolor{unsaacMaroon}{HTML}{681C32}
+\definecolor{unsaacGold}{HTML}{8A6418}
+\definecolor{unsaacInk}{HTML}{1F1B1C}
+\definecolor{unsaacSoft}{HTML}{FAF5F6}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=unsaacMaroon,
+  urlcolor=unsaacMaroon,
+  pdftitle={Guion de Exposicion de 10 Minutos - Grupo 5 UNSAAC},
+  pdfauthor={Grupo 5 - UNSAAC}
+}
+\titleformat{\section}{\large\bfseries\color{unsaacMaroon}}{\thesection.}{0.5em}{}[\vspace{-0.2em}\color{unsaacGold}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{unsaacInk}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{unsaacMaroon}\textbf{Guion de Exposición (10 min) | Grupo 5}}
+\rhead{\small UNSAAC | IF456 Algoritmos Avanzados}
+\cfoot{\small\thepage}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\cuedir}[2]{\noindent\textbf{\color{unsaacMaroon}Diapositiva #1 (#2).}\ }
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries\color{unsaacMaroon} GUION HABLADO DE EXPOSICIÓN (10 MINUTOS)}\\[0.14cm]
+  {\normalsize\bfseries Rutas mínimas con distintas colas de prioridad en redes viales urbanas de la ciudad del Cusco}\\[0.08cm]
+  {\small Grupo 5 | Diapositivas: \path{Presentacion_10min_Grupo5_Rutas_Cusco.pdf} (10 principales + 1 de respaldo) | 9:35 hablados + 0:25 de margen}
+\end{center}
+
+\section{Cronograma de 10 minutos}
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.16}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}c l c c Y@{}}
+\toprule
+\textbf{Bloque} & \textbf{Expositor} & \textbf{Tramo} & \textbf{Diap.} & \textbf{Meta puntual} \\
+\midrule
+1 & Noe Choquenaira (133962) & 0:00--2:30 (2.50 min) & 1--3 & Presentar problema, pregunta, 3 ámbitos, modelo formal y apps. \\
+2 & Yeni Porroa (120893) & 2:30--4:45 (2.25 min) & 4--5 & Comparar cotas teóricas, \texttt{DAryHeap(d=4)} y vista web. \\
+3 & Romario Quispe (164257) & 4:45--7:25 (2.65 min) & 6--8 & Resumir Fibonacci, protocolo, tiempos, memoria y caso OSM Cusco. \\
+4 & Aldo Yaranga (103179) & 7:25--9:35 (2.15 min) & 9--10 & Mostrar certificado, 464 pruebas, estado de entrega y conclusiones. \\
+-- & Transiciones & 9:35--10:00 (0.42 min) & -- & Cambios de turno y pase limpio a preguntas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Guion hablado por diapositiva}
+
+\subsection{Bloque 1: Noe Choquenaira (0:00--2:30)}
+
+\cuedir{1}{0:00--0:25 | Portada}
+Buenos días profesor y compañeros. Somos el Grupo 5 de Algoritmos Avanzados. En estos diez minutos vamos a presentar el cierre de nuestro proyecto sobre rutas mínimas con distintas colas de prioridad en redes viales urbanas del Cusco. Todo lo que verán está respaldado por código en \texttt{v1.5.0}, 464 pruebas automatizadas, 144 commits integrados y un informe LaTeX de 75 páginas.
+
+\cuedir{2}{0:25--1:25 | Problema, pregunta y agenda}
+La pregunta central es concreta: en Python 3.12, ¿cuánto cambian el tiempo de pared, las operaciones y la memoria pico de Dijkstra si mantenemos el mismo grafo y solo reemplazamos la cola de prioridad? Para no mezclar supuestos, separamos tres ámbitos: primero \texttt{CUSCO-6}, una red didáctica de seis nodos con pendiente y tipo de vía; segundo, grafos sintéticos dispersos y densos con semilla \texttt{12345}; y tercero, dos recortes reales de OpenStreetMap del Cusco con tiempos de flujo nominal, sin pendiente ni tráfico medido por tramo. En la tabla derecha tienen el reparto exacto del equipo y los productos que integramos.
+
+\cuedir{3}{1:25--2:30 | Modelo formal y plataforma unificada}
+Formulamos el problema como $\mathcal{M}=(V,E,w,s,t,\mathcal{C},\Omega)$, sobre un dígrafo con pesos finitos no negativos. Toda entrada pasa por validación previa y se rechaza con código 2 en CLI o HTTP 422 en la API si incumple las reglas. En \texttt{CUSCO-6}, los costos óptimos verificados son 165.33 segundos de A a E y 144.45 segundos de A a F. A la derecha ven la web en React 19 con MapLibre y la app Android \texttt{v1.2.0} en Flutter con SQLite local. Ninguna duplica algoritmos: ambas consumen FastAPI \texttt{v1.5.0}, que cachea los snapshots OSM por fecha de modificación y tamaño. Ahora le doy paso a Yeni.
+
+\subsection{Bloque 2: Yeni Porroa (2:30--4:45)}
+
+\cuedir{4}{2:30--3:40 | Colas de prioridad y complejidad}
+Gracias Noe. El costo de Dijkstra depende de cuántas extracciones y disminuciones de clave exige cada cola. En la tabla comparamos el arreglo no ordenado frente al montículo binario, el 4-ario y Fibonacci. En el 4-ario dejamos escrito $4\log_4|V|$ para hacer visible que compara hasta cuatro hijos por nivel, aunque asintóticamente sigue siendo $O(\log|V|)$. En el núcleo, sin guardar todos los caminos, las tres colas usan $O(|V|)$ de espacio auxiliar.
+
+Para intercambiarlas sin tocar el bucle de Dijkstra definimos una clase abstracta \texttt{PriorityQueue}. Nuestro \texttt{DAryHeap} con aridad cuatro guarda los elementos en un arreglo contiguo y usa un diccionario \texttt{pos} para ubicar cada vértice en $O(1)$ al bajar su clave. Al bajar la altura a la mitad respecto al binario, hace menos comparaciones en \texttt{sift\_up}, lo que verificamos con 15 pruebas especializadas de aridad.
+
+\cuedir{5}{3:40--4:45 | Transparencia web y criterios de elección}
+Esta captura muestra la vista Datos y método en la web, alimentada por \texttt{ComplexityTable.tsx}. Ahí separamos las cotas de peor caso frente a las amortizadas y mostramos qué archivo implementa cada símbolo del modelo. En la práctica, usamos el binario como base en redes dispersas reales como Cusco OSM; el 4-ario conviene cuando suben los decrementos; Fibonacci queda como referencia amortizada teórica; y $A^*$ sirve para consultas punto a punto cuando hay coordenadas. Ninguna admite pesos negativos. Continúa Romario con el experimento.
+
+\subsection{Bloque 3: Romario Quispe (4:45--7:25)}
+
+\cuedir{6}{4:45--5:25 | Fibonacci y protocolo experimental}
+Gracias Yeni. En \texttt{FibonacciHeap} usamos listas circulares doblemente enlazadas con \texttt{FibNode} bajo \texttt{\_\_slots\_\_}: cuatro referencias de nodo y cuatro campos de datos. Escribimos \texttt{\_cascading\_cut} de forma iterativa para evitar desbordes de recursión y \texttt{\_consolidate} con un arreglo dinámico acotado por $\lfloor\log_\phi n\rfloor + 2$. Además retiramos las claves fijas de proveedores del código.
+
+El banco canónico reúne 1\,350 mediciones con semilla \texttt{12345}, reloj \texttt{perf\_counter\_ns}, dos calentamientos, recolección de basura desactivada y verificación previa con NetworkX. Aparte mantuvimos dos pilotos de 18 y 120 muestras. Y la memoria la medimos por separado con \texttt{tracemalloc} sobre el heap de Python, sin mezclarla con el cronómetro ni atribuir nada a cachés de CPU.
+
+\cuedir{7}{5:25--6:30 | Tiempos y memoria pico}
+En el gráfico izquierdo ven los tiempos sintéticos. El 4-ario obtiene la menor mediana en 7 de las 10 escalas, y el binario en 3 de 10. Sin embargo, los rangos intercuartílicos se solapan en las 10 escalas, así que no hay un ganador universal en Python 3.12. En $|V|=5\,000$, Fibonacci hace 19.5\,\% menos comparaciones que el binario, pero tarda entre 1.05 y 1.59 veces más por la sobrecarga de sus objetos enlazados.
+
+En el gráfico derecho, \texttt{tracemalloc} confirma crecimiento lineal $O(|V|)$: en cola aislada el binario usa 132.6 bytes por vértice, el 4-ario 134.8 y Fibonacci 153.7. En el solver completo con 5\,000 nodos, Fibonacci sube a 1\,531.3 KiB frente a 1\,177.0 del binario, un 30.1\,\% más. Y en el perfil denso, solo el 5.8\,\% de aristas dispara \texttt{decrease\_key}, el 11.7\,\% de las relajaciones.
+
+\cuedir{8}{6:30--7:25 | Caso aplicado OSM Cusco}
+Pasando al mapa real de Cusco, comparamos el recorte de 1.5 km (891 nodos y 2\,139 aristas únicas de 2\,148 registros crudos) frente al de 3.0 km (1\,938 nodos y 4\,753 únicas de 4\,798 crudos). La ruta óptima recorre la misma distancia física de 2\,810.6 metros; en 3 km sube 2.49 segundos porque la calle Siete Ventanas tiene registrada otra velocidad máxima. En 30 réplicas, el binario gana con 15.65 ms de mediana, seguido del 4-ario con 19.87 ms y Fibonacci con 26.09 ms. Con $A^*$ canónico bajamos de 887 a 823 expansiones (-7.2\,\%) manteniendo el costo exacto, y el factor climático Open-Meteo de 1.0691 escala el tiempo a 413.95 segundos sin cambiar la ruta porque es uniforme. Le paso la palabra a Aldo.
+
+\subsection{Bloque 4: Aldo Yaranga (7:25--9:35)}
+
+\cuedir{9}{7:25--8:40 | Verificación, 464 pruebas y estado real}
+Gracias Romario. Para no confiar a ciegas en el algoritmo, \texttt{certificate.py} audita cada resultado en $O(|V|+|E|)$ sin repetir Dijkstra: revisa $d[s]=0$, las desigualdades de Bellman, que los predecesores no formen ciclos de peso cero y el costo de las rutas reconstruidas. Además contrastamos contra Bellman-Ford, Dijkstra con arreglo y NetworkX.
+
+En la captura ven la vista de Evidencias con 464 pruebas en verde: 380 en Python (incluyendo 7 archivos inválidos y las 9 instancias didácticas), 44 en web y 40 en móvil. Las cuatro ramas ya están integradas en \texttt{main} en el commit \texttt{8f71bf4}, con 144 commits en total, y el informe se ajustó de 100 a 75 páginas manteniendo las 40 tablas y 11 figuras. Si quieren ver la ejecución en CLI, tenemos los tres comandos clave listos en la diapositiva de respaldo.
+
+\cuedir{10}{8:40--9:35 | Conclusiones y cierre}
+Para cerrar, tres ideas concretas. Primero, en la red real OSM de Cusco y en memoria aislada, el montículo binario fue la mejor opción práctica: 15.65 ms y 132.6 bytes por vértice. Segundo, en redes sintéticas el 4-ario encabezó 7 de 10 medianas, pero con IQR solapados en todas las escalas, así que la cota asintótica sola no basta en Python 3.12. Tercero, Fibonacci pagó en tiempo y en memoria su estructura de nodos enlazados, aunque el sistema completo quedó verificado con 464 pruebas y certificado en tiempo lineal.
+
+Nos quedan solo cuatro acciones externas: probar en clon limpio, recompilar los APK móviles con los assets actualizados, subir los tres libros Excel a la plataforma y atender la defensa oral. Muchas gracias por su atención; quedamos listos para sus preguntas.
+
+\section{Recordatorio rápido de rigor para preguntas}
+\begin{itemize}[leftmargin=1.3em, itemsep=2.5pt]
+  \item No afirmar que el 4-ario siempre gana: sus IQR se solapan con el binario en 10/10 escalas y el binario gana en Cusco OSM.
+  \item No decir que se midió caché L1/L2/L3: se midió memoria pico en Python con \texttt{tracemalloc}, sin contadores físicos \texttt{perf}.
+  \item No confundir las dos consultas $A^*$: la canónica da 887 $\to$ 823 (-7.2\,\%, 387.197 s); la consulta CLI corta da 245 $\to$ 76 (-69.0\,\%, 118.70 s).
+  \item No decir que OSM incluye pendientes o tráfico real por tramo: la pendiente solo existe en \texttt{CUSCO-6} y \texttt{road-grid}, y el clima (1.0691) es un factor uniforme.
+  \item Stack real: React 19 + TypeScript + MapLibre GL sobre FastAPI \texttt{v1.5.0}, y app móvil Flutter 3.47 \texttt{v1.2.0} con SQLite local.
+\end{itemize}
+
+\end{document}

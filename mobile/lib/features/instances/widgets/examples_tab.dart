@@ -193,10 +193,10 @@ class _ExampleCard extends StatelessWidget {
   }
 
   String _expectedSummary(BundledExample ex) {
-    if (!ex.validExpected) return 'Debe rechazarse (HTTP 422)';
+    if (!ex.validExpected) return 'Debe rechazarse al validar';
     if (ex.expectedCost == null) {
       return ex.expectedPath != null && ex.expectedPath!.isEmpty
-          ? 'Inalcanzable (costo null)'
+          ? 'Inalcanzable (sin camino)'
           : 'Por calcular en servidor';
     }
     final pathTxt = ex.expectedPath != null && ex.expectedPath!.isNotEmpty

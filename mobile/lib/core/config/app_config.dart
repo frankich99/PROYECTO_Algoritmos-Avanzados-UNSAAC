@@ -3,8 +3,8 @@ class AppConfig {
   const AppConfig._();
 
   static const String appTitle = 'Rutas Cusco Pro';
-  static const String appEdition = 'v1.2 Pro';
-  static const String appSubtitle = 'UNSAAC · v1.2 Pro';
+  static const String appEdition = 'v1.2.0';
+  static const String appSubtitle = 'UNSAAC · v1.2.0';
   static const String expectedApiVersion = '1.5.0';
 
   /// Producción en Render (Plan Free: puede tardar unos segundos al despertar).

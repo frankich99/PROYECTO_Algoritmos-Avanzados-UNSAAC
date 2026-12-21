@@ -3,73 +3,65 @@
 
 \subsection{Técnica Avanzada Central, Integración y Condiciones de Aplicación}
 \label{sec:tecnica_especializacion_c72}
-Dentro de la línea de optimización en redes y algoritmos de caminos mínimos (criterio AG-C7.2), la técnica avanzada central del proyecto es el \textbf{diseño e intercambio polimórfico de colas de prioridad indexadas con operación \texttt{Decrease-Key}} aplicadas al algoritmo de Dijkstra \parencite{cormen2022introduction}, complementado por búsqueda heurística $A^*$ consistente y verificación independiente en tiempo lineal:
-\begin{itemize}
-    \item \textbf{Colas de prioridad indexadas desde cero:} Siguiendo el enfoque de abstracción de colas indexadas descrito por \textcite{sedgewick2011} y el análisis de montículos $d$-arios y amortizados de \textcite{tarjan1983data}, se implementaron tres estructuras bajo el contrato común \texttt{PriorityQueue}: \texttt{IndexedMinHeap} ($d=2$), \texttt{DAryHeap} (configurable para $d \ge 2$, evaluado con $d=4$ y probado en $d \in \{2,3,4,8,16\}$) y \texttt{FibonacciHeap} (listas circulares doblemente enlazadas, consolidación dinámica por grado y corte en cascada iterativo con costo amortizado $O(1)^*$ en \texttt{Decrease-Key}).
-    \item \textbf{Extensión heurística y oráculo formal:} \texttt{a\_star\_solver} calibra automáticamente el factor admisible $\lambda = \min_{(u,v)\in E} w(u,v)/\|x_u - x_v\|$ y verifica la consistencia de la heurística en $O(|V|+|E|)$; \texttt{verify\_shortest\_paths} certifica la optimalidad sin reejecutar Dijkstra.
-    \item \textbf{Herramientas especializadas integradas:} \texttt{OSMnx 2.1.1} \parencite{boeing2025osmnx} y \texttt{NetworkX 3.7} para extracción reproducible y oráculo de verificación sobre redes reales de OpenStreetMap; \texttt{FastAPI} y \texttt{Pydantic} como contrato tipado único; \texttt{MapLibre GL} y \texttt{Flutter/SQLite} como clientes que consumen los resultados del núcleo sin reimplementar los solvers. El protocolo comparativo sobre familias de grafos dispersos y densos sigue las recomendaciones experimentales de \textcite{cherkassky1996shortest}.
-    \item \textbf{Limitaciones y condiciones de aplicación:} Dijkstra y $A^*$ requieren estrictamente pesos no negativos ($w(e) \ge 0$); si existen pesos negativos se rechaza la instancia antes de ejecutar el solver y se deriva el diagnóstico de ciclos negativos a \texttt{bellman\_ford} \parencite{cormen2022introduction}. Para $A^*$, la ausencia de coordenadas válidas reduce la heurística a $h=0$ (equivalente a Dijkstra). Las mediciones en Python reflejan la sobrecarga del intérprete CPython y no se extrapolan directamente a C++ o Rust.
-\end{itemize}
-
-La Tabla~\ref{tab:tecnicas_especializacion_c72} sintetiza los requisitos, limitaciones y situaciones de aplicación de cada técnica avanzada central integrada en el núcleo del proyecto.
+La técnica central del proyecto es el intercambio polimórfico de colas de prioridad indexadas con \texttt{Decrease-Key} dentro de Dijkstra \parencite{cormen2022introduction}, complementado por $A^*$ consistente y un certificador lineal. Siguiendo las abstracciones de \textcite{sedgewick2011} y el análisis de montículos $d$-arios y amortizados de \textcite{tarjan1983data}, \texttt{IndexedMinHeap} ($d=2$), \texttt{DAryHeap} ($d \ge 2$, evaluado con $d=4$ y probado en $\{2,3,4,8,16\}$) y \texttt{FibonacciHeap} (consolidación dinámica por grado y corte en cascada iterativo) comparten la interfaz \texttt{PriorityQueue}. A ello se suman \texttt{a\_star\_solver} (calibración de $\lambda = \min_{(u,v)\in E} w(u,v)/\|x_u-x_v\|$ y consistencia en $O(|V|+|E|)$), \texttt{verify\_shortest\_paths} (sin reejecutar Dijkstra), \texttt{OSMnx 2.1.1} \parencite{boeing2025osmnx} con \texttt{NetworkX 3.7} como oráculo, \texttt{FastAPI}/\texttt{Pydantic} como contrato tipado, y los clientes \texttt{MapLibre GL} y \texttt{Flutter/SQLite}, bajo las pautas experimentales de \textcite{cherkassky1996shortest}. Dijkstra y $A^*$ exigen $w(e) \ge 0$; las instancias con pesos negativos se rechazan antes del solver y se derivan a \texttt{bellman\_ford} para diagnosticar ciclos negativos. Si faltan coordenadas válidas, $A^*$ decae a $h=0$ (Dijkstra). Los tiempos reflejan el intérprete CPython y no se extrapolan a C++ o Rust.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.5}{10.3}\selectfont
-    \renewcommand{\arraystretch}{1.14}
+    \fontsize{8.3}{10.1}\selectfont
+    \renewcommand{\arraystretch}{1.11}
     \setlength{\tabcolsep}{4pt}
     \caption{Técnicas avanzadas centrales: requisitos, limitaciones y situaciones de aplicación (AG-C7.2)}
     \label{tab:tecnicas_especializacion_c72}
-    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.20cm} >{\raggedright\arraybackslash}p{3.85cm} >{\raggedright\arraybackslash}p{4.20cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.10cm} >{\raggedright\arraybackslash}p{3.75cm} >{\raggedright\arraybackslash}p{4.35cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Técnica avanzada central} & \textbf{Requisitos} & \textbf{Limitaciones} & \textbf{Situaciones de aplicación} \\
         \midrule
-        \textbf{Binario indexado} (\path{IndexedMinHeap}) & Pesos $w(e)\ge 0$ finitos, vértices \textit{hashables} para el índice \path{pos} en $O(1)$ y arreglo contiguo. & \path{decrease_key} toma $O(\log_2 |V|)$ (mayor altura que $d=4$); memoria extra de \path{pos} ($\approx 132.6$~B/nodo en CPython). & Línea base por defecto en redes viales dispersas como Cusco OSM (menor mediana: 15.65~ms) y consultas SSSP generales. \\
+        \textbf{Binario indexado} (\path{IndexedMinHeap}) & Pesos $w(e)\ge 0$ finitos, vértices \textit{hashables} para \path{pos} en $O(1)$ y arreglo contiguo. & \path{decrease_key} toma $O(\log_2 |V|)$ (mayor altura que $d=4$); sobrecarga de \path{pos} ($\approx 132.6$~B/vértice en CPython). & Línea base en redes viales dispersas como Cusco OSM (15.65~ms) y consultas SSSP generales. \\
         \addlinespace
-        \textbf{Montículo 4-ario} (\path{DAryHeap(d=4)}) & Pesos $w(e)\ge 0$ finitos, aridad entera $d\ge 2$ y diccionario inverso \path{pos} sobre arreglo contiguo. & \path{extract_min} compara hasta 4 hijos por nivel ($O(4\log_4 |V|)$); en CPython sus IQR se solapan con el binario. & Grafos con alta proporción de \path{decrease_key} frente a extracciones (menor mediana en 7 de 10 escalas sintéticas). \\
+        \textbf{Montículo 4-ario} (\path{DAryHeap(d=4)}) & Pesos $w(e)\ge 0$ finitos, aridad entera $d\ge 2$ y diccionario inverso \path{pos} sobre arreglo contiguo. & \path{extract_min} compara hasta 4 hijos por nivel ($4\log_4 |V| = O(\log |V|)$); IQR solapados con el binario en CPython. & Grafos con alta frecuencia de \path{decrease_key} frente a extracciones (menor mediana en 7 de 10 escalas sintéticas). \\
         \addlinespace
-        \textbf{Montículo de Fibonacci} (\path{FibonacciHeap}) & Pesos $w(e)\ge 0$ finitos, mapa \path{nodes_map} y listas circulares doblemente enlazadas con \path{FibNode} (8 referencias). & Mayor constante en CPython (1.05--1.59$\times$ en tiempo y $\approx 153.7$~B/nodo); un \path{extract_min} aislado puede costar $O(|V|)$. & Análisis de cotas amortizadas $O(|E|+|V|\log |V|)$ y grafos muy densos donde dominan decrementos (preferible en código compilado). \\
+        \textbf{Montículo de Fibonacci} (\path{FibonacciHeap}) & Pesos $w(e)\ge 0$ finitos, mapa \path{nodes_map} y \path{FibNode} (4 referencias de nodo y 4 campos). & Mayor constante en CPython (1.05--1.59$\times$ en tiempo; $\approx 153.7$~B/vértice); un \path{extract_min} aislado cuesta hasta $O(|V|)$. & Estudio de cotas amortizadas $O(|E|+|V|\log |V|)$ y grafos muy densos donde dominan decrementos (mejor en código compilado). \\
         \addlinespace
-        \textbf{$A^*$ consistente} ($\lambda$-escalado) & Consulta punto a punto $(s,t)$, $w(e)\ge 0$ y coordenadas $\mathcal{C}(v)$ válidas para calibrar $\lambda > 0$ consistente. & Sin coordenadas decae a $h=0$ (Dijkstra); un $\lambda$ global mínimo por arista limita la poda (7.2\% en Cusco OSM) y añade validación $O(|V|+|E|)$. & Ruteo dirigido de origen a destino en redes con geometría compatible (como OpenStreetMap) para podar nodos sin perder optimalidad. \\
+        \textbf{$A^*$ consistente} ($\lambda$-escalado) & Consulta $(s,t)$, $w(e)\ge 0$ y coordenadas $\mathcal{C}(v)$ válidas para calibrar $\lambda > 0$. & Sin coordenadas decae a $h=0$; un $\lambda$ global mínimo limita la poda (7.2\% en Cusco OSM) y añade validación $O(|V|+|E|)$. & Ruteo punto a punto en redes con geometría compatible (OSM) sin sacrificar optimalidad. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Alternativas Consideradas}
-La Tabla~\ref{tab:alternativas_stack} resume las alternativas evaluadas en seis capas. Se distingue entre la tecnología adoptada para el prototipo y las opciones consideradas para una eventual ampliación. No se valoró la novedad por sí misma, sino la capacidad de aprender, integrar, probar y justificar cada herramienta.
+La Tabla~\ref{tab:alternativas_stack} compara las alternativas evaluadas por capa tecnológica y el criterio que determinó la elección para el prototipo.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.8}{10.5}\selectfont
-    \renewcommand{\arraystretch}{1.10}
+    \fontsize{8.6}{10.3}\selectfont
+    \renewcommand{\arraystretch}{1.08}
     \caption{Alternativas por capa tecnológica}
     \label{tab:alternativas_stack}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{3.65cm} >{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{3.65cm} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Capa} & \textbf{Alternativas} & \textbf{Decisión} & \textbf{Criterio principal} \\
         \midrule
-        Lenguaje principal & C++20, Rust 1.75, Python 3.12 & \textbf{Python 3.12} & Expresividad algorítmica, tipado, instrumentación y rapidez de experimentación. \\
-        Red vial y grafos & OSMnx/NetworkX, Overpass API, PostGIS & \textbf{OSMnx + NetworkX} & Descarga y conversión reproducible a grafo dirigido; NetworkX se usa como oráculo. \\
-        Pruebas & pytest, unittest, GoogleTest & \textbf{pytest} & Parametrización, fixtures, aserciones y compatibilidad directa con el código Python. \\
-        Interfaz web & React + MapLibre, Dash, Flask + HTML & \textbf{React + FastAPI + MapLibre} & Separa la interfaz TypeScript del núcleo Python, expone contratos HTTP verificables y permite mapas interactivos sin acoplar el cálculo a la vista. \\
-        Aplicación móvil & Flutter/Dart, React Native, Kivy & \textbf{Flutter 3.47 + Dart 3.13} & Comparte el mismo contrato FastAPI sin duplicar solvers; ofrece interfaz táctil adaptativa, SQLite interno del dispositivo y compilación Android verificada. \\
-        Documentación & LaTeX, Typst, Word & \textbf{LaTeX + BibLaTeX/Biber} & Ecuaciones, tablas, referencias APA y control de versiones. \\
+        Lenguaje principal & C++20, Rust 1.75, Python 3.12 & \textbf{Python 3.12} & Expresividad algorítmica, tipado, instrumentación y agilidad experimental. \\
+        Red vial y grafos & OSMnx/NetworkX, Overpass API, PostGIS & \textbf{OSMnx + NetworkX} & Extracción reproducible a dígrafo; NetworkX sirve como oráculo. \\
+        Pruebas & pytest, unittest, GoogleTest & \textbf{pytest} & Parametrización, fixtures y compatibilidad directa con Python. \\
+        Interfaz web & React + MapLibre, Dash, Flask + HTML & \textbf{React + FastAPI + MapLibre} & Separa la vista TypeScript del núcleo Python mediante contratos HTTP y mapas interactivos. \\
+        Aplicación móvil & Flutter/Dart, React Native, Kivy & \textbf{Flutter 3.47 + Dart \textasciicircum{}3.13.5} & Reutiliza FastAPI sin duplicar solvers; SQLite local y compilación Android verificada. \\
+        Documentación & LaTeX, Typst, Word & \textbf{LaTeX + BibLaTeX/Biber} & Ecuaciones, tablas, formato APA y control de versiones. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Criterios de Comparación}
-Se usaron cuatro criterios ponderados: C1 expresividad algorítmica (30\%), C2 instrumentación y aislamiento del ruido (25\%), C3 reproducibilidad y portabilidad (25\%) y C4 curva de aprendizaje (20\%). La Tabla~\ref{tab:matriz_multicriterio} presenta una escala ordinal de 1 a 5. Los puntajes son un juicio técnico del equipo, no una medición física; se incluyen para hacer explícita la decisión, no para simular precisión inexistente.
+El lenguaje principal se evaluó con cuatro criterios ponderados: S1 expresividad algorítmica (30\%), S2 instrumentación y aislamiento del ruido (25\%), S3 reproducibilidad y portabilidad (25\%) y S4 curva de aprendizaje (20\%). Los puntajes de la Tabla~\ref{tab:matriz_multicriterio} (escala ordinal 1--5) reflejan un juicio técnico del equipo para transparentar la decisión, no una medición física.
 
 \begin{table}[H]
     \centering
-    \fontsize{9.5}{11.5}\selectfont
-    \renewcommand{\arraystretch}{1.15}
+    \fontsize{9.5}{11.3}\selectfont
+    \renewcommand{\arraystretch}{1.12}
     \caption{Matriz multicriterio del lenguaje principal (escala 1--5)}
     \label{tab:matriz_multicriterio}
     \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xccccc@{}}
         \toprule
-        \textbf{Alternativa} & \textbf{C1 (30\%)} & \textbf{C2 (25\%)} & \textbf{C3 (25\%)} & \textbf{C4 (20\%)} & \textbf{Ponderado} \\
+        \textbf{Alternativa} & \textbf{S1 (30\%)} & \textbf{S2 (25\%)} & \textbf{S3 (25\%)} & \textbf{S4 (20\%)} & \textbf{Ponderado} \\
         \midrule
         \textbf{Python 3.12} & 5.0 & 4.2 & 4.8 & 4.8 & \textbf{4.71} \\
         C++20 & 3.8 & 4.8 & 3.5 & 2.8 & 3.78 \\
@@ -80,33 +72,23 @@ Se usaron cuatro criterios ponderados: C1 expresividad algorítmica (30\%), C2 i
 
 \subsection{Tecnología Seleccionada y Justificación}
 \begin{enumerate}
-    \item \textbf{Python 3.12.8.} Permite expresar los algoritmos con tipado, instrumentación fina y pruebas sin cadena de compilación. Las tres colas se implementaron desde cero siguiendo la separación por interfaz propuesta por \textcite{sedgewick2011} y \textcite{tarjan1983data}; no se utilizó \texttt{heapq} para las estructuras evaluadas. La contrapartida es que los tiempos absolutos incluyen la sobrecarga del intérprete y, tal como advierten \textcite{cherkassky1996shortest}, las comparaciones empíricas deben acotarse al lenguaje y al entorno donde se ejecutan.
-    \item \textbf{OSMnx 2.1.1 y NetworkX 3.7.} OSMnx descarga y convierte la red vial; NetworkX se usa como oráculo de distancias. La red se congela en JSON para que el análisis no dependa de una descarga en vivo.
-    \item \textbf{pytest 9.1.1.} Pruebas parametrizadas, fixtures y ejecución selectiva. La suite completa se ejecuta con \texttt{python -m pytest python/tests -q}.
-    \item \textbf{React 19.2, TypeScript 5.9, Vite 7.2, MapLibre GL 6.16 y FastAPI 0.115.} Constituyen la plataforma web del proyecto: una aplicación TypeScript publicada en GitHub Pages para consultar rutas, comparar resultados, revisar la cobertura OSM y consultar la procedencia de los datos, conectada a una API Python desplegada en Render mediante Docker que reutiliza el núcleo. Dash y Flask + HTML se consideraron alternativas, pero no se implementaron. La interfaz es un medio de interacción; el núcleo evaluado sigue siendo el algoritmo.
-    \item \textbf{Flutter 3.47 y Dart 3.13 (aplicación móvil integrada).} Se implementó el cliente móvil multiplataforma en \texttt{mobile/} bajo arquitectura MVVM (\texttt{provider}, \texttt{go\_router}, \texttt{flutter\_map} y \texttt{sqflite}). Consume exactamente el mismo backend FastAPI (\texttt{v1.5.0}) para los algoritmos oficiales y la generación por semillas, evitando divergencias entre plataformas, y almacena borradores, instancias y resultados en la base SQLite interna del teléfono (sin servidor de base de datos externo). Android se compiló y verificó mediante APK de desarrollo; la compilación iOS queda estructurada para ejecutarse en un entorno macOS con Xcode.
-    \item \textbf{LaTeX con BibLaTeX y Biber.} Informe reproducible, ecuaciones y referencias APA. La compilación se automatiza con \texttt{compilar.ps1}.
-    \item \textbf{Servicios meteorológicos (Open-Meteo y OpenWeatherMap API).} Se implementó un diseño de doble proveedor en \texttt{src/services/weather.py}. Como opción sin credenciales se emplea Open-Meteo (datos de modelo). Como proveedor alternativo autenticado se integró \texttt{OpenWeatherMapClient} (\url{https://home.openweathermap.org/users/sign_up}). Ambas fuentes alimentan \texttt{WeatherObservation}; las consultas opcionales de la web son temporales y no reescriben el caso canónico. Una clave debe suministrarse localmente, nunca en archivos versionados.
-    \item \textbf{Modelo horario de tráfico.} Reglas deterministas y coeficientes hipotéticos por franja y tipo de vía; la interfaz muestra los factores, pero aplica solo el de avenida de forma uniforme a la ruta OSM. El cliente opcional de TomTom no dispone de un experimento canónico ni de pruebas de red en este repositorio; no se declara tráfico calibrado.
+    \item \textbf{Python 3.12.8.} Permite implementar las tres colas desde cero sin \texttt{heapq} y bajo una interfaz común \parencite{sedgewick2011,tarjan1983data}. Sus tiempos absolutos incluyen la sobrecarga del intérprete, por lo que las comparaciones se acotan a este entorno \parencite{cherkassky1996shortest}.
+    \item \textbf{OSMnx 2.1.1 y NetworkX 3.7.} OSMnx extrae la red y la congela en JSON; NetworkX actúa como oráculo de distancias.
+    \item \textbf{pytest 9.1.1.} Habilita fixtures y parametrización mediante \texttt{python -m pytest python/tests -q}.
+    \item \textbf{React 19.2, TypeScript 5.9, Vite 7.2, MapLibre GL 6.16 y FastAPI 0.115 (\texttt{v1.5.0}).} La web en GitHub Pages consume la API Dockerizada en Render para explorar rutas, cobertura OSM y resultados, manteniendo el algoritmo desacoplado de la vista.
+    \item \textbf{Flutter 3.47 y Dart \texttt{\textasciicircum{}3.13.5} (versión móvil \texttt{1.2.0+2}).} Cliente MVVM en \path{mobile/} (\texttt{provider}, \texttt{go\_router}, \texttt{flutter\_map} y \texttt{sqflite}). Consume el mismo backend FastAPI (\texttt{v1.5.0}) y persiste borradores, instancias y resultados en SQLite local (sin servidor de base de datos externo). Android cuenta con APK de desarrollo verificado; iOS queda listo para compilar en macOS con Xcode.
+    \item \textbf{LaTeX con BibLaTeX y Biber.} Generación reproducible del informe y citas APA mediante \path{latex/compilar.ps1}.
+    \item \textbf{Servicios meteorológicos.} \path{python/src/services/weather.py} integra Open-Meteo (datos de modelo, sin credenciales) y \texttt{OpenWeatherMapClient} (\url{https://home.openweathermap.org/users/sign_up}) bajo \texttt{WeatherObservation}; las consultas web son temporales, no alteran el caso canónico y las claves nunca se versionan.
+    \item \textbf{Tráfico horario hipotético.} Reglas deterministas por franja; la interfaz aplica únicamente el factor de avenida de forma uniforme en la ruta OSM. El cliente opcional TomTom no tiene experimento canónico ni pruebas de red.
 \end{enumerate}
 
 \subsection{Procedimiento de Aprendizaje e Integración}
-La adopción del stack se ejecutó por etapas incrementales, manteniendo un núcleo Python estable mientras se incorporaban validadores, servicios HTTP y clientes gráficos (respaldado por el Anexo~C y la bitácora grupal):
-\begin{enumerate}
-    \item \textbf{Núcleo algorítmico y colas indexadas (02--04/10/2026):} Implementación inicial de Dijkstra y \texttt{IndexedMinHeap}, seguida por \texttt{DAryHeap} ($d=4$), \texttt{FibonacciHeap} y la primera batería de pruebas AAA bajo la interfaz común \texttt{PriorityQueue}.
-    \item \textbf{Validación, $A^*$ y red real OSM (22--28/10/2026):} Incorporación de lectura/validación multi-formato (\path{graph_io.py}), certificado $O(|V|+|E|)$, búsqueda $A^*$ consistente, congelado de \textit{snapshots} OSM de Cusco y ejecución del banco canónico de 1\,350 tiempos.
-    \item \textbf{Piloto, plataforma web dual y despliegue FastAPI (04--12/11/2026):} Ejecución del piloto reproducible, construcción de la API REST en FastAPI (\path{python/web_api.py}) y empaquetado multietapa mediante \path{Dockerfile} (compilación de React en Node~22 y ejecución en \texttt{python:3.12-slim} con \texttt{uvicorn} bajo usuario sin privilegios) junto con el manifiesto \path{render.yaml} (chequeo \path{/api/v1/health} y CORS acotado a GitHub Pages). En el cliente \textbf{React~19 + MapLibre~GL}, se implementó un modo dual en \path{web/src/api.ts} y \path{web/src/clientFallback.ts}: conectado a FastAPI ejecuta ruteo y experimentos en vivo; publicado en GitHub Pages sin backend activo cambia a modo estático de solo lectura sobre los \textit{snapshots} OSM y resultados JSON guardados, sin fabricar tiempos simulados.
-    \item \textbf{Cliente móvil Flutter con SQLite (12--14/11/2026):} Desarrollo de \path{mobile/} con arquitectura MVVM (\texttt{provider}, \texttt{go\_router}, \texttt{flutter\_map} y \texttt{sqflite}), conectado al mismo contrato \path{/api/v1/*} de FastAPI para preservar una fuente única de cálculo, con persistencia local en \path{rutas_cusco_local.db}, respaldo de lectura offline y compilación verificada del APK Android.
-    \item \textbf{Optimización de E/S y perfilado espacial (07/12/2026):} Adición de caché en memoria para \textit{snapshots} OSM en FastAPI, retiro de claves fijas de proveedores, perfilado sistemático de memoria pico con \texttt{tracemalloc} (\path{memory_benchmark.py}) expuesto en las interfaces web y móvil, y pruebas especializadas por aridad (\path{test_dary_specialized.py}) y de validación del modelo (\path{test_model_validation.py}).
-\end{enumerate}
+La integración procedió en cinco etapas: (1) \textbf{02--04/10/2026:} Dijkstra, \texttt{IndexedMinHeap}, \texttt{DAryHeap}, \texttt{FibonacciHeap} y primeras pruebas AAA; (2) \textbf{22--28/10/2026:} \path{python/src/io/graph_io.py}, certificado $O(|V|+|E|)$, $A^*$, congelado de \textit{snapshots} OSM y banco canónico de 1\,350 tiempos; (3) \textbf{04--12/11/2026:} piloto reproducible, \path{python/web_api.py}, \path{Dockerfile} multietapa (React en Node~22 y \texttt{python:3.12-slim} con \texttt{uvicorn} sin privilegios), \path{render.yaml} (\path{/api/v1/health} y CORS acotado a GitHub Pages) y modo dual en \path{web/src/api.ts} y \path{web/src/clientFallback.ts} (ruteo en vivo con FastAPI o lectura estática de JSON verificados); (4) \textbf{12--14/11/2026:} cliente Flutter MVVM con contrato \path{/api/v1/*}, SQLite en \path{rutas_cusco_local.db} y APK Android; y (5) \textbf{07/12/2026:} caché OSM en memoria, retiro de claves fijas, \path{python/src/benchmarks/memory_benchmark.py} (expuesto en web y móvil), \path{python/tests/test_dary_specialized.py} y \path{python/tests/test_model_validation.py}.
 
 \subsection{Dificultades de Adopción y Soluciones Aplicadas}
 \begin{itemize}
-    \item \textbf{Dependencias geoespaciales en Windows.} OSMnx depende de bibliotecas geoespaciales cuya instalación puede variar entre equipos. Las pruebas de carga usan el \textit{snapshot} JSON congelado sin repetir la descarga. \texttt{requirements.txt} fija versiones mínimas, mientras que \path{Dockerfile} y \path{requirements-runtime.txt} aíslan el entorno de ejecución del servidor.
-    \item \textbf{Codificación de consola.} La consola CP1252 producía errores con caracteres Unicode. Se forzó UTF-8 en lectura/escritura de archivos y se usaron mensajes compatibles en los registros de la CLI.
-    \item \textbf{Reproducibilidad de tiempos.} El banco guardado usa \texttt{perf\_counter\_ns}, calentamientos y mediana/IQR, con el recolector desactivado durante cada muestra. No se asume que una repetición produzca los mismos tiempos de pared.
-    \item \textbf{Interfaz web en modo dual y estado.} React mantiene el estado de la sesión en el cliente; FastAPI valida cada solicitud y lee los \textit{snapshots} versionados (con caché por \texttt{mtime} y tamaño) sin reescribir los JSON canónicos. En despliegue estático sin servidor, \path{clientFallback.ts} limita la vista a los datos verificados y advierte explícitamente cuando una operación requiere FastAPI.
-    \item \textbf{Fuente única de verdad entre Python y Dart (cliente Flutter).} Reimplementar Dijkstra, $A^*$ o los generadores aleatorios en Dart habría creado discrepancias en los costos y en las secuencias pseudoaleatorias (el generador PRNG de Dart no reproduce el de Python para la misma semilla). Se formalizó un contrato único (\path{mobile/assets/docs/contrato_movil_api.md}) sobre \path{/api/v1/catalog} y \path{/api/v1/routes/solve} que delega todo cálculo y generación oficial a FastAPI, manejando explícitamente IDs mixtos (texto/entero), destinos inalcanzables (\texttt{cost = null}) y coordenadas en orden \texttt{[lon, lat]}.
-    \item \textbf{Persistencia offline en SQLite y manifiesto de \textit{assets} en Flutter.} Para trabajar con conectividad intermitente sin montar un servidor de base de datos externo, se implementó \texttt{AppDatabase} sobre \texttt{sqflite} (\path{rutas_cusco_local.db}) con esquema versionado para tres tablas (\texttt{saved\_instances}, \texttt{saved\_routes} y \texttt{saved\_experiments}), probado en escritorio con \texttt{sqflite\_common\_ffi}. Asimismo, los archivos JSON de benchmarks, memoria y documentación se declararon en el manifiesto de \path{pubspec.yaml} y se cargan mediante \texttt{AssetBundle} (\texttt{AnalysisRepository} y \texttt{DocsRepository}), habilitando consulta offline automática cuando la API no está disponible.
-    \item \textbf{Consulta meteorológica opcional.} Se integraron Open-Meteo y OpenWeatherMap. Las claves de proveedores se leen únicamente desde variables de entorno o archivos \texttt{.env} locales excluidos de Git (\path{src/services/provider_keys.py}), sin credenciales fijas en el código fuente ni en el compilado web. Cuando una clave falla o no hay red, la interfaz conserva la lectura guardada sin presentarla como observación nueva.
+    \item \textbf{Dependencias y codificación.} Para evitar fallos de bibliotecas geoespaciales en Windows, las pruebas leen los JSON congelados; \path{python/requirements.txt} fija mínimos y \path{Dockerfile} junto con \path{python/requirements-runtime.txt} aíslan el servidor. Los errores de consola CP1252 se resolvieron forzando UTF-8 en lectura/escritura y registros de CLI.
+    \item \textbf{Tiempos y modo web dual.} El banco usa \texttt{perf\_counter\_ns}, calentamientos, mediana/IQR y recolector desactivado durante cada muestra. FastAPI almacena \textit{snapshots} en caché por \texttt{mtime} y tamaño sin reescribir los JSON canónicos; sin backend, \path{clientFallback.ts} restringe la web a datos guardados.
+    \item \textbf{Consistencia de cálculo entre Python y Dart.} Como el PRNG de Dart no reproduce al de Python para la misma semilla, \path{mobile/assets/docs/contrato_movil_api.md} delega cálculos y generación oficial a \path{/api/v1/catalog} y \path{/api/v1/routes/solve}, contemplando IDs mixtos, destinos inalcanzables (\texttt{cost = null}) y coordenadas \texttt{[lon, lat]}.
+    \item \textbf{Persistencia offline y credenciales.} \texttt{AppDatabase} (\texttt{sqflite}, \path{rutas_cusco_local.db}) gestiona \texttt{saved\_instances}, \texttt{saved\_routes} y \texttt{saved\_experiments} (probado con \texttt{sqflite\_common\_ffi}), mientras \path{mobile/pubspec.yaml} y \texttt{AssetBundle} (\texttt{AnalysisRepository} y \texttt{DocsRepository}) sirven los JSON de análisis y documentación sin red. Las claves de clima se leen solo desde entorno o \texttt{.env} local (\path{python/src/services/provider_keys.py}), conservando la lectura guardada ante fallos.
 \end{itemize}
