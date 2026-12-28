@@ -9,22 +9,25 @@ La navegación sobre la red vial se formula como un problema de camino mínimo d
 \end{equation}
 donde $V$ reúne intersecciones, $E \subseteq V \times V$ los tramos dirigidos, $w: E \to \mathbb{R}_{\ge 0}$ el costo finito no negativo, $s \in V$ el origen, $t \in V$ el destino opcional, $\mathcal{C}: V \to \mathbb{R}^2$ las coordenadas cuando existen y $\Omega = (m_{\text{clima}}, c_{\text{tráfico}}) \in [1, \infty)^2$ los multiplicadores escalares uniformes de escenario ambiental y horario (en escenarios de sensibilidad diferenciados por tipología vial en \path{traffic.py}, el segundo factor se evalúa como $c_{\text{tráfico}}(\tau)$).
 
-El modelo distingue tres instancias de evaluación para evitar mezclar supuestos: (1) el \textbf{ámbito ilustrativo} (\path{cusco_centro.json} e \path{instancias_pruebas/}), con longitudes, tipología y pendientes supuestas $\theta(u,v)$ regidas por~\eqref{eq:costo}; (2) el \textbf{ámbito sintético} (\texttt{benchmark\_network}), con semillas fijas~\eqref{eq:semillas} en perfiles disperso ($|E|=4|V|$) y denso ($|E|\approx 0.08|V|(|V|-1)$) y pesos adimensionales en $[1, 1000]$; y (3) el \textbf{ámbito geoespacial real} (\textit{snapshots} OSM de Cusco), de 1.5~km ($|V|=891$) y 3.0~km ($|V|=1,938$), con 2,148 y 4,798 registros crudos reducidos a 2,139 y 4,753 aristas dirigidas únicas tras colapsar 9 y 45 aristas paralelas (incluyendo 1 y 8 lazos propios), coordenadas WGS84 y tiempos nominales \texttt{travel\_time\_sec} sin pendientes ni congestión medida por tramo.
+El modelo distingue tres instancias de evaluación para evitar mezclar supuestos: (1) el \textbf{ámbito ilustrativo} (\path{cusco_centro.json} e \path{instancias_pruebas/}), con longitudes, tipología y pendientes supuestas $\theta(u,v)$ regidas por~\eqref{eq:costo}; (2) el \textbf{ámbito sintético} (\texttt{benchmark\_network}), con semillas fijas~\eqref{eq:semillas} en perfiles disperso ($|E|=4|V|$) y denso ($|E|\approx 0.08|V|(|V|-1)$) y pesos adimensionales en $[1, 1000]$; y (3) el \textbf{ámbito geoespacial real} (\textit{snapshots} OSM de Cusco), de 1.5~km ($|V|=891$) y 3.0~km ($|V|=1\,938$), donde 2\,148 y 4\,798 aristas crudas se redujeron a 2\,139 y 4\,753 aristas dirigidas únicas tras colapsar 9 y 45 aristas paralelas al menor peso: en 1.5~km su único lazo propio (\texttt{5996728222} $\to$ \texttt{5996728222}) no era paralelo y permanece dentro de las 2\,139 aristas únicas (2\,138 no-lazo), mientras que en 3.0~km existían 8 lazos propios crudos sobre 6 vértices, de modo que 2 duplicados se colapsaron en las 45 paralelas y 6 permanecen dentro de las 4\,753 aristas únicas (4\,747 no-lazo), junto con coordenadas WGS84 y tiempos nominales \texttt{travel\_time\_sec} sin pendientes ni congestión medida por tramo.
 
-El análisis asintótico adopta el modelo Word-RAM con aritmética IEEE-754 de 64 bits \parencite{cormen2022introduction,tarjan1983data}: las operaciones aritméticas y comparaciones cuestan $O(1)$, y el acceso a listas de adyacencia e índices inversos (\texttt{pos}, \texttt{nodes\_map}) se apoya en el costo esperado $O(1)$ de \texttt{dict} en CPython. En correspondencia con~\eqref{eq:objetivo}, \eqref{eq:variables}, \eqref{eq:flujo} y~\eqref{eq:z}, todo solucionador de $\mathcal{M}$ debe devolver un par $(d,\pi)$ que cumpla la condición de optimalidad de Bellman:
+El análisis asintótico adopta el modelo Word-RAM con aritmética IEEE-754 de 64 bits \parencite{cormen2022introduction,tarjan1983data}: las operaciones aritméticas y comparaciones cuestan $O(1)$, y el acceso a listas de adyacencia e índices inversos (\texttt{pos}, \texttt{nodes\_map}) se apoya en el costo esperado $O(1)$ de \texttt{dict} en CPython. En correspondencia con~\eqref{eq:objetivo}, \eqref{eq:variables}, \eqref{eq:flujo} y~\eqref{eq:z}, sea $R(s) \subseteq V$ el conjunto de vértices alcanzables desde $s$ en $G$. Todo solucionador de $\mathcal{M}$ debe devolver un par $(d,\pi)$ que cumpla la condición de optimalidad de Bellman:
 \begin{equation}
 \begin{aligned}
-    &d[s] = 0
-    \;\land\;
-    \bigl(\forall (u,v) \in E \text{ alcanzable}:\; d[v] \le d[u] + w(u,v)\bigr) \\
+    &\bigl(\forall (u,v) \in E:\; w(u,v) \ge 0\bigr)
+    \;\land\; d[s] = 0 \\
     &\land\;
-    \bigl(\text{árbol } \pi \text{ ajustado desde } s\bigr)
+    \bigl(\forall (u,v) \in E \text{ con } d[u] < \infty:\; d[v] \le d[u] + w(u,v)\bigr) \\
+    &\land\;
+    \bigl(\text{árbol } \pi \text{ ajustado desde } s \text{ sobre } \{v \in V : d[v] < \infty\}\bigr) \\
+    &\land\;
+    \bigl(\forall v \in V \setminus R(s):\; d[v] = \infty\bigr)
     \;\Longrightarrow\;
     \forall v \in V:\; d[v] = \delta(s,v),
 \end{aligned}
 \label{eq:correccion_modelo}
 \end{equation}
-donde un árbol $\pi$ ajustado exige $d[v] = d[\pi[v]] + w(\pi[v],v)$ para todo vértice alcanzable $v \ne s$ mediante una cadena acíclica hacia $s$; las aristas de $P(s,t)$ inducen así una asignación binaria óptima $x_{uv} \in \{0,1\}$ para~\eqref{eq:z}.
+donde un árbol $\pi$ ajustado exige $\pi[s] = \text{NIL}$, $\pi[v] = \text{NIL}$ cuando $d[v] = \infty$, y $d[v] = d[\pi[v]] + w(\pi[v],v)$ para todo $v \ne s$ con $d[v] < \infty$ mediante una cadena acíclica hacia $s$ (implicando $v \in R(s)$); recíprocamente, $d[s]=0$ y la desigualdad de relajación para aristas con $d[u] < \infty$ propagan finitud a todo $v \in R(s)$, distinguiendo explícitamente la alcanzabilidad en $G$ de la finitud de $d[v]$ y asegurando $d[v] = \infty$ para todo $v \notin R(s)$. Las aristas de $P(s,t)$ inducen así una asignación binaria óptima $x_{uv} \in \{0,1\}$ para~\eqref{eq:z}.
 
 \subsection{Relación entre Requisitos y Componentes del Modelo}
 La Tabla~\ref{tab:requisitos_modelo} enlaza los requisitos funcionales y de verificación con los componentes formales de $\mathcal{M}$.
@@ -43,7 +46,7 @@ La Tabla~\ref{tab:requisitos_modelo} enlaza los requisitos funcionales y de veri
         Validez de Dijkstra & Restricción $w(u,v) \ge 0$ finito & Garantiza optimalidad al fijar cada vértice extraído. \\
         Pendiente en ejemplo andino & Factor $1 + 2.5\max(0,\theta(u,v))$ & Penaliza ascensos sin generar costos negativos. \\
         Comparación justa de colas & Cola abstracta $Q$ sobre $(V,E,w)$ & Aísla la estructura respecto del solver. \\
-        Poda exacta con $A^*$ & $h(u)=\lambda\|x_u-x_t\|$, $\lambda=\min w/\|\Delta x\|$ & Consistencia $h(u) \le w(u,v)+h(v)$ e igual costo óptimo. \\
+        Poda exacta con $A^*$ & $h(u)=\lambda\|x_u-x_t\|$, con $\lambda=\min \frac{w(u,v)}{\|x_u-x_v\|}$ sobre $(u,v)\in E$ con $\|x_u-x_v\|>0$ & Consistencia $h(u) \le w(u,v)+h(v)$ e igual costo óptimo. \\
         Verificación independiente & Certificado $(d,\pi)$ y oráculos & Valida optimalidad en $O(|V|+|E|)$ (y $+L$ con rutas explícitas). \\
         Escenario ambiental y horario & Factores $(m_{\text{clima}}, c_{\text{tráfico}}) \in [1,\infty)^2$ & Un escalar global conserva la ruta óptima y escala el tiempo. \\
         \bottomrule
@@ -58,40 +61,44 @@ La Tabla~\ref{tab:modelo_codigo} mapea cada símbolo matemático de $\mathcal{M}
 
 \begin{table}[H]
     \centering
-    \fontsize{8.1}{9.9}\selectfont
-    \renewcommand{\arraystretch}{1.08}
-    \setlength{\tabcolsep}{3.5pt}
+    \fontsize{7.8}{9.6}\selectfont
+    \renewcommand{\arraystretch}{1.10}
+    \setlength{\tabcolsep}{3.0pt}
     \caption{Correspondencia explícita entre el modelo matemático y el código fuente}
     \label{tab:modelo_codigo}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{4.35cm} >{\raggedright\arraybackslash}p{4.25cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.05cm} >{\raggedright\arraybackslash}p{4.55cm} >{\raggedright\arraybackslash}p{4.25cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Símbolo} & \textbf{Archivo fuente} & \textbf{Clase / Función} & \textbf{Validación automatizada} \\
         \midrule
-        $G=(V,E,w)$ & \path{python/src/io/graph_io.py} & \path{GraphInstance}, \path{validate_graph} & \path{test_validation_io.py} (45) \\
-        Instancia didáctica / sintética & \path{python/src/models/cusco_network.py}, \path{python/src/generators/instance_generator.py} & \path{load_cusco_instance}, \path{benchmark_network}, \path{random_road_network} & \path{test_dijkstra_manual.py} (36), \path{test_benchmark_protocol.py} (4) \\
-        $w(u,v)$ didáctico & \path{python/src/utils/cost_model.py} & \path{RoadSegment}, \path{CuscoCostModel.calculate_cost} & \path{test_model_validation.py} (4) \\
-        $G_{\text{OSM}}$ real & \path{python/src/io/osm_loader.py} & \path{load_snapshot}, \path{snapshot_to_instance} & \path{test_osm_loader.py} (4), \path{test_web_api.py} (29) \\
-        Cola $Q$ & \path{python/src/datastructures/} & \path{PriorityQueue}, \path{IndexedMinHeap}, \path{DAryHeap}, \path{FibonacciHeap} & \path{test_priority_queues.py} (61), \path{test_dary_specialized.py} (15) \\
-        $(d,\pi)$ Dijkstra & \path{python/src/algorithms/dijkstra.py} & \path{dijkstra_solver} & \path{test_dijkstra.py} (11), \path{test_dijkstra_manual.py} (36) \\
-        $x_{uv}$ / $P(s,t)$ & \path{python/src/algorithms/dijkstra.py} & \path{reconstruct_path} & \path{test_dijkstra.py} (11), \path{test_dijkstra_manual.py} (36) \\
-        $f=g+h,\ \lambda$ & \path{python/src/algorithms/a_star.py} & \path{admissible_scale}, \path{validate_heuristic_consistency}, \path{a_star_solver} & \path{test_a_star.py} (8), \path{test_model_validation.py} (4) \\
-        Oráculos independientes & \path{python/src/algorithms/reference.py} & \path{bellman_ford}, \path{dijkstra_array} & \path{test_equivalence.py} (48), \path{test_model_validation.py} (4) \\
-        Certificado & \path{python/src/verification/certificate.py} & \path{verify_shortest_paths}, \path{compare_results} & \path{test_equivalence.py} (48), \path{test_delivery_pipeline.py} (48) \\
-        $(m_{\text{clima}}, c_{\text{tráfico}})$ & \path{python/src/services/weather.py}, \path{python/src/services/traffic.py} & \path{weather_multiplier}, \path{calculate_traffic_multiplier} & \path{test_weather.py} (12), \path{test_traffic.py} (11) \\
-        Espacio $O(|V|)$ & \path{python/src/benchmarks/memory_benchmark.py} & \path{measure_structure_peak_bytes}, \path{measure_solver_peak_bytes} & \path{test_memory_benchmark.py} (4), \path{test_dary_specialized.py} (15) \\
+        $G=(V,E,w)$ & \texttt{python/src/io/\allowbreak graph\_io.py} & \texttt{GraphInstance}, \texttt{validate\_graph} & \texttt{test\_validation\_io.py} (45) \\
+        Instancia didáctica / sintética & \texttt{python/src/models/\allowbreak cusco\_network.py}, \texttt{python/src/generators/\allowbreak instance\_generator.py} & \texttt{load\_cusco\_instance}, \texttt{benchmark\_network}, \texttt{random\_road\_network} & \texttt{test\_dijkstra\_manual.py} (36), \texttt{test\_benchmark\_protocol.py} (4) \\
+        $w(u,v)$ didáctico & \texttt{python/src/utils/\allowbreak cost\_model.py} & \texttt{RoadSegment}, \texttt{CuscoCostModel.\allowbreak calculate\_cost} & \texttt{test\_model\_validation.py} (4) \\
+        $G_{\text{OSM}}$ real & \texttt{python/src/io/\allowbreak osm\_loader.py} & \texttt{load\_snapshot}, \texttt{snapshot\_to\_instance} & \texttt{test\_osm\_loader.py} (4), \texttt{test\_web\_api.py} (29) \\
+        Cola $Q$ & \texttt{python/src/datastructures/} & \texttt{PriorityQueue}, \texttt{IndexedMinHeap}, \texttt{DAryHeap}, \texttt{FibonacciHeap} & \texttt{test\_priority\_queues.py} (61), \texttt{test\_dary\_specialized.py} (15) \\
+        $(d,\pi)$ Dijkstra & \texttt{python/src/algorithms/\allowbreak dijkstra.py} & \texttt{dijkstra\_solver} & \texttt{test\_dijkstra.py} (11), \texttt{test\_dijkstra\_manual.py} (36) \\
+        $x_{uv}$ / $P(s,t)$ & \texttt{python/src/algorithms/\allowbreak dijkstra.py} & \texttt{reconstruct\_path} & \texttt{test\_dijkstra.py} (11), \texttt{test\_dijkstra\_manual.py} (36) \\
+        $f=g+h,\ \lambda$ & \texttt{python/src/algorithms/\allowbreak a\_star.py} & \texttt{admissible\_scale}, \texttt{validate\_heuristic\_\allowbreak consistency}, \texttt{a\_star\_solver} & \texttt{test\_a\_star.py} (8), \texttt{test\_model\_validation.py} (4) \\
+        Oráculos independientes & \texttt{python/src/algorithms/\allowbreak reference.py} & \texttt{bellman\_ford}, \texttt{dijkstra\_array} & \texttt{test\_equivalence.py} (48), \texttt{test\_model\_validation.py} (4) \\
+        Certificado & \texttt{python/src/verification/\allowbreak certificate.py} & \texttt{verify\_shortest\_paths}, \texttt{compare\_results} & \texttt{test\_equivalence.py} (48), \texttt{test\_delivery\_pipeline.py} (48) \\
+        $(m_{\text{clima}}, c_{\text{tráfico}})$ & \texttt{python/src/services/\allowbreak weather.py}, \texttt{python/src/services/\allowbreak traffic.py} & \texttt{weather\_multiplier}, \texttt{calculate\_traffic\_\allowbreak multiplier} & \texttt{test\_weather.py} (12), \texttt{test\_traffic.py} (11) \\
+        Espacio $O(|V|)$ & \texttt{python/src/benchmarks/\allowbreak memory\_benchmark.py} & \texttt{measure\_structure\_\allowbreak peak\_bytes}, \texttt{measure\_solver\_\allowbreak peak\_bytes} & \texttt{test\_memory\_benchmark.py} (4), \texttt{test\_dary\_specialized.py} (15) \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Verificación Reproducible de la Correspondencia en Instancia Pequeña}
-Sobre \path{python/data/instances/cusco_centro.json} (\texttt{CUSCO-6}, Tablas~\ref{tab:aristas_cusco} y~\ref{tab:resultados_distancias}), \texttt{validate\_graph} confirma la finitud y no negatividad de los pesos antes de ejecutar las colas, y \texttt{CuscoCostModel.calculate\_cost} reproduce~\eqref{eq:costo} en cada tramo (e.g., $(A,B)=44.82\text{ s}$). Desde $s=A$, las tres colas y \texttt{bellman\_ford} concuerdan en $P(A,E)=\langle A,B,D,E\rangle$ ($165.33\text{ s}$) y $P(A,F)=\langle A,C,F\rangle$ ($144.45\text{ s}$). En búsqueda dirigida hacia $E$, \texttt{a\_star\_solver} expande \texttt{5} nodos frente a \texttt{6} de Dijkstra ($-16.7\%$) conservando $165.33\text{ s}$, mientras \texttt{verify\_shortest\_paths} certifica~\eqref{eq:correccion_modelo} con \texttt{ok=True} (9 aristas ajustadas). Al aplicar $m_{\text{clima}}=1.0691$ de manera uniforme, la ruta no cambia y el costo escala a $\approx 176.76\text{ s}$ (con redondeo por tramo); por el contrario, \path{python/data/instances/invalidas/peso_negativo.txt} dispara \texttt{InvalidInstanceError} y cierra el CLI con código \texttt{2}. Desde \texttt{python/}, esta comprobación se ejecuta mediante el Listado~\ref{lst:verif_cusco6}.
+Sobre la instancia \texttt{CUSCO-6} (Tablas~\ref{tab:aristas_cusco} y~\ref{tab:resultados_distancias}; definida en \path{python/src/models/cusco_network.py} y serializada sin coordenadas en \path{python/data/instances/cusco_centro.json}), \texttt{validate\_graph} confirma la finitud y no negatividad de los pesos antes de ejecutar las colas, y \texttt{CuscoCostModel.calculate\_cost} reproduce~\eqref{eq:costo} en cada tramo (e.g., $(A,B)=44.82\text{ s}$). Desde $s=A$, las tres colas y \texttt{bellman\_ford} concuerdan en $P(A,E)=\langle A,B,D,E\rangle$ ($165.33\text{ s}$) y $P(A,F)=\langle A,C,F\rangle$ ($144.45\text{ s}$). En búsqueda dirigida hacia $E$ usando las coordenadas esquemáticas \texttt{COORDS\_CUSCO} de \path{python/src/models/cusco_network.py} ($\lambda = 0.086124$), \texttt{a\_star\_solver} expande \texttt{5} nodos frente a \texttt{6} de Dijkstra ($-16.7\%$) conservando $165.33\text{ s}$ (en contraste, \path{cusco_centro.json} no almacena coordenadas, por lo que al cargarlo directamente $A^*$ decae a $h=0$ con \texttt{6} expansiones), mientras \texttt{verify\_shortest\_paths} certifica~\eqref{eq:correccion_modelo} con \texttt{ok=True} (9 aristas alcanzables verificadas, \texttt{checked\_edges = 9}, de las cuales 5 son ajustadas en el árbol óptimo). Al aplicar $m_{\text{clima}}=1.0691$ de manera uniforme, la ruta no cambia y el costo escala a $\approx 176.76\text{ s}$ (con redondeo por tramo); por el contrario, \path{python/data/instances/invalidas/peso_negativo.txt} dispara \texttt{InvalidInstanceError} y cierra el CLI con código \texttt{2}. Desde \texttt{python/}, esta comprobación se ejecuta mediante el Listado~\ref{lst:verif_cusco6}.
 
+\par\vspace{0.25em}
+\noindent\begin{minipage}{\linewidth}
 \begin{lstlisting}[language=bash, caption={Comandos reproducibles de verificación en CUSCO-6 y rechazo de peso negativo}, label={lst:verif_cusco6}]
 ..\.venv\Scripts\python.exe main.py compare --metric time
 ..\.venv\Scripts\python.exe main.py astar --metric time --target E
 ..\.venv\Scripts\python.exe main.py run -i data/instances/invalidas/peso_negativo.txt
 ..\.venv\Scripts\python.exe -m pytest tests/test_dijkstra_manual.py tests/test_model_validation.py -q
 \end{lstlisting}
+\end{minipage}
+\par\vspace{0.25em}
 
 \subsection{Criterios de Validez y Limitaciones del Modelo}
 Un resultado es válido si supera cuatro controles: validación previa de no negatividad y finitud (\texttt{InvalidInstanceError}, código \texttt{2} en CLI o HTTP \texttt{422}); igualdad numérica entre las tres colas y los oráculos Bellman-Ford o NetworkX ($\epsilon=10^{-6}$); aprobación de \texttt{verify\_shortest\_paths}; y coincidencia exacta con las instancias manuales (\texttt{CUSCO-6}: $d(A,F)=144.45$~s, $d(A,E)=165.33$~s; CLRS fig.~24.6). Como limitaciones declaradas, los costos son estáticos por consulta; los \textit{snapshots} OSM omiten elevaciones y giros prohibidos; los factores globales escalan el tiempo sin reordenar la ruta; y la heurística euclidiana sobre grados WGS84 garantiza admisibilidad mediante $\lambda$ mínimo por arista, pero produce una poda moderada ($7.2\%$) frente a técnicas geodésicas o con preprocesamiento (ALT).

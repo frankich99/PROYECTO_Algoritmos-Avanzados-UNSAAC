@@ -16,11 +16,11 @@ Las Tablas~\ref{tab:benchmark_sparse} y~\ref{tab:benchmark_dense} presentan medi
     \label{fig:benchmark_canonico}
 \end{figure}
 
-En el \textbf{perfil disperso}, el montículo 4-ario (\texttt{DAryHeap}) obtuvo la menor mediana en 3 de 5 escalas ($|V|\in\{500, 1\,000, 5\,000\}$: $-24.4\%$, $-3.6\%$ y $-16.5\%$ respecto al binario) y el binario en $|V|=100$ y $2\,500$ (mediana de razones 4-ario/binario: $0.964$). En el \textbf{perfil denso}, el 4-ario lideró 4 de 5 escalas ($|V|\in\{50, 100, 200, 400\}$) y el binario $|V|=800$ (razón mediana: $0.954$). Los IQR de ambas colas se solapan en las diez escalas, por lo que son observaciones por instancia y no una superioridad concluyente. El \textbf{\texttt{FibonacciHeap}} registró la mayor mediana en todas las escalas ($1.12\times$--$1.59\times$ del binario en disperso y $1.05\times$--$1.44\times$ en denso), con solapamiento de IQR en ocho escalas; no se midieron fallos de caché ni asignaciones para aislar la causa.
+En el \textbf{perfil disperso}, el montículo 4-ario (\texttt{DAryHeap}) obtuvo la menor mediana en 3 de 5 escalas ($|V|\in\{500, 1\,000, 5\,000\}$: $-24.4\%$, $-3.6\%$ y $-16.5\%$ respecto al binario) y el binario en $|V|=100$ y $2\,500$ (mediana de razones 4-ario/binario: $0.964$). En el \textbf{perfil denso}, el 4-ario lideró 4 de 5 escalas ($|V|\in\{50, 100, 200, 400\}$) y el binario $|V|=800$ (razón mediana: $0.954$). Los IQR de binario y 4-ario se solapan en las diez escalas sintéticas (10/10), por lo que son observaciones por instancia y no una superioridad concluyente. El \textbf{\texttt{FibonacciHeap}} registró la mayor mediana en todas las escalas ($1.12\times$--$1.59\times$ del binario en disperso y $1.05\times$--$1.44\times$ en denso): su IQR se solapa frente al binario en 8/10 escalas sintéticas (sin solapamiento en $|V|=100$ disperso, $|V|=50$ denso ni en OSM) y frente al 4-ario en 5/10 escalas sintéticas; no se midieron fallos de caché ni asignaciones para aislar la causa.
 
 \input{tablas/sintesis_colas.tex}
 
-En conjunto, el 4-ario obtuvo la menor mediana en 7 de 10 escalas sintéticas, mientras que en la consulta OSM lideró el binario (15.65\,ms frente a 19.87\,ms del 4-ario y 26.09\,ms de Fibonacci), con IQR solapados entre binario y 4-ario en todos los escenarios (Tablas~\ref{tab:sintesis_colas} y~\ref{tab:benchmark_osm}).
+En conjunto, el 4-ario obtuvo la menor mediana en 7 de 10 escalas sintéticas, mientras que en la consulta OSM lideró el binario (15.65\,ms frente a 19.87\,ms del 4-ario y 26.09\,ms de Fibonacci); el solapamiento de IQR en todos los escenarios (10/10 sintéticos y OSM) corresponde al par binario frente a 4-ario, mientras que Fibonacci no solapa con ninguno de ambos en OSM (Tablas~\ref{tab:sintesis_colas} y~\ref{tab:benchmark_osm}).
 
 \subsection{Operaciones Elementales y Comparaciones}
 La Figura~\ref{fig:operaciones} desglosa las primitivas ejecutadas en el perfil disperso. En $|V|=5\,000$ ($|E|=20\,000$), las tres colas ejecutaron exactamente 5\,000 inserciones, 5\,000 extracciones y 6\,695 decrementos efectivos sobre 10\,415 intentos de relajación.
@@ -66,7 +66,7 @@ En el recorte OSM de Cusco (891 nodos, 2\,139 aristas dirigidas únicas), la con
     \label{fig:referencia_osm_cusco}
 \end{figure}
 
-Las Tablas~\ref{tab:benchmark_osm} y~\ref{tab:sensibilidad_clima} reúnen los tiempos de cómputo (distintos del tiempo de viaje de 387.197\,s) y la sensibilidad meteorológica. El binario obtuvo la menor mediana (15.65\,ms frente a 19.87\,ms del 4-ario, $+26.9\%$, y 26.09\,ms de Fibonacci, $+66.6\%$), con IQR solapados frente al 4-ario. Con el factor uniforme Open-Meteo ($m_{\text{clima}}=1.0691$), el viaje sube de 387.20\,s a 413.95\,s ($+6.91\%$) sin alterar la ruta de 17 vértices.
+Las Tablas~\ref{tab:benchmark_osm} y~\ref{tab:sensibilidad_clima} reúnen los tiempos de cómputo (distintos del tiempo de viaje de 387.197\,s) y la sensibilidad meteorológica. El binario obtuvo la menor mediana (15.65\,ms frente a 19.87\,ms del 4-ario, $+26.9\%$, y 26.09\,ms de Fibonacci, $+66.6\%$), con IQR solapado frente al 4-ario y separado respecto a Fibonacci. Con la observación auditada de Open-Meteo conservada en \path{applied_results.json} (\texttt{2026-10-28T12:30}, $m_{\text{clima}}=1.0691$), el viaje sube de 387.20\,s a 413.95\,s ($+6.91\%$) sin alterar la ruta de 17 vértices; dado que \path{weather_cusco.json} almacena una captura posterior de OpenWeatherMap (\texttt{2026-11-01}, $m_{\text{clima}}=1.0162$), regenerar la Tabla~\ref{tab:sensibilidad_clima} sin sobrescribir estos valores requiere \path{--skip-applied}.
 
 \input{tablas/caso_osm.tex}
 
@@ -86,18 +86,18 @@ Con la heurística euclidiana escalada consistente, $A^*$ preservó el costo óp
         \midrule
         Cusco manual ($|V|=6$, $\text{A} \to \text{E}$) & 0.0861 & 6 & 5 & $-16.7\%$ & 165.33 & Exacta \\
         OSM 1.5\,km canónica (\texttt{30972889} $\to$ \texttt{5996728243}) & 6\,484.7 & 887 & 823 & $-7.2\%$ & 387.197 & Exacta \\
-        OSM 1.5\,km ejemplo CLI (\texttt{1008097623} $\to$ \texttt{995446309}) & n/d & 245 & 76 & $-69.0\%$ & 118.70 & Exacta \\
+        OSM 1.5\,km ejemplo CLI (\texttt{1008097623} $\to$ \texttt{995446309}) & 6\,484.7 & 245 & 76 & $-69.0\%$ & 118.70 & Exacta \\
         \bottomrule
     \end{tabularx}
     \par\vspace{0.08cm}
-    \raggedright\fontsize{7.8}{9.4}\selectfont\textit{Nota.} Cusco manual: \texttt{python} \path{python/main.py} \texttt{astar} \path{--target} \texttt{E} (poda el nodo \texttt{F}); OSM canónica: \path{applied_results.json}; ejemplo CLI: Tabla~\ref{tab:protocolo_e2e} (Anexo~B).
+    \raggedright\fontsize{7.8}{9.4}\selectfont\textit{Nota.} Cusco manual: \texttt{python} \path{python/main.py} \texttt{astar} \path{--target} \texttt{E} (poda el nodo \texttt{F}); OSM canónica: \path{applied_results.json}; ejemplo CLI: Tabla~\ref{tab:protocolo_e2e} (Anexo~B). Ambas consultas OSM usan \path{cusco_osm_drive.json}, por lo que comparten la misma escala admisible $\lambda = 6\,484.7$ (dependiente solo del grafo).
 \end{table}
 
-\subsection{Escala Urbana (1.5\,km vs. 3.0\,km) y Condiciones Dinámicas}
+\subsection{Escala Urbana (\texorpdfstring{1.5\,km vs. 3.0\,km}{1.5 km vs. 3.0 km}) y Condiciones Dinámicas}
 \label{sec:ampliacion_caso_cusco}
 Sin alterar el recorte canónico (891 nodos, 2\,139 aristas dirigidas únicas de 2\,148 registros crudos OSM, $|E|/|V|=2.40$), el sistema añade un recorte ampliado de 3.0\,km (1\,938 nodos, 4\,753 aristas únicas de 4\,798 registros crudos, $|E|/|V|=2.45$) para explorar mayor escala y redundancia periférica (Tabla~\ref{tab:comparacion_escalas_cusco}).
 
-En la consulta canónica (\texttt{30972889} $\to$ \texttt{5996728243}), los tiempos de 11.84\,ms (1.5\,km) y 30.40\,ms (3.0\,km, $\times 2.57$) corresponden a ejecuciones puntuales en \texttt{POST} \path{/api/v1/routes/solve} y difieren de la mediana de 30 réplicas del banco aislado (15.65\,ms, Tabla~\ref{tab:benchmark_osm}). Ambos recortes producen el mismo recorrido físico de 2\,810.6\,m (2\,811\,m); el grafo de 3.0\,km agrega un nodo intermedio de subdivisión (\texttt{3376427101}, 18 vértices) y suma $+2.492$\,s exclusivamente porque la calle Siete Ventanas (\texttt{5310407103} $\to$ \texttt{30984045}, 83.05\,m) figura con \texttt{maxspeed=30\,km/h} (9.97\,s) frente a \texttt{40\,km/h} (7.47\,s) en la descarga de 1.5\,km.
+En la consulta canónica (\texttt{30972889} $\to$ \texttt{5996728243}), los tiempos de 11.84\,ms (1.5\,km) y 30.40\,ms (3.0\,km, $\times 2.57$) corresponden a mediciones puntuales tomadas en sesión local de la API (\texttt{POST} \path{/api/v1/routes/solve}, no persistidas en un JSON versionado) y difieren de la mediana de 30 réplicas del banco aislado (15.65\,ms, Tabla~\ref{tab:benchmark_osm}). Ambos recortes producen el mismo recorrido físico de 2\,810.6\,m (2\,811\,m); el grafo de 3.0\,km agrega un nodo intermedio de subdivisión (\texttt{3376427101}, 18 vértices) y suma $+2.492$\,s exclusivamente porque la calle Siete Ventanas (\texttt{5310407103} $\to$ \texttt{30984045}, 83.05\,m) figura con \texttt{maxspeed=30\,km/h} (9.97\,s) frente a \texttt{40\,km/h} (7.47\,s) en la descarga de 1.5\,km.
 
 \begin{table}[htbp]
     \centering
@@ -115,13 +115,13 @@ En la consulta canónica (\texttt{30972889} $\to$ \texttt{5996728243}), los tiem
         Aristas ($|E|$) & 2\,139 únicas (2\,148 cr.) & 4\,753 únicas (4\,798 cr.) & Paralelas colapsadas al menor costo. \\
         Densidad ($|E|/|V|$) & 2.40 & 2.45 & Topología vial cuasi-plana. \\
         Costo base ($s\to t$) & 387.20\,s (17 n., 2\,811\,m) & 389.69\,s (18 n., 2\,811\,m) & Equivalencia Dijkstra y $A^*$. \\
-        Tiempo puntual API & 11.84\,ms & 30.40\,ms & Corrida única en FastAPI (no mediana). \\
+        Tiempo puntual API & 11.84\,ms & 30.40\,ms & Medición puntual en sesión local FastAPI (sin JSON versionado; no mediana). \\
         Dinámica & Clima + tráfico horario & Clima + tráfico horario & Histórico o proveedor en vivo. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\noindent\textbf{Ejemplo numérico de impedancia dinámica.} Aplicando las Ecuaciones~\eqref{eq:costo} y~\eqref{eq:trafico} (\path{cost_model.py} y \path{traffic.py}) en un tramo tipo Cuesta San Blas ($L=120$\,m, \texttt{calle\_centro}, $v_{\text{nom}}=15$\,km/h $=4.167$\,m/s, pendiente $\theta=+8\%$), el tiempo plano es $T_{\text{base}}=28.80$\,s. Con penalización topográfica ($\alpha=2.5$), $f_{\text{topo}}=1.20$ eleva el tiempo a $T_{\text{topo}}=34.56$\,s ($+20.0\%$). Al aplicar el \textit{snapshot} Open-Meteo ($p_r=0.1$\,mm, ráfagas de 40.7\,km/h, viento 12.4\,km/h, visibilidad 8\,920\,m; $m_{\text{clima}}=1.0691$), resulta $T_{\text{clima}}=36.95$\,s ($+6.91\%$). En hora punta (\texttt{08:30}, $c_{\text{base}}=2.20$, sensibilidad $s=1.35$), la sinergia vale $\gamma_{\text{sinergia}}=1+0.20(1.0691-1)=1.01382$ y $c_{\text{tráfico}}=1+(2.20-1)\cdot 1.35\cdot 1.01382=2.6424$, dando $w(u,v)=28.80\times 1.20\times 1.0691\times 2.6424=\mathbf{97.63\,\text{s}}$ ($+239.0\%$). En contraste, a las \texttt{10:00} ($c_{\text{base}}=1.25$) resulta $c_{\text{tráfico}}=1.3422$ y $w(u,v)=49.59$\,s ($+72.2\%$).
+\noindent\textbf{Ejemplo numérico de impedancia dinámica.} Aplicando las Ecuaciones~\eqref{eq:costo} y~\eqref{eq:trafico} (\path{cost_model.py} y el modelo completo de \path{traffic.py} para \texttt{calle\_centro}, $s=1.35$, con $\gamma_{\text{sinergia}}$) en un tramo tipo Cuesta San Blas ($L=120$\,m, $v_{\text{nom}}=15$\,km/h $=4.167$\,m/s, pendiente $\theta=+8\%$), el tiempo plano es $T_{\text{base}}=28.80$\,s. Con penalización topográfica ($\alpha=2.5$), $f_{\text{topo}}=1.20$ eleva el tiempo a $T_{\text{topo}}=34.56$\,s ($+20.0\%$). Al aplicar el \textit{snapshot} Open-Meteo ($p_r=0.1$\,mm, ráfagas de 40.7\,km/h, visibilidad 8\,920\,m y viento sostenido informativo de 12.4\,km/h, que no entra en la Ecuación~\eqref{eq:clima_integral}; $m_{\text{clima}}=1.0691$), resulta $T_{\text{clima}}=36.95$\,s ($+6.91\%$). En hora punta (\texttt{08:30}, $c_{\text{base}}=2.20$, sensibilidad $s=1.35$), la sinergia vale $\gamma_{\text{sinergia}}=1+0.20(1.0691-1)=1.01382$ y $c_{\text{tráfico}}=1+(2.20-1)\cdot 1.35\cdot 1.01382=2.6424$, dando $w(u,v)=28.80\times 1.20\times 1.0691\times 2.6424=\mathbf{97.63\,\text{s}}$ ($+239.0\%$). En contraste, a las \texttt{10:00} ($c_{\text{base}}=1.25$) resulta $c_{\text{tráfico}}=1.3422$ y $w(u,v)=49.59$\,s ($+72.2\%$). Este ejemplo analítico completo contrasta con el panel UI/API actual sobre la red OSM, que aplica el modo uniforme \texttt{avenida} ($s=1.15$) sin término de sinergia.
 
 En Web y Móvil (Figura~\ref{fig:interfaz_movil_modos_condiciones}), la cabecera de Rutas permite alternar entre \texttt{1.5\,km} y \texttt{3.0\,km} conservando origen y destino, y un panel desplegable habilita por separado el ajuste climático (histórico del 28/10/2026 o en vivo vía Open-Meteo/OpenWeatherMap) y el tráfico (franja horaria programada o TomTom en vivo).
 
@@ -150,28 +150,30 @@ La Tabla~\ref{tab:trazabilidad_resultados} vincula cada tabla y figura de las Se
 
 \begin{table}[htbp]
     \centering
-    \fontsize{7.5}{9.0}\selectfont
+    \fontsize{7.3}{8.8}\selectfont
     \renewcommand{\arraystretch}{1.06}
     \setlength{\tabcolsep}{3pt}
+    \newcommand{\ftok}[1]{\mbox{\fontsize{7.0}{8.5}\selectfont\texttt{#1}}}
+    \newcommand{\fpre}[1]{{\fontsize{7.0}{8.5}\selectfont\texttt{#1}}}
     \caption{Trazabilidad directa entre resultados del informe, archivos de datos, módulos y comandos CLI}
     \label{tab:trazabilidad_resultados}
-    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.65cm} >{\raggedright\arraybackslash}p{4.40cm} >{\raggedright\arraybackslash}p{3.80cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Resultado en informe} & \textbf{JSON (\path{python/data/processed/})} & \textbf{Módulo (\path{python/src/})} & \textbf{Script y comando CLI} \\
+        \textbf{Resultado en informe} & \textbf{JSON (\fpre{python/data/processed/})} & \textbf{Módulo (\fpre{python/src/})} & \textbf{Script y comando CLI} \\
         \midrule
-        Tablas~\ref{tab:benchmark_sparse}, \ref{tab:benchmark_dense}; Figs.~\ref{fig:benchmark_canonico}, \ref{fig:operaciones} (1\,350 muestras) & \path{benchmark_results.json} & \path{benchmarks/scalability_benchmark.py}, \path{visualization/generate_figures.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied} \\
+        Tablas~\ref{tab:benchmark_sparse}, \ref{tab:benchmark_dense}; Figs.~\ref{fig:benchmark_canonico}, \ref{fig:operaciones} (1\,350 muestras) & \ftok{benchmark\_results.json} & \fpre{benchmarks/}\allowbreak\ftok{scalability\_benchmark.py}, \fpre{visualization/}\allowbreak\ftok{generate\_figures.py} & \fpre{python python/scripts/}\allowbreak\ftok{reproduce\_canonical.py} \ftok{-{}-skip-benchmark} \ftok{-{}-skip-applied} \\
         \addlinespace[1.5pt]
-        Tabla~\ref{tab:sintesis_colas} (razones e IQR) & \path{benchmark_results.json}, \path{applied_results.json} & \path{benchmarks/scalability_benchmark.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied} \\
+        Tabla~\ref{tab:sintesis_colas} (razones e IQR) & \ftok{benchmark\_results.json}, \ftok{applied\_results.json} & \fpre{benchmarks/}\allowbreak\ftok{scalability\_benchmark.py} & \fpre{python python/scripts/}\allowbreak\ftok{reproduce\_canonical.py} \ftok{-{}-skip-benchmark} \ftok{-{}-skip-applied} \\
         \addlinespace[1.5pt]
-        Tabla~\ref{tab:memoria_colas}; Fig.~\ref{fig:memoria_colas} (\texttt{tracemalloc}) & \path{memory_benchmark_results.json} & \path{benchmarks/memory_benchmark.py} & \texttt{python} \path{python/scripts/reproduce_memory.py} \path{--plot-only} \\
+        Tabla~\ref{tab:memoria_colas}; Fig.~\ref{fig:memoria_colas} (\texttt{tracemalloc}) & \ftok{memory\_benchmark\_results.json} & \fpre{benchmarks/}\allowbreak\ftok{memory\_benchmark.py} & \fpre{python python/scripts/}\allowbreak\ftok{reproduce\_memory.py} \ftok{-{}-plot-only} \\
         \addlinespace[1.5pt]
-        Tablas~\ref{tab:benchmark_osm}, \ref{tab:sensibilidad_clima}, \ref{tab:comparacion_astar}; Fig.~\ref{fig:ruta_osm} & \path{applied_results.json}, \path{cusco_osm_drive.json}, \path{weather_cusco.json} & \path{benchmarks/applied_analysis.py}, \path{algorithms/a_star.py}, \path{services/weather.py} & \texttt{python} \path{python/scripts/reproduce_canonical.py} \path{--skip-benchmark} \path{--skip-applied}; manual: \texttt{main.py astar --target E} \\
+        Tablas~\ref{tab:benchmark_osm}, \ref{tab:sensibilidad_clima}, \ref{tab:comparacion_astar}; Fig.~\ref{fig:ruta_osm} & \ftok{applied\_results.json} (Open-Meteo, $m=1.0691$), \ftok{cusco\_osm\_drive.json} & \fpre{benchmarks/}\allowbreak\ftok{applied\_analysis.py}, \fpre{algorithms/}\allowbreak\ftok{a\_star.py}, \fpre{services/}\allowbreak\ftok{weather.py} & \fpre{python python/scripts/}\allowbreak\ftok{reproduce\_canonical.py} \ftok{-{}-skip-benchmark} \ftok{-{}-skip-applied}; manual: \ftok{main.py} \fpre{astar -{}-target E} \\
         \addlinespace[1.5pt]
-        Tabla~\ref{tab:comparacion_escalas_cusco} (1.5 vs. 3.0\,km) & \path{cusco_osm_drive.json}, \path{cusco_urbano_drive.json} & \path{io/osm_loader.py}, \path{python/web_api.py} & \texttt{python} \path{python/scripts/build_urban_snapshot.py} \path{--publish} \path{--reviewed} \\
+        Tabla~\ref{tab:comparacion_escalas_cusco} (1.5 vs. 3.0\,km) & \ftok{cusco\_osm\_drive.json}, \ftok{cusco\_urbano\_drive.json} & \fpre{io/}\allowbreak\ftok{osm\_loader.py}, \fpre{python/}\allowbreak\ftok{web\_api.py} & \fpre{python python/scripts/}\allowbreak\ftok{build\_urban\_snapshot.py} \ftok{-{}-publish} \ftok{-{}-reviewed} \\
         \addlinespace[1.5pt]
-        Pilotos: 18 (Fig.~\ref{fig:piloto_mediciones}) y 120 muestras & \path{pilot_benchmark_results.json}, \path{delivery_pilot.json} & \path{benchmarks/scalability_benchmark.py}, \path{generators/instance_generator.py} & \path{reproduce_pilot.py} \path{--plot-only}; \path{review_delivery.py} \\
+        Pilotos: 18 (Fig.~\ref{fig:piloto_mediciones}) y 120 muestras & \ftok{pilot\_benchmark\_results.json}, \ftok{delivery\_pilot.json} & \fpre{benchmarks/}\allowbreak\ftok{scalability\_benchmark.py}, \fpre{generators/}\allowbreak\ftok{instance\_generator.py} & \fpre{python python/scripts/}\allowbreak\ftok{reproduce\_pilot.py} \ftok{-{}-plot-only}; \fpre{python python/scripts/}\allowbreak\ftok{review\_delivery.py} \\
         \bottomrule
     \end{tabularx}
     \par\vspace{0.08cm}
-    \raggedright\fontsize{7.5}{9.0}\selectfont\textit{Nota.} Comandos desde la raíz con el entorno virtual activo. Módulos relativos a \path{python/src/}, salvo \path{python/web_api.py}. Sin \path{--skip-*}/\path{--plot-only} se reejecutan las mediciones.
+    \raggedright\fontsize{7.4}{8.9}\selectfont\textit{Nota.} Comandos desde la raíz con el entorno virtual activo. Módulos relativos a \path{python/src/}, salvo \path{python/web_api.py}. En el caso aplicado, \path{applied_results.json} conserva la observación Open-Meteo auditada (\texttt{2026-10-28T12:30}, $m_{\text{clima}}=1.0691$), distinta de \path{weather_cusco.json} (captura posterior de OpenWeatherMap, \texttt{2026-11-01}, $m_{\text{clima}}=1.0162$); sin \path{--skip-applied} (o \path{--skip-benchmark}/\path{--plot-only}) se reejecutan las mediciones y se sobrescriben los resultados auditados.
 \end{table}

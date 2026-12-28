@@ -46,7 +46,7 @@ donde $\mathcal{P}(s, t)$ denota el conjunto de caminos dirigidos simples de $s$
 Como salida, el sistema devuelve el vector de distancias óptimas $d: V \to \mathbb{R}_{\ge 0} \cup \{\infty\}$, con $d[v] = \delta(s, v)$, y el vector de predecesores $\pi: V \to V \cup \{\text{NIL}\}$, que permite reconstruir un camino óptimo $P(s, t) = \langle s = v_0, v_1, \dots, v_k = t \rangle$ (pudiendo existir empates con igual costo).
 
 \subsection{Restricciones de Conservación de Flujo y Función Objetivo}
-El flujo unitario desde la fuente $s$ hasta el sumidero $t$ debe conservarse en cada vértice $u \in V$:
+Para $s \neq t$, el flujo unitario desde la fuente $s$ hasta el sumidero $t$ debe conservarse en cada vértice $u \in V$ (en el caso trivial $s = t$, el camino mínimo es el trayecto vacío $\langle s \rangle$ con $x_{uv} = 0$ en toda arista y costo óptimo $0$):
 \begin{equation}
     \sum_{v: (u, v) \in E} x_{uv} - \sum_{v: (v, u) \in E} x_{vu} = \begin{cases}
         1, & u = s,\\
@@ -55,12 +55,12 @@ El flujo unitario desde la fuente $s$ hasta el sumidero $t$ debe conservarse en 
     \end{cases}
     \label{eq:flujo}
 \end{equation}
-con $x_{uv} \in \{0, 1\}$ y $w(u, v) \ge 0$ para todo $(u, v) \in E$. Bajo esta formulación entera equivalente a~\eqref{eq:objetivo}, la función objetivo minimiza el costo acumulado del recorrido:
+con $x_{uv} \in \{0, 1\}$ y $w(u, v) \ge 0$ para todo $(u, v) \in E$. La función objetivo minimiza el costo acumulado del recorrido:
 \begin{equation}
     \min Z = \sum_{(u, v) \in E} w(u, v) \, x_{uv}.
     \label{eq:z}
 \end{equation}
-La no negatividad de $w$ habilita la aplicación de Dijkstra; ante costos nulos basta seleccionar uno de los caminos simples de igual costo mínimo.
+Con pesos estrictamente positivos, la formulación entera~\eqref{eq:flujo}--\eqref{eq:z} es equivalente a~\eqref{eq:objetivo}; cuando existen ciclos dirigidos de peso cero, la equivalencia se mantiene en valor óptimo (toda solución entera óptima equivale a un camino simple de $s$ a $t$ más eventuales ciclos disjuntos de costo cero, que se descartan al extraer el camino simple o al imponer restricciones de eliminación de subtours). La no negatividad de $w$ habilita la aplicación de Dijkstra, cuyo árbol de predecesores selecciona directamente un camino simple de costo mínimo.
 
 \subsection{Modelo de Costo con Impedancia Andina}
 El proyecto emplea tres instancias diferenciadas: la red didáctica de seis nodos (con longitudes y pendientes supuestas), el banco sintético (pesos generados sin unidad física) y los recortes OSM (longitudes y tiempos nominales guardados). La expresión de impedancia siguiente se aplica solo a los tiempos del ejemplo didáctico, no a los pesos sintéticos ni a la consulta OSM (que carece de pendientes por arista):
@@ -86,6 +86,9 @@ donde $L(u, v)$ es la longitud física en metros, $\tau(u, v)$ la categoría via
         Peatonal restringida & 8 & 2.22 \\
         \bottomrule
     \end{tabular}
+    \par\vspace{0.10cm}
+    \raggedright\fontsize{8.2}{10.0}\selectfont
+    \textit{Nota.} Los valores en m/s se muestran redondeados a dos decimales solo con fines de lectura; los cálculos de la Tabla~\ref{tab:aristas_cusco} emplean la conversión exacta $v_{\text{nom}} = (\text{km/h}) \div 3.6$ en \path{python/src/utils/cost_model.py}, que además usa $20.0\text{ km/h}$ ($5.56\text{ m/s}$) como velocidad de respaldo para vías no catalogadas.
 \end{table}
 
 \subsubsection{Variables Meteorológicas}
@@ -95,7 +98,7 @@ El multiplicador $m_{\text{clima}}$ procesa variables de Open-Meteo para el cent
     &+ c_v \left(1 - \min\!\left(\frac{\max(\mathrm{vis}, 0)}{\mathrm{vis}_{\text{ref}}}, 1\right)\right) + c_w \min\!\left(\frac{\max(W, 0)}{W_{\text{ref}}}, 1\right),
     \label{eq:clima_integral}
 \end{align}
-donde $p_r$ es la precipitación en mm por intervalo ($p_{r,\text{ref}}=10$ mm, $c_p=0.20$), $hr$ la humedad relativa en \% ($hr_0=65\%$, $c_h=0.08$, truncada en $1$ para $hr \ge 100\%$), $\mathrm{vis}$ la visibilidad en metros ($\mathrm{vis}_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Cada contribución queda acotada a $[0, 1]$ y el factor final se redondea a cuatro decimales como supuesto de sensibilidad (no calibración vial). La respuesta almacenada en \path{applied_results.json} (28/10/2026, 12:30 hora de Lima) registra $p_r=0.1$ mm, $\mathrm{vis}=8920$ m y $W=40.7$ km/h; al no incluir humedad, el cargador asigna 50\% por defecto sin efecto sobre $m_{\text{clima}}=1.0691$. El registro corresponde a un punto de grilla de Open-Meteo, no a una estación local.
+donde $p_r$ es la precipitación en mm por intervalo ($p_{r,\text{ref}}=10$ mm, $c_p=0.20$), $hr$ la humedad relativa en \% ($hr_0=65\%$, $c_h=0.08$, truncada en $1$ para $hr \ge 100\%$), $\mathrm{vis}$ la visibilidad en metros ($\mathrm{vis}_{\text{ref}}=10\,000$ m, $c_v=0.15$) y $W$ la ráfaga en km/h ($W_{\text{ref}}=80$ km/h, $c_w=0.10$). Cada contribución queda acotada a $[0, 1]$ y el factor final se redondea a cuatro decimales como supuesto de sensibilidad (no calibración vial). La respuesta almacenada en \path{applied_results.json} (28/10/2026, 12:30 hora de Lima) registra $p_r=0.1$ mm, $\mathrm{vis}=8920$ m y $W=40.7$ km/h; al no incluir humedad, el cargador asigna 50\% por defecto sin efecto sobre $m_{\text{clima}}=1.0691$. El registro corresponde a un punto de grilla de Open-Meteo en $(-13.4622, -71.9671)$, desplazado aproximadamente $6.2\text{ km}$ respecto del centro $(-13.5165, -71.9788)$, y no a una estación meteorológica local.
 
 \subsubsection{Modelo de Congestión Horaria Hipotético}
 El servicio \path{python/src/services/traffic.py} define multiplicadores horarios por categoría vial según supuestos analíticos:
@@ -103,7 +106,7 @@ El servicio \path{python/src/services/traffic.py} define multiplicadores horario
     c_{\text{tráfico}}(\tau) = 1 + \bigl(c_{\text{base}}(h_{\text{día}}) - 1\bigr) \cdot s(\tau) \cdot \gamma_{\text{sinergia}},
     \label{eq:trafico}
 \end{equation}
-donde $h_{\text{día}}$ representa la franja horaria decimal, $c_{\text{base}}(h_{\text{día}}) \in \{1.00, 1.25, 1.65, 2.20\}$ fija el nivel de congestión supuesto, $\gamma_{\text{sinergia}}=1+0.20\max(0,m_{\text{clima}}-1)$ y la sensibilidad vial $s(\tau)$ toma los valores $1.35$ (calle centro), $1.15$ (avenida), $0.95$ (calle residencial) y $1.00$ (peatonal). Mientras que la tupla $\Omega=(m_{\text{clima}}, c_{\text{tráfico}})$ del modelo general agrupa factores escalares uniformes aplicados a toda la red, $c_{\text{tráfico}}(\tau)$ introduce diferenciación por tipología de vía en análisis de sensibilidad; la consulta OSM guardada utiliza únicamente \texttt{travel\_time\_sec} y sensibilidad climática uniforme, sin incorporar congestión por tramo.
+donde $h_{\text{día}}$ representa la franja horaria decimal, $c_{\text{base}}(h_{\text{día}}) \in \{1.00, 1.25, 1.65, 2.20\}$ fija el nivel de congestión supuesto, $\gamma_{\text{sinergia}}=1+0.20\max(0,m_{\text{clima}}-1)$ y la sensibilidad vial $s(\tau)$ toma los valores $1.35$ (calle centro), $1.15$ (avenida), $0.95$ (calle residencial) y $1.00$ (peatonal). En el código deben distinguirse dos niveles de uso: \path{python/src/services/traffic.py} implementa la fórmula completa~\eqref{eq:trafico} con $s(\tau)$ y $\gamma_{\text{sinergia}}$ (utilizada en el análisis de sensibilidad diferenciado de Cuesta San Blas), mientras que el endpoint \path{python/web_api.py} invoca actualmente \texttt{calculate\_traffic\_multiplier} con sus valores por defecto (\texttt{avenida}, $s=1.15$, $\gamma_{\text{sinergia}}=1.0$), aplicando el factor de forma uniforme y combinando clima y tráfico multiplicativamente sin término de sinergia. Por su parte, la consulta OSM canónica guardada utiliza únicamente \texttt{travel\_time\_sec} y sensibilidad climática uniforme, sin incorporar congestión por tramo.
 
 \subsubsection{Supuestos del Modelo}
 La interpretación de los resultados queda delimitada por cinco supuestos explícitos: (1) los pesos son estáticos y reproducibles mediante semillas y archivos locales, mientras que los tiempos de cómputo dependen del hardware y del sistema operativo; (2) las velocidades de la Tabla~\ref{tab:velocidades} y $\alpha = 2.5$ son parámetros didácticos sin calibración de campo ni validez como límites legales; (3) en los recortes OSM (\path{python/data/processed/cusco_osm_drive.json}), \texttt{travel\_time\_sec} proviene de OSMnx y no incluye pendientes por arista; (4) todo multiplicador global uniforme ($m_{\text{clima}} \ge 1$ o $c_{\text{tráfico}} \ge 1$) escala proporcionalmente todas las aristas, modificando el costo total sin alterar el orden relativo ni la ruta óptima; y (5) el modelo horario de \path{traffic.py} se emplea solo como escenario de sensibilidad, no como aforo medido sobre la red OSM.
@@ -149,7 +152,7 @@ Para validar el algoritmo de forma determinista se construyó la instancia didá
 
 \input{tablas/tabla_aristas_cusco.tex}
 
-\subsection{Traza Manual Paso a Paso del Algoritmo de Dijkstra ($k=0$ a $k=6$)}
+\subsection{Traza Manual Paso a Paso del Algoritmo de Dijkstra (\texorpdfstring{$k=0$ a $k=6$}{k=0 a k=6})}
 Partiendo de $s = \text{A}$ bajo la métrica de distancia física (Tabla~\ref{tab:traza_detallada}), la inicialización ($k=0$) fija $d[\text{A}]=0$, $d[v]=\infty$ para $v \neq \text{A}$ y $\pi[v]=\text{NIL}$. En $k=1$ se extrae A y se relajan $(\text{A},\text{B})$ a $180$ y $(\text{A},\text{C})$ a $450$. En $k=2$ sale B ($180$), actualizando D a $400$ mientras $(\text{B},\text{C})=580$ no mejora $450$. En $k=3$ sale D ($400$), fijando E en $650$ y descartando $(\text{D},\text{C})=900$. En $k=4$ sale C ($450$), actualizando F a $800$ y descartando $(\text{C},\text{E})=1050$. Por último, $k=5$ extrae E ($650$, descartando $(\text{E},\text{F})=1350$) y $k=6$ cierra F ($800$) dejando $Q$ vacía, con orden de extracción $\langle \text{A}, \text{B}, \text{D}, \text{C}, \text{E}, \text{F} \rangle$.
 
 \input{tablas/tabla_traza_detallada.tex}
@@ -164,7 +167,7 @@ Bajo la métrica de tiempo con impedancia topográfica, las sumas exactas coinci
 \input{tablas/tabla_resultados_distancias.tex}
 
 \subsection{Instancia de verificación canónica de CLRS}
-Para contrastar el solver con la literatura, \path{python/data/instances/clrs_24_6.txt} reproduce el grafo clásico de \textcite[fig.~22.6]{cormen2022introduction} conservando la numeración de la tercera edición (fig.~24.6). El orden de extracción obtenido es $\langle s, y, z, t, x \rangle$ con distancias $\langle 0, 5, 7, 8, 9 \rangle$, idénticas a la solución analítica. Desde \path{python/} se reproduce con:
+Para contrastar el solver con la literatura, \path{python/data/instances/clrs_24_6.txt} reproduce el grafo clásico de CLRS \parencite{cormen2009introduction} (3.ª ed., fig.~24.6, p.~659; fig.~22.6 en \cite{cormen2022introduction}). El orden de extracción obtenido es $\langle s, y, z, t, x \rangle$ con distancias $\langle 0, 5, 7, 8, 9 \rangle$, idénticas a la solución analítica. Desde \path{python/} se reproduce con:
 \begin{lstlisting}[language=bash, caption={Comando reproducible para la instancia canónica de CLRS}]
 python main.py compare -i data/instances/clrs_24_6.txt -s s
 \end{lstlisting}

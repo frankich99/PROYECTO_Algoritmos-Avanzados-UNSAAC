@@ -80,11 +80,13 @@ La Tabla~\ref{tab:pseudo_codigo} vincula cada etapa del pseudocódigo con \path{
 Al inicio de cada iteración del ciclo \texttt{while} se mantiene el siguiente invariante: (1) para todo vértice permanente $u \in S$, $d[u] = \delta(s, u)$; y (2) para todo $v \in Q = V \setminus S$, $d[v]$ es el menor costo descubierto hacia $v$ mediante aristas salientes de $S$ (o $\infty$ si aún no fue alcanzado), iniciando con $d[s]=0$.
 
 \noindent\textbf{Demostración por inducción.}
-En la base ($|S|=0$), $d[s]=0$ y las demás distancias valen $\infty$, reflejando la ausencia de aristas procesadas. En el paso inductivo, supuesto el invariante para $|S|=k$, el algoritmo extrae $u \in Q$ con $d_u = \min_{z \in Q} d[z]$ y lo agrega a $S$. Si existiese un camino dirigido $P$ de $s$ a $u$ con $w(P) < d[u]$, debería salir de $S$ hacia $Q$ por primera vez mediante alguna arista $(x, y)$ con $x \in S$ y $y \in Q$. Como $(x,y)$ ya se relajó al cerrar $x$ y el sufijo desde $y$ tiene peso no negativo, se cumple
+Primero se establece la \textit{propiedad de cota superior}: $d[v] \ge \delta(s,v)$ para todo $v \in V$ a lo largo de la ejecución. Inicialmente $d[s] = 0 = \delta(s,s)$ (la no negatividad $w \ge 0$ impide ciclos negativos) y $d[v] = \infty \ge \delta(s,v)$ para $v \neq s$; además, toda relajación preserva la cota porque $d[u] \ge \delta(s,u)$ implica $d[u] + w(u,v) \ge \delta(s,u) + w(u,v) \ge \delta(s,v)$ por desigualdad triangular.
+
+En el \textit{caso base} ($k=0$, $S=\emptyset$), el invariante se cumple vacuamente sobre $S$; el primer vértice extraído de $Q$ es $u=s$ con $d[s]=0=\delta(s,s)$ y, al relajar sus aristas salientes, se establece la segunda propiedad para $|S|=1$. En el \textit{paso inductivo}, supuesto el invariante para $|S|=k \ge 1$ (con $s \in S$), el algoritmo extrae $u \in Q$ con $d[u] = \min_{z \in Q} d[z] < \infty$ y lo agrega a $S$. Si ocurriese $d[u] > \delta(s,u)$, existiría un camino dirigido $P$ de $s$ a $u$ con $w(P) < d[u]$. Como $s \in S$ y $u \in Q$, $P$ debe salir de $S$ hacia $Q$ por primera vez mediante alguna arista $(x, y)$ con $x \in S$ e $y \in Q$, descomponiéndose en $P = P_{s\leadsto x} \circ (x,y) \circ P_{y\leadsto u}$. Por no negatividad del sufijo ($w(P_{y\leadsto u}) \ge 0$), subestructura óptima del prefijo $P_{s\leadsto x}$ ($w(P_{s\leadsto x}) \ge \delta(s,x)$), hipótesis inductiva en $x \in S$ ($\delta(s,x) = d[x]$), relajación previa de $(x,y)$ al cerrar $x$ ($d[x] + w(x,y) \ge d[y]$, pues las relajaciones posteriores solo disminuyen $d[y]$) y elección voraz del mínimo en $Q$ ($d[y] \ge d[u]$), se cumple
 \begin{equation}
-    w(P) \ge \delta(s, x) + w(x, y) \ge d[y] \ge d[u],
+    w(P) \ge \delta(s, x) + w(x, y) = d[x] + w(x, y) \ge d[y] \ge d[u],
 \end{equation}
-contradiciendo $w(P)<d[u]$. Luego $d[u]=\delta(s,u)$ y relajar las aristas salientes de $u$ restablece la segunda propiedad. Al terminar ($Q=\emptyset$ o mínimo igual a $\infty$), $S$ contiene todos los vértices alcanzables, garantizando $d[v]=\delta(s,v)$ y un árbol $\pi$ de rutas óptimas.
+contradiciendo $w(P) < d[u]$. Así $d[u] \le \delta(s,u)$, y junto con la propiedad de cota superior $d[u] \ge \delta(s,u)$ se concluye $d[u] = \delta(s,u)$; relajar las aristas salientes de $u$ restablece la segunda propiedad. Finalmente, el subgrafo de predecesores $\pi$ es siempre acíclico incluso con aristas de peso cero: toda actualización $\pi[v] \leftarrow u$ exige la desigualdad estricta $d[u] + w(u,v) < d[v]$ (con $u \in S$ y $v \notin S$), por lo que cerrar un ciclo $v \leadsto u \to v$ implicaría $d[v] \le d[u] \le d[u] + w(u,v) < d[v]$ por no negatividad, lo cual es imposible. Al terminar ($Q=\emptyset$ o mínimo igual a $\infty$), $S$ contiene todos los vértices alcanzables, garantizando $d[v]=\delta(s,v)$ y un árbol acíclico $\pi$ de rutas óptimas.
 
 \subsection{Estructuras de Datos de Cola de Prioridad Evaluadas}
 
@@ -96,7 +98,7 @@ El montículo binario reside en un arreglo contiguo acompañado por una tabla ha
 \end{equation}
 Así, localizar un vértice cuesta $O(1)$ esperado y el flotado recorre a lo sumo $\lfloor \log_2 |V| \rfloor$ niveles, logrando $O(\log |V|)$ por decremento con memoria lineal $O(|V|)$.
 
-\subsubsection{4-ary Heap Contiguo (\texttt{DAryHeap}, $d_{\text{ar}}=4$)}
+\subsubsection{4-ary Heap Contiguo (\texorpdfstring{\texttt{DAryHeap}, $d_{\text{ar}}=4$}{DAryHeap, d_ar=4})}
 El montículo $d_{\text{ar}}$-ario generaliza el binario con aridad configurable $d_{\text{ar}} \ge 2$ ($d_{\text{ar}}=4$ por defecto) y navegación entera sin punteros:
 \begin{equation}
     \text{padre}(i) = \left\lfloor \frac{i - 1}{d_{\text{ar}}} \right\rfloor, \quad \text{hijo}_k(i) = d_{\text{ar}} \cdot i + k, \quad k \in \{1, \ldots, d_{\text{ar}}\}.
@@ -139,7 +141,7 @@ Para $d_{\text{ar}}=4$, la altura se reduce aproximadamente a la mitad ($\log_4 
 \end{algorithm}
 
 \subsubsection{Fibonacci Heap (\texttt{FibonacciHeap}) y Análisis Amortizado}
-El Fibonacci Heap \parencite{fredman1987fibonacci} mantiene árboles min-heap en listas circulares doblemente enlazadas con los atributos \texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}, \texttt{degree} y \texttt{marked}. La operación \texttt{insert} agrega un árbol unitario en $O(1)$ peor caso; \texttt{decrease\_key} corta el nodo hacia la lista de raíces y ejecuta un corte en cascada iterativo (sin recursión) que acota el grado máximo a $D(n) \le \lfloor \log_\phi n \rfloor \approx 1.4404 \log_2 n$; y \texttt{extract\_min} promueve los hijos del mínimo y consolida árboles de igual grado con un arreglo dinámico inicializado en $\lfloor \log_\phi n \rfloor + 2$. El Algoritmo~\ref{alg:fib_decrease_key} detalla \texttt{decrease\_key} y \texttt{\_cascading\_cut} en \path{python/src/datastructures/fibonacci_heap.py}; la rutina \texttt{\_cut}$(H,x,y)$ separa $x$ de los hijos de $y$, decrementa $y.\text{degree}$, limpia $x.\text{parent}$ y $x.\text{marked}$, e inserta $x$ en las raíces.
+El Fibonacci Heap \parencite{fredman1987fibonacci} mantiene árboles min-heap en listas circulares doblemente enlazadas con los atributos \texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}, \texttt{degree} y \texttt{marked}. La operación \texttt{insert} agrega un árbol unitario en $O(1)$ en el peor caso (y también $O(1)^*$ amortizado); \texttt{decrease\_key} corta el nodo hacia la lista de raíces y ejecuta un corte en cascada iterativo (sin recursión) que preserva la cota del grado máximo $D(n) \le \lfloor \log_\phi n \rfloor \approx 1.4404 \log_2 n$; y \texttt{extract\_min} promueve los hijos del mínimo y consolida árboles de igual grado con un arreglo dinámico inicializado en $\lfloor \log_\phi n \rfloor + 2$. El Algoritmo~\ref{alg:fib_decrease_key} detalla \texttt{decrease\_key} y \texttt{\_cascading\_cut} en \path{python/src/datastructures/fibonacci_heap.py}; la rutina \texttt{\_cut}$(H,x,y)$ separa $x$ de los hijos de $y$, decrementa $y.\text{degree}$, limpia $x.\text{parent}$ y $x.\text{marked}$, e inserta $x$ en las raíces.
 
 \begin{algorithm}[H]
 \caption{Rutinas \texttt{decrease\_key} y \texttt{\_cascading\_cut} iterativo de \texttt{FibonacciHeap}}
@@ -177,7 +179,14 @@ Siguiendo a \textcite{fredman1987fibonacci} y \textcite{tarjan1983data}, se defi
     \Phi(H) = r(H) + 2\,\mathrm{mk}(H),
     \label{eq:potencial_fib}
 \end{equation}
-donde $r(H)$ es el número de árboles en la lista de raíces y $\mathrm{mk}(H)$ el número de nodos marcados en $H$. Como $\Phi(H_0)=0$ y $\Phi(H_i) \ge 0$, el costo amortizado $\hat{c}_i = c_i + \Phi(H_i) - \Phi(H_{i-1})$ acota el costo real acumulado. En \texttt{insert}, $\Delta r = +1$ y $\Delta\mathrm{mk} = 0$, dando $\hat{c} = O(1) + 1 = O(1)^*$. En \texttt{decrease\_key}, sin cortes se paga $O(1)$ con $\Delta\Phi = 0$; con un corte inicial y $k$ cortes en cascada, el costo real es $O(1+k)$, $\Delta r = k+1$ y $\Delta\mathrm{mk} \le 1-k$ (cada corte en cascada desmarca un nodo y a lo sumo un ancestro se marca), de modo que $\Delta\Phi = \Delta r + 2\Delta\mathrm{mk} \le 3-k$ y, al escalar unidades, resulta $\hat{c} = O(1)^*$. En \texttt{extract\_min}, se promueven hasta $D(n) \le \lfloor\log_\phi n\rfloor$ hijos y se consolidan hasta $r(H) + D(n) - 1$ raíces con costo real $O(D(n)+r(H))$; al final queda a lo sumo un árbol por grado ($r'(H) \le D(n)+1$, $\Delta\mathrm{mk}\le 0$), por lo que $\Delta\Phi \le (D(n)+1) - r(H)$ y se obtiene $\hat{c} = O(D(n)) = O(\log n)^*$.
+donde $r(H)$ es el número de árboles en la lista de raíces y $\mathrm{mk}(H)$ el número de nodos marcados en $H$. Como $\Phi(H_0)=0$ y $\Phi(H_i) \ge 0$, el costo amortizado $\hat{c}_i = c_i + \Phi(H_i) - \Phi(H_{i-1})$ acota el costo real acumulado. En \texttt{insert}, el costo real es $O(1)$ en el peor caso con $\Delta r = +1$ y $\Delta\mathrm{mk} = 0$, obteniendo también $\hat{c} = O(1) + 1 = O(1)^*$ amortizado. En \texttt{decrease\_key}, sin cortes se paga $O(1)$ con $\Delta\Phi = 0$; con un corte inicial y $k$ cortes en cascada, el costo real es $O(1+k)$, $\Delta r = k+1$ y $\Delta\mathrm{mk} \le 1-k$ (cada corte en cascada desmarca un nodo y a lo sumo un ancestro se marca), de modo que $\Delta\Phi = \Delta r + 2\Delta\mathrm{mk} \le 3-k$ y, al escalar unidades, resulta $\hat{c} = O(1)^*$.
+
+La cota amortizada de \texttt{extract\_min} se fundamenta en el \textit{lema del grado máximo} \parencite{fredman1987fibonacci,cormen2022introduction}: como el corte en cascada impide que un nodo pierda más de un hijo sin ser cortado, si un nodo $x$ de grado $k$ enlaza a sus hijos en el orden $y_1, \dots, y_k$, entonces $\operatorname{degree}(y_i) \ge i - 2$ para $i \ge 2$; por inducción con los números de Fibonacci ($F_{k+2} = 1 + \sum_{i=0}^{k} F_i$), el número de nodos en el subárbol enraizado en $x$ satisface
+\begin{equation}
+    \operatorname{size}(x) \ge F_{k+2} \ge \phi^k \;\Longrightarrow\; n \ge \phi^{D(n)} \;\Longrightarrow\; D(n) \le \lfloor \log_\phi n \rfloor,
+    \label{eq:grado_maximo_fib}
+\end{equation}
+donde $\phi = (1+\sqrt{5})/2 \approx 1.618034$. En consecuencia, durante \texttt{extract\_min} se promueven hasta $D(n) \le \lfloor\log_\phi n\rfloor$ hijos y se consolidan hasta $r(H) + D(n) - 1$ raíces con costo real $O(D(n)+r(H))$; al final queda a lo sumo un árbol por grado ($r'(H) \le D(n)+1$, $\Delta\mathrm{mk}\le 0$), por lo que $\Delta\Phi \le (D(n)+1) - r(H)$ y se obtiene $\hat{c} = O(D(n)) = O(\log n)^*$.
 
 \subsubsection{Demostración Operativa de \texttt{Decrease-Key} en las Tres Colas}
 Ante una relajación estricta ($d_u + w(u,v) < d[v]$), Dijkstra invoca la misma interfaz \texttt{Q.decrease\_key(v, k)} con tres mecanismos internos distintos: \texttt{IndexedMinHeap} ubica $i = \text{pos}[v]$ en $O(1)$ y flota por padres binarios $\lfloor(i-1)/2\rfloor$ manteniendo \texttt{pos} según~\eqref{eq:swap} en $O(\log |V|)$ peor caso; \texttt{DAryHeap} ($d_{\text{ar}}=4$) repite el acceso directo y asciende por $\lfloor(i-1)/4\rfloor$ (Algoritmo~\ref{alg:dary_ops}), lo que con $n=512$ inserciones y decrementos inversos en \path{test_dary_specialized.py} produce menos comparaciones que $d_{\text{ar}}=2$ (\texttt{h4.comparisons < h2.comparisons}); y \texttt{FibonacciHeap} ubica $x = \text{nodes\_map}[v]$ en $O(1)$, corta $x$ hacia las raíces si viola el orden con su padre y propaga \texttt{\_cascading\_cut} de forma iterativa (Algoritmo~\ref{alg:fib_decrease_key}), mecanismo validado por \path{test_fibonacci_exercises_cascading_cuts} con $n=512$ (\texttt{cuts > 0}, \texttt{cascading\_cuts > 0}, \texttt{check\_invariants()} y extracción ordenada). En las tres colas, las claves no menores o los vértices ausentes se ignoran sin alterar el estado (\path{test_priority_queues.py}).
@@ -218,34 +227,44 @@ Para consultas punto a punto $(s, t)$ con coordenadas $\mathcal{C}(v)=x_v \in \m
 \end{algorithmic}
 \end{algorithm}
 
-\noindent\textbf{Demostración de consistencia.}
-Con $\lambda = \min_{(a,b)\in E,\ \|x_a-x_b\|>0} w(a,b)/\|x_a-x_b\| \ge 0$ y $h(u)=\lambda\|x_u-x_t\|$, se cumple $h(t)=0$ y $h(u)\ge 0$. Para toda arista $(u,v)\in E$, $\lambda\|x_u-x_v\|\le w(u,v)$ (inmediato si $\|x_u-x_v\|=0$ porque $w\ge 0$). Por desigualdad triangular euclidiana, $\|x_u-x_t\|\le\|x_u-x_v\|+\|x_v-x_t\|$; multiplicando por $\lambda\ge 0$ resulta $h(u)\le\lambda\|x_u-x_v\|+h(v)\le w(u,v)+h(v)$. Al ser consistente con $h(t)=0$, $h$ es admisible ($h(u)\le\delta(u,t)$), por lo que cada vértice se expande a lo sumo una vez y $A^*$ alcanza el mismo óptimo que Dijkstra \parencite{hart1968formal}.
+\noindent\textbf{Demostración de consistencia, admisibilidad y monotonicidad.}
+Sea $\lambda = \min\{w(a,b)/\|x_a-x_b\| : (a,b)\in E,\ \|x_a-x_b\|>0\} \ge 0$ y $h(u)=\lambda\|x_u-x_t\|$; así se cumple $h(t)=0$ y $h(u)\ge 0$. Para toda arista $(u,v)\in E$, $\lambda\|x_u-x_v\|\le w(u,v)$ (inmediato si $\|x_u-x_v\|=0$ porque $w\ge 0$). Por desigualdad triangular euclidiana, $\|x_u-x_t\|\le\|x_u-x_v\|+\|x_v-x_t\|$; multiplicando por $\lambda\ge 0$ resulta la consistencia $h(u)\le\lambda\|x_u-x_v\|+h(v)\le w(u,v)+h(v)$. A partir de ella siguen dos propiedades clave \parencite{hart1968formal}:
+\begin{enumerate}
+    \item \textit{Consistencia y $h(t)=0$ implican admisibilidad ($h(u) \le \delta(u,t)$):} por inducción sobre el número de aristas $m$ de un camino óptimo $P^* = \langle u=v_0, v_1, \dots, v_m=t \rangle$. En la base ($m=0$, $u=t$), $h(t)=0=\delta(t,t)$. En el paso inductivo ($m \ge 1$), el sufijo de $v_1$ a $t$ tiene $m-1$ aristas y costo $\delta(v_1,t) = \delta(u,t) - w(u,v_1)$; por hipótesis inductiva $h(v_1) \le \delta(v_1,t)$ y por consistencia en $(u,v_1)$, $h(u) \le w(u,v_1) + h(v_1) \le w(u,v_1) + \delta(v_1,t) = \delta(u,t)$ (si $t$ es inalcanzable desde $u$, $\delta(u,t)=\infty \ge h(u)$).
+    \item \textit{Monotonicidad de $f(u)=g(u)+h(u)$ y validez de \texttt{if v $\notin$ closed}:} al relajar una arista $(u,v)$ desde el vértice extraído $u$, la consistencia implica $f_{\text{cand}}(v) = g[u] + w(u,v) + h(v) \ge g[u] + h(u) = f[u]$, por lo que toda clave insertada o decrementada en $Q$ es al menos $f[u]$ y la sucesión de valores $f$ extraídos es no decreciente. De aquí se sigue que al extraer cualquier $u$ hacia \texttt{closed} ya se tiene $g[u] = \delta(s,u)$: si existiera un camino $P$ de $s$ a $u$ con $w(P) < g[u]$, su primera arista $(x,y)$ que sale de \texttt{closed} ($x \in \text{closed}$, $y \notin \text{closed}$) cumpliría, aplicando consistencia a lo largo del sufijo $P_{y\leadsto u}$ ($h(y) \le w(P_{y\leadsto u}) + h(u)$), que $f[y] = g[y]+h(y) \le g[x]+w(x,y)+w(P_{y\leadsto u})+h(u) \le w(P)+h(u) < g[u]+h(u) = f[u]$, contradiciendo la extracción mínima de $u$. En consecuencia, la guarda \texttt{if v $\notin$ closed} del Algoritmo~\ref{alg:astar_consistente} nunca descarta un camino más corto, cada vértice se expande a lo sumo una vez y al extraer $t$ se garantiza $g[t] = f[t] = \delta(s,t)$.
+\end{enumerate}
+
+\noindent\textbf{Pesos dinámicos y conservación de consistencia.}
+Cuando los pesos base $w_{\text{base}}(e)$ se modifican por escenarios climáticos u horarios, el comportamiento de $\lambda$ depende de la forma del escalado: (a) con un factor global uniforme $k \ge 1$ ($w_{\text{dyn}}(e) = k\,w_{\text{base}}(e)$), resolver sobre el grafo base y multiplicar el costo óptimo por $k$ conserva exactamente la optimalidad por homogeneidad positiva (evitando además deriva por redondeo arista a arista); (b) con multiplicadores no uniformes $m_e \ge 1$ ($w_{\text{dyn}}(e) = m_e\,w_{\text{base}}(e) \ge w_{\text{base}}(e)$, como $c_{\text{tráfico}}(\tau)$ diferenciado por vía), reutilizar $\lambda_{\text{base}}$ conserva la admisibilidad y la consistencia, pues $h_{\text{base}}(u) \le w_{\text{base}}(u,v) + h_{\text{base}}(v) \le w_{\text{dyn}}(u,v) + h_{\text{base}}(v)$, aunque la cota más holgada reduce la capacidad de poda frente a recalibrar $\lambda_{\text{dyn}}$; y (c) si existiera cualquier escenario con $m_e < 1$, $\lambda_{\text{base}}$ podría dejar de ser consistente y debe recalcularse sobre los pesos modificados antes de invocar $A^*$.
 
 \subsection{Análisis Comparativo de Complejidades Teóricas}
-La Tabla~\ref{tab:complejidades} compara las cotas asintóticas de las tres colas implementadas y de un arreglo no ordenado de referencia.
+La Tabla~\ref{tab:complejidades} compara las cotas asintóticas de las tres colas implementadas y de un arreglo no ordenado de referencia para $|V| \ge 2$.
 
 \begin{table}[H]
     \centering
-    \fontsize{8.5}{10.5}\selectfont
-    \renewcommand{\arraystretch}{1.12}
-    \setlength{\tabcolsep}{3.2pt}
-    \caption{Cotas temporales y espaciales de las colas de prioridad evaluadas}
+    \fontsize{8.0}{10.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{2.8pt}
+    \caption{Cotas temporales (para $|V|\ge 2$) y espaciales de las colas de prioridad evaluadas}
     \label{tab:complejidades}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries}l cccc >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.55cm} cccc >{\raggedright\arraybackslash}X@{}}
         \toprule
-        \textbf{Estructura} & \textbf{Insert} & \textbf{Extract-Min} & \textbf{Decrease-Key} & \textbf{Espacio} & \textbf{Costo total en Dijkstra} \\
+        \textbf{Estructura} & \textbf{Insert} & \textbf{Extract-Min} & \textbf{Decrease-Key} & \textbf{Espacio} & \textbf{Costo total en Dijkstra ($|V|\ge 2$)} \\
         \midrule
         Arreglo no ordenado & $O(1)$ & $O(|V|)$ & $O(1)$ & $O(|V|)$ & $O(|V|^2 + |E|)$ \\
-        Heap binario & $O(\log |V|)$ & $O(\log |V|)$ & $O(\log |V|)$ & $O(|V|)$ & $O((|V|+|E|)\log |V|)$ \\
-        Heap 4-ario ($d_{\text{ar}}=4$) & $O(\log_4 |V|)$ & \shortstack{$4\log_4 |V|$\\$= O(\log |V|)$} & $O(\log_4 |V|)$ & $O(|V|)$ & $(|E|+4|V|)\log_4 |V| = O((|V|+|E|)\log |V|)$ \\
-        Fibonacci Heap & $O(1)$ & $O(\log |V|)^*$ & $O(1)^*$ & $O(|V|)$ & $O(|E| + |V|\log |V|)$ \\
+        \addlinespace[3pt]
+        Heap binario ($d_{\text{ar}}=2$) & \makecell{$\le \log_2 |V|$ \\ $O(\log |V|)$} & \makecell{$\le 2\log_2 |V|$ \\ $O(\log |V|)$} & \makecell{$\le \log_2 |V|$ \\ $O(\log |V|)$} & $O(|V|)$ & $(|E|+3|V|)\log_2 |V| = O((|V|+|E|)\log |V|)$ \\
+        \addlinespace[3pt]
+        Heap 4-ario ($d_{\text{ar}}=4$) & \makecell{$\le \log_4 |V|$ \\ $O(\log |V|)$} & \makecell{$\le 4\log_4 |V|$ \\ $= 2\log_2 |V|$} & \makecell{$\le \log_4 |V|$ \\ $O(\log |V|)$} & $O(|V|)$ & $(|E|+5|V|)\log_4 |V| = O((|V|+|E|)\log |V|)$ \\
+        \addlinespace[3pt]
+        Fibonacci Heap & \makecell{$O(1)$ \\ ($O(1)^*$)} & $O(\log |V|)^*$ & $O(1)^*$ & $O(|V|)$ & $O(|E| + |V|\log |V|)$ (acumulado peor caso) \\
         \bottomrule
     \end{tabularx}
-    \par\vspace{0.10cm}
-    \raggedright\fontsize{8.2}{10.0}\selectfont\textit{Nota.} $^*$Cota amortizada (una extracción aislada puede costar $O(|V|)$). En el montículo 4-ario, el factor explícito $4$ en $4\log_4 |V|$ refleja las hasta cuatro comparaciones entre hijos por nivel durante \texttt{sift\_down}; al ser una constante fija, $4\log_4 |V| = O(\log |V|)$ y $(|E|+4|V|)\log_4 |V| = O((|V|+|E|)\log |V|)$.
+    \par\vspace{0.12cm}
+    \raggedright\fontsize{8.1}{9.9}\selectfont\textit{Nota.} Criterio homogéneo de comparaciones de clave para $|V|\ge 2$ sumando hasta $|V|$ \texttt{Insert}, $|V|$ \texttt{Extract-Min} y $|E|$ \texttt{Decrease-Key} (salvo redondeos al techo). En \texttt{sift\_down}, el heap binario realiza hasta $2$ comparaciones por nivel ($2\log_2|V|$) y el 4-ario hasta $4$ ($4\log_4|V|=2\log_2|V|$), obteniéndose $(|E|+3|V|)\log_2|V|$ y $(|E|+5|V|)\log_4|V|$, respectivamente (ambas $O((|V|+|E|)\log|V|)$). $^*$Cota amortizada por operación en Fibonacci Heap: \texttt{Insert} es $O(1)$ en el peor caso (y también $O(1)^*$ amortizado), una extracción aislada puede costar $O(|V|)$, y dado que $\Phi_0 = 0 \le \Phi_f$, el total $O(|E|+|V|\log|V|)$ constituye una cota acumulada de peor caso sobre toda la ejecución de Dijkstra.
 \end{table}
 
-Las cotas consideran hasta $|V|$ inserciones y extracciones y hasta $|E|$ relajaciones (peor caso en binario y 4-ario; amortizadas en Fibonacci). La columna de espacio corresponde solo a la cola: Dijkstra añade $O(|V|)$ para distancias, predecesores y visitados sobre una entrada $O(|V|+|E|)$. Reconstruir y almacenar todas las rutas puede sumar $O(|V|^2)$ en el peor caso, por lo que las cotas y el perfil de memoria reportan el núcleo sin reconstrucción (\texttt{build\_paths=False}).
+Las cotas consideran hasta $|V|$ inserciones y extracciones y hasta $|E|$ relajaciones (peor caso en binario y 4-ario; amortizadas por operación y acumuladas de peor caso sobre la ejecución completa en Fibonacci, dado $\Phi_0 = 0 \le \Phi_f$). La columna de espacio corresponde solo a la cola: Dijkstra añade $O(|V|)$ para distancias, predecesores y visitados sobre una entrada $O(|V|+|E|)$. Reconstruir y almacenar todas las rutas puede sumar $O(|V|^2)$ en el peor caso, por lo que las cotas y el perfil de memoria reportan el núcleo sin reconstrucción (\texttt{build\_paths=False}).
 
 \subsection{Precondiciones, Poscondiciones y Costo Espacial por Nodo}
 Antes de ejecutar el núcleo se comprueban las precondiciones mediante \texttt{validate\_graph} y \texttt{validate\_heuristic\_consistency} ($s \in V$, pesos finitos $w(u,v)\ge 0$ y, en $A^*$, $h(t)=0$ y $h(u)\le w(u,v)+h(v)$), mientras que \texttt{verify\_shortest\_paths} valida las poscondiciones al cierre ($d[s]=0$, ausencia de aristas relajables y validez de $\pi$). En CPython 3.12, aunque todas las colas ocupan $O(|V|)$, \texttt{IndexedMinHeap} y \texttt{DAryHeap} guardan tuplas \texttt{(clave, nodo)} y un diccionario \texttt{pos} ($\approx 132.6$--$134.8$~B/vértice medidos con \texttt{tracemalloc}), en tanto que \texttt{FibonacciHeap} crea objetos \texttt{FibNode} con \texttt{\_\_slots\_\_} de 4 referencias de nodo (\texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}) y 4 campos (\texttt{key}, \texttt{value}, \texttt{degree}, \texttt{marked}), más \texttt{nodes\_map} ($\approx 153.7$~B/vértice).

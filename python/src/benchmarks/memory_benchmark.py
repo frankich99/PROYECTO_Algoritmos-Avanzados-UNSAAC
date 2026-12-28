@@ -242,11 +242,16 @@ def export_memory_latex_table(report: Dict[str, Any], path: Path) -> None:
             b = pdata["binary_heap"][idx]
             f4 = pdata["4ary_heap"][idx]
             fb = pdata["fibonacci_heap"][idx]
+            def _kib(row: Dict[str, Any], bytes_key: str, kib_key: str) -> float:
+                if bytes_key in row:
+                    return float(row[bytes_key]) / 1024.0
+                return float(row[kib_key])
+
             lines.append(
                 f"        {label} ($|V|={b['nodes']:,}$) & "
-                f"{b['structure_peak_kib_median']:.1f} & {b['solver_peak_kib_median']:.1f} & "
-                f"{f4['structure_peak_kib_median']:.1f} & {f4['solver_peak_kib_median']:.1f} & "
-                f"{fb['structure_peak_kib_median']:.1f} & {fb['solver_peak_kib_median']:.1f} \\\\"
+                f"{_kib(b, 'structure_peak_bytes_median', 'structure_peak_kib_median'):.1f} & {_kib(b, 'solver_peak_bytes_median', 'solver_peak_kib_median'):.1f} & "
+                f"{_kib(f4, 'structure_peak_bytes_median', 'structure_peak_kib_median'):.1f} & {_kib(f4, 'solver_peak_bytes_median', 'solver_peak_kib_median'):.1f} & "
+                f"{_kib(fb, 'structure_peak_bytes_median', 'structure_peak_kib_median'):.1f} & {_kib(fb, 'solver_peak_bytes_median', 'solver_peak_kib_median'):.1f} \\\\"
             )
         lines.append(r"        \midrule")
 

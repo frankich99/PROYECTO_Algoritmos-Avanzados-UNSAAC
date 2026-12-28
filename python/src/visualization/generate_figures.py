@@ -174,7 +174,7 @@ def generate_scalability_plot(benchmark_results: Dict[str, Any], output_paths: L
             axis.set_yscale("log")
             axis.set_xlabel(r"Vértices $|V|$")
             axis.set_ylabel(r"Tiempo, mediana [$\mu$s]")
-            title = "Disperso: E = 4V" if profile_name == "sparse" else r"Denso: E = 0.08V(V-1)"
+            title = r"Disperso: $|E| = 4|V|$" if profile_name == "sparse" else r"Denso: $|E| = 0.08|V|(|V|-1)$"
             axis.set_title(title)
             axis.grid(True, which="both", linestyle=":", alpha=0.45)
             axis.legend(frameon=False)
@@ -247,13 +247,13 @@ def generate_operations_breakdown_plot(benchmark_results: Dict[str, Any], output
         ax.bar(x - 1.5 * width, inserts, width, label='Insert (|V|)', color='#3b82f6')
         ax.bar(x - 0.5 * width, extract_mins, width, label='Extract-Min (|V|)', color='#10b981')
         ax.bar(x + 0.5 * width, decrease_keys, width, label='Decrease-Key Efectivos', color='#f59e0b')
-        ax.bar(x + 1.5 * width, relax_attempts, width, label='Intentos de Relajación (|E|)', color='#8b5cf6')
+        ax.bar(x + 1.5 * width, relax_attempts, width, label='Intentos de Relajación (relax_attempts)', color='#8b5cf6')
 
         ax.set_xticks(x)
         ax.set_xticklabels([f"|V|={n}" for n in scales], fontsize=9, weight='bold')
         ax.set_ylabel("Número de Operaciones", fontsize=10, weight='bold')
         ax.set_yscale('log')
-        ax.set_title("Distribución de Operaciones Primitivas del Algoritmo de Dijkstra en Redes Viales",
+        ax.set_title("Distribución de Operaciones Elementales de Dijkstra (Perfil Disperso Sintético)",
                      fontsize=11, weight='bold', pad=15)
         ax.grid(axis='y', linestyle='--', alpha=0.6)
         ax.legend(frameon=True, facecolor='white', framealpha=0.95)

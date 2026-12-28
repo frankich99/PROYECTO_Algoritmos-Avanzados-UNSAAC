@@ -10,7 +10,7 @@
 \end{enumerate}
 
 \subsection*{Respuesta a las Preguntas de Investigación}
-\noindent\textbf{PI1.} El 4-ario logró menor mediana en 7/10 escalas sintéticas y el binario en 3/10 más la consulta OSM (15.65~ms), con IQR solapados en todos los casos; la escala por sí sola no fija un ganador general ni se midieron fallos de caché.\\[0.12cm]
+\noindent\textbf{PI1.} El 4-ario logró menor mediana en 7/10 escalas sintéticas y el binario en 3/10 más la consulta OSM (15.65~ms), con IQR solapados entre binario y 4-ario en todos los casos (mientras que \texttt{FibonacciHeap} solapa con el binario en 8/10 escalas sintéticas, con el 4-ario en 5/10 y no solapa con ninguno en OSM); la escala por sí sola no fija un ganador general ni se midieron fallos de caché.\\[0.12cm]
 \noindent\textbf{PI2.} No en Python 3.12: el Fibonacci Heap tardó $1.05\times$--$1.59\times$ el binario y usó más memoria ($1.15\times$ en cola por mediana de razones; $+30.1\%$ en el solver con $|V|=5\,000$). Pese a reducir comparaciones un 19.5\% en $|V|=5\,000$ disperso, la gestión de nodos enlazados anuló esa ganancia.\\[0.12cm]
 \noindent\textbf{PI3.} En el par OSM canónico, $A^*$ redujo expansiones un 7.2\% preservando el costo de Dijkstra; el factor climático uniforme elevó el tiempo estimado un 6.91\% sin cambiar la ruta, pero no representa congestión real por arista.
 
@@ -21,7 +21,7 @@ El rendimiento observado depende conjuntamente de la implementación, la topolog
     \item Certificado de optimalidad que valida aristas y predecesores en $O(|V|+|E|+L)$ al comprobar caminos de longitud total $L$.
     \item Suite automatizada de 464 pruebas en \texttt{python/tests/} (380), \texttt{web/tests/} (44) y \texttt{mobile/test/} (40).
     \item Perfilado espacial \texttt{tracemalloc} (\texttt{memory\_benchmark.py}) integrado en la API, la web y el cliente móvil.
-    \item Aplicación web React/TypeScript en GitHub Pages conectada a FastAPI (\texttt{v1.5.0}) en Render con visores MapLibre.
+    \item Aplicación web React/TypeScript en GitHub Pages con visores MapLibre, que consume la API FastAPI (\texttt{v1.5.0}) Dockerizada en Render cuando \texttt{VITE\_API\_BASE\_URL} está configurada en compilación y opera con \textit{snapshots} sin conexión (\textit{offline}) en caso contrario.
     \item Aplicación móvil Flutter/Dart (\texttt{1.2.0+2}, \texttt{mobile/}) para Android (y estructura compatible con iOS) con SQLite local, ejemplos sin conexión y el mismo contrato FastAPI.
 \end{itemize}
 

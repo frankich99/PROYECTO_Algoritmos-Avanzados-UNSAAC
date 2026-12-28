@@ -9,25 +9,25 @@ python -m pytest python/tests -q
 \end{lstlisting}
 
 \subsection{Tipología y Cobertura de la Suite Python (380 Pruebas)}
-Las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas} clasifican las 380 pruebas Python por categoría funcional y archivo. Este conteo de casos aprobados no equivale a un porcentaje de cobertura de líneas de código, que no se midió.
+Las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas} clasifican la totalidad de los 21 módulos y 380 pruebas Python por categoría funcional y archivo (las categorías no son disjuntas cuando un módulo abarca varios tipos de verificación). Este conteo de casos aprobados no equivale a un porcentaje de cobertura de líneas de código, que no se midió.
 
 \begin{table}[htbp]
     \centering
-    \fontsize{8.0}{9.6}\selectfont
-    \renewcommand{\arraystretch}{1.07}
-    \caption{Cobertura de las pruebas automatizadas Python por categoría funcional}
+    \fontsize{7.9}{9.4}\selectfont
+    \renewcommand{\arraystretch}{1.06}
+    \caption{Cobertura de las 380 pruebas automatizadas Python (21 módulos) por categoría funcional}
     \label{tab:categorias_prueba}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.65cm} >{\raggedright\arraybackslash}p{4.65cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{4.95cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Categoría} & \textbf{Módulos de Prueba} & \textbf{Casos y Propiedades Evaluadas} \\
         \midrule
-        Pruebas unitarias & \path{test_priority_queues.py}, \path{test_dijkstra.py} & Invariantes de montículo, \texttt{sift-up}, \texttt{sift-down}, cortes en cascada, consolidación dinámica y contratos abstractos. \\
-        Pruebas de integración & \path{test_cli.py}, \path{test_osm_loader.py}, \path{test_weather.py}, \path{test_web_api.py}, \path{test_web_api_perf.py} & Pipeline CLI (\texttt{validate}, \texttt{run}, \texttt{compare}, \texttt{verify}, \texttt{astar}), ingesta OSMnx, clima offline, contratos FastAPI, caché OSM por \texttt{mtime\_ns}, 404 JSON en \path{/api/*} y endpoint de memoria. \\
-        Validación cruzada & \path{test_equivalence.py}, \path{test_validation_io.py} & Comparación contra Bellman-Ford, Dijkstra ingenuo, NetworkX y certificado de optimalidad. \\
-        Especializadas y de modelo & \path{test_dary_specialized.py}, \path{test_memory_benchmark.py}, \path{test_model_validation.py} & Aridades $d\in\{2,3,4,8,16\}$, memoria \texttt{tracemalloc} y espejos JSON, pre/poscondiciones, invariancia climática y 9/9 instancias de \path{instancias_pruebas/}. \\
-        Casos básicos & \path{test_dijkstra.py}, \path{test_dijkstra_manual.py}, \path{test_cli.py} & \texttt{TestBasicCases} (operaciones base y distancias en Cusco), traza CLRS (\path{clrs_24_6.txt}) y ejecución nominal de \texttt{list}, \texttt{validate} y \texttt{run}. \\
+        Pruebas unitarias & \path{test_priority_queues.py}, \path{test_dijkstra.py}, \path{test_traffic.py}, \path{test_provider_keys.py} & Invariantes de montículo, \texttt{sift-up}, \texttt{sift-down}, cortes en cascada, consolidación, escenarios horarios de tráfico, lectura de claves desde \path{.env}/entorno y contratos abstractos. \\
+        Pruebas de integración & \path{test_cli.py}, \path{test_osm_loader.py}, \path{test_weather.py}, \path{test_web_api.py}, \path{test_web_api_perf.py}, \path{test_delivery_pipeline.py}, \path{test_delivery_report.py}, \path{test_runtime_deploy.py} & Pipeline CLI (\texttt{validate}, \texttt{run}, \texttt{compare}, \texttt{verify}, \texttt{astar}), ingesta OSMnx, clima offline, contratos FastAPI y flujo HTTP extremo a extremo, caché OSM por \texttt{mtime\_ns}, 404 JSON en \path{/api/*}, endpoint de memoria, reportes JUnit y despliegue (\path{Dockerfile}/\path{render.yaml}). \\
+        Validación cruzada & \path{test_equivalence.py}, \path{test_validation_io.py}, \path{test_delivery_pipeline.py} & Comparación contra Bellman-Ford, Dijkstra ingenuo, NetworkX, referencias en grafos con semillas y certificado de optimalidad. \\
+        Especializadas y de modelo & \path{test_dary_specialized.py}, \path{test_memory_benchmark.py}, \path{test_model_validation.py}, \path{test_benchmark_protocol.py}, \path{test_applied_analysis.py} & Aridades $d\in\{2,3,4,8,16\}$, memoria \texttt{tracemalloc} y espejos JSON, protocolo robusto (mediana/IQR), consulta OSM y sensibilidad climática, pre/poscondiciones y 9/9 instancias de \path{instancias_pruebas/} (incluida \path{01_simple_clrs.json}, $|V|=6, |E|=9$). \\
+        Casos básicos & \path{test_dijkstra.py}, \path{test_dijkstra_manual.py}, \path{test_cli.py} & \texttt{TestBasicCases} (operaciones base y distancias en Cusco), traza canónica CLRS (\path{python/data/instances/clrs_24_6.txt}, $|V|=5, |E|=10$) y ejecución nominal de \texttt{list}, \texttt{validate} y \texttt{run}. \\
         Casos límite & \path{test_dijkstra_manual.py}, \path{test_dijkstra.py} & Grafo unitario, componentes disjuntas, lazos, aristas paralelas, costos cero y pesos extremos. \\
-        Casos adversos & \path{test_validation_io.py}, \path{test_priority_queues.py}, \path{test_a_star.py}, \path{test_cli.py} & 7 instancias inválidas de \path{python/data/instances/invalidas/}, JSON corruptos, claves no numéricas, heurísticas inadmisibles y verificación ante resultados alterados. \\
+        Casos adversos & \path{test_validation_io.py}, \path{test_priority_queues.py}, \path{test_a_star.py}, \path{test_cli.py}, \path{test_delivery_pipeline.py} & 7 instancias inválidas de \path{python/data/instances/invalidas/}, JSON corruptos, claves no numéricas, rechazo de entradas no finitas, heurísticas inadmisibles y verificación ante resultados alterados. \\
         Casos de escala & \path{test_priority_queues.py}, \path{test_equivalence.py}, \path{test_dijkstra_manual.py}, \path{test_memory_benchmark.py} & 18 corridas aleatorias de 3\,000 operaciones, consolidación de $n=20\,000$ en \texttt{FibonacciHeap}, redes de $|V|=1\,000$ y $3\,000$, cadena de $3\,000$ vértices y \texttt{tracemalloc}. \\
         \bottomrule
     \end{tabularx}
@@ -46,7 +46,7 @@ Las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas} clasifican las 
         \path{test_priority_queues.py} & 61 & Contrato polimórfico, orden de extracción, \texttt{decrease\_key} y estrés contra \texttt{heapq}. \\
         \path{test_equivalence.py} & 48 & Equivalencia de distancias con Bellman-Ford, NetworkX y Dijkstra en 40 grafos. \\
         \path{test_validation_io.py} & 45 & Detección de JSON corruptos, entradas adversas y validación del certificado formal. \\
-        \path{test_dijkstra_manual.py} & 36 & Traza manual de Cusco, CLRS (\path{clrs_24_6.txt}, fig.~24.6 3.\textsuperscript{a}~ed. / fig.~22.6 4.\textsuperscript{a}~ed.), nodos aislados y lazos. \\
+        \path{test_dijkstra_manual.py} & 36 & Traza manual de Cusco, CLRS (\path{python/data/instances/clrs_24_6.txt}, $|V|=5, |E|=10$; fig.~24.6 en 3.\textsuperscript{a}~ed.~\parencite{cormen2009introduction} y fig.~22.6 en 4.\textsuperscript{a}~ed.~\parencite{cormen2022introduction}), nodos aislados y lazos. \\
         \path{test_cli.py} & 28 & Comandos CLI (\texttt{list}, \texttt{validate}, \texttt{run}, \texttt{compare}, \texttt{verify}, \texttt{astar}), códigos (0, 1, 2) y exportación. \\
         \path{test_dijkstra.py} & 11 & Casos base de SSSP, límites, adversos y equivalencia a escala. \\
         \path{test_a_star.py} & 8 & Poda de búsqueda, admisibilidad, consistencia y fallback sin coordenadas. \\
@@ -61,7 +61,7 @@ Las Tablas~\ref{tab:categorias_prueba} y~\ref{tab:suite_pruebas} clasifican las 
         \path{test_provider_keys.py} & 2 & Lectura de claves desde \path{.env}, prioridad de entorno y ausencia de claves fijas en código. \\
         \path{test_runtime_deploy.py} & 1 & Consistencia de archivos mínimos de despliegue (\path{Dockerfile}, \path{render.yaml} y requisitos). \\
         \path{test_dary_specialized.py} & 15 & \texttt{DAryHeap} ($d\in\{2,3,4,8,16\}$), aridades inválidas, comparaciones y memoria \texttt{tracemalloc}. \\
-        \path{test_model_validation.py} & 4 & Pre/poscondiciones de Dijkstra y $A^*$, \texttt{CuscoCostModel}, CLI \texttt{astar} inalcanzable y 9/9 instancias de \path{instancias_pruebas/}. \\
+        \path{test_model_validation.py} & 4 & Pre/poscondiciones de Dijkstra y $A^*$, \texttt{CuscoCostModel}, CLI \texttt{astar} inalcanzable y 9/9 instancias de \path{instancias_pruebas/} (incluida \path{01_simple_clrs.json}, $|V|=6, |E|=9$). \\
         \path{test_memory_benchmark.py} & 4 & Medición aislada \texttt{tracemalloc}, protocolo sintético/OSM y consistencia de espejos \path{memory_benchmark_results.json}. \\
         \path{test_web_api_perf.py} & 4 & Caché OSM invalidado por \texttt{mtime\_ns}, HTTP 404 JSON en \path{/api/*} y contrato de \path{/api/v1/benchmarks/memory} (200/404). \\
         \midrule
@@ -92,7 +92,7 @@ La verificación de los clientes en \path{web/tests/} y \path{mobile/test/} se r
 \end{table}
 
 \subsection{Oráculos Independientes y Certificado de Optimalidad}
-La suite contrasta las colas frente a cuatro referencias independientes (sin ejecutar todas en cada muestra temporal): \textbf{Bellman-Ford} ($O(|V||E|)$, capaz de detectar ciclos negativos, en 40 grafos aleatorios), \textbf{Dijkstra sobre arreglo no ordenado} ($O(|V|^2+|E|)$), \textbf{NetworkX} (en pruebas y en las 30 instancias sintéticas previas al cronometraje) y \textbf{trazas analíticas manuales} sobre Cusco (Sección~\ref{sec:formulacion}) y \textcite[fig.~22.6]{cormen2022introduction} (\texttt{clrs\_24\_6.txt}, fig.~24.6 en la 3.\textsuperscript{a}~ed.).
+La suite contrasta las colas frente a cuatro referencias independientes (sin ejecutar todas en cada muestra temporal): \textbf{Bellman-Ford} ($O(|V||E|)$, capaz de detectar ciclos negativos, en 40 grafos aleatorios), \textbf{Dijkstra sobre arreglo no ordenado} ($O(|V|^2+|E|)$), \textbf{NetworkX} (en pruebas y en las 30 instancias sintéticas previas al cronometraje) y \textbf{trazas analíticas manuales} sobre Cusco (Sección~\ref{sec:formulacion}) y la instancia canónica CLRS (\path{python/data/instances/clrs_24_6.txt}, $|V|=5, |E|=10$; fig.~24.6 en la 3.\textsuperscript{a}~ed.~\parencite{cormen2009introduction} y fig.~22.6 en la 4.\textsuperscript{a}~ed.~\parencite{cormen2022introduction}), distinta de la instancia simple \path{01_simple_clrs.json} ($|V|=6, |E|=9$) ubicada en \path{instancias_pruebas/json/}.
 
 Para verificar salidas sin repetir Dijkstra, \texttt{verify\_shortest\_paths} aplica las condiciones de optimalidad de Bellman formalizadas en la Sección~\ref{sec:modelo_computacional} (Ecuación~\eqref{eq:correccion_modelo}): distancia nula al origen, ausencia de aristas relajables dentro de tolerancia, cadena acíclica de predecesores ajustados hacia $s$ y validación opcional de caminos explícitos. El costo es $O(|V|+|E|)$, más $O(L)$ al recorrer rutas explícitas.
 
@@ -102,4 +102,4 @@ Los casos límite abarcan grafos unitarios ($|V|=1, |E|=0$), orígenes aislados,
 En escala e integración: \path{test_priority_queues.py} ejecuta 18 corridas aleatorias de 3\,000 operaciones mixtas frente a \texttt{heapq}, cortes en cascada con $n=512$ y consolidación de $n=20\,000$ en \texttt{FibonacciHeap}; \path{test_equivalence.py} y \path{test_dijkstra_manual.py} evalúan redes de $|V|=1\,000$ y $3\,000$, 40 grafos contra Bellman-Ford, $|V|=300$ contra Dijkstra ingenuo y una cadena dirigida de $3\,000$ vértices sin recursión; \path{test_dary_specialized.py} y \path{test_memory_benchmark.py} comprueban $d\in\{2,3,4,8,16\}$, reducción de comparaciones de \texttt{sift\_up} ($d=4$ vs. $d=2$, $n=512$) y perfilado \texttt{tracemalloc}; y \path{test_model_validation.py}, \path{test_web_api.py} y \path{test_web_api_perf.py} cubren las 9/9 instancias de \path{instancias_pruebas/}, el caché OSM por \texttt{mtime\_ns}, respuestas HTTP 404 JSON en rutas \path{/api/*} inexistentes, el contrato de \path{/api/v1/benchmarks/memory} (200 y 404), React/Vitest y Flutter/SQLite. Estas pruebas no sustituyen llamadas a APIs externas en vivo ni una compilación iOS en macOS.
 
 \subsection{Criterios de Aceptación y Trazabilidad de Ejecución}
-El control técnico exige aprobar \texttt{python -m pytest python/tests -q}, validar certificados y equivalencia de distancias y probar CLI y clientes sin red; en el banco experimental, la verificación precede al cronometraje. El cierre integrado en \texttt{main} (\texttt{8f71bf4}, 144 commits, con las cuatro ramas ya fusionadas) registra \textbf{464 pruebas aprobadas (0 fallos)} respaldadas por tres artefactos: \path{python/test-results/junit.xml} (JUnit de \texttt{pytest}), \path{web/test-results/results.json} (Vitest vía \texttt{npm run test:report}) y \path{python/data/processed/delivery_evidence.json} (resumen consolidado generado con \path{python/scripts/review_delivery.py}).
+El control técnico exige aprobar \texttt{python -m pytest python/tests -q}, validar certificados y equivalencia de distancias y probar CLI y clientes sin red; en el banco experimental, la verificación precede al cronometraje. El archivo versionado \path{python/data/processed/delivery_evidence.json} (generado con \path{python/scripts/review_delivery.py}) y los reportes locales de ejecución —\path{python/test-results/junit.xml} (JUnit de \texttt{pytest}) y \path{web/test-results/results.json} (Vitest vía \texttt{npm run test:report}), ignorados por \path{.gitignore} como salidas locales de corrida— documentan el corte integrado \texttt{8c3af8c}/\texttt{8f71bf4} en \texttt{main} (144 commits, con las cuatro ramas ya fusionadas) con \textbf{464 pruebas aprobadas (0 fallos)}. Posteriormente, \texttt{HEAD} incorporó el ajuste editorial \texttt{f6fc012} (145 commits) manteniendo las \textbf{464 pruebas aprobadas} (con \texttt{44/44} pruebas Vitest reconfirmadas).

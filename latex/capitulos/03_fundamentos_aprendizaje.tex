@@ -23,7 +23,7 @@ La complejidad temporal de Dijkstra depende de las tres primitivas de la cola:
 \begin{equation}
     T(|V|, |E|) = O(|V| \cdot T_{\text{Extract-Min}} + |E| \cdot T_{\text{Decrease-Key}} + |V| \cdot T_{\text{Insert}})
 \end{equation}
-Se implementaron desde cero tres estructuras intercambiables. El \textbf{Min-Heap Binario Indexado} (\texttt{IndexedMinHeap}) almacena un árbol binario casi completo en un arreglo contiguo junto con un diccionario inverso $\text{pos}: V \to \mathbb{N}$ que ubica cada vértice en $O(1)$, ejecutando \texttt{Insert}, \texttt{Extract-Min} y \texttt{Decrease-Key} en $O(\log |V|)$ vía \textit{sift-up} y \textit{sift-down}. El \textbf{4-ary Heap} (\texttt{DAryHeap}, $d=4$) dispone los hijos en índices contiguos $4i+1,\ldots,4i+4$; reduce a la mitad la altura logarítmica respecto del binario, a cambio de comparar hasta cuatro hijos al hundir en cada nivel. El \textbf{Fibonacci Heap} (\texttt{FibonacciHeap}) mantiene árboles en listas circulares doblemente enlazadas con cuatro referencias de nodo y cuatro campos por \texttt{FibNode} (\texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}, \texttt{key}, \texttt{value}, \texttt{degree} y \texttt{marked}) \parencite{fredman1987fibonacci}; mediante corte perezoso y el método del potencial \parencite{tarjan1983data}, logra \texttt{Insert} y \texttt{Decrease-Key} en $O(1)^*$ amortizado y \texttt{Extract-Min} en $O(\log |V|)^*$ amortizado.
+Se implementaron desde cero tres estructuras intercambiables. El \textbf{Min-Heap Binario Indexado} (\texttt{IndexedMinHeap}) almacena un árbol binario casi completo en un arreglo contiguo junto con un diccionario inverso $\text{pos}: V \to \mathbb{N}$ que ubica cada vértice en $O(1)$, ejecutando \texttt{Insert}, \texttt{Extract-Min} y \texttt{Decrease-Key} en $O(\log |V|)$ vía \textit{sift-up} y \textit{sift-down}. El \textbf{4-ary Heap} (\texttt{DAryHeap}, $d=4$) dispone los hijos en índices contiguos $4i+1,\ldots,4i+4$; reduce a la mitad la altura logarítmica respecto del binario, a cambio de comparar hasta cuatro hijos al hundir en cada nivel. El \textbf{Fibonacci Heap} (\texttt{FibonacciHeap}) mantiene árboles en listas circulares doblemente enlazadas con cuatro referencias de nodo y cuatro campos por \texttt{FibNode} (\texttt{parent}, \texttt{child}, \texttt{left}, \texttt{right}, \texttt{key}, \texttt{value}, \texttt{degree} y \texttt{marked}) \parencite{fredman1987fibonacci}; mediante corte perezoso y el método del potencial \parencite{tarjan1983data}, logra \texttt{Insert} en $O(1)$ peor caso (también $O(1)^*$ amortizado), \texttt{Decrease-Key} en $O(1)^*$ amortizado y \texttt{Extract-Min} en $O(\log |V|)^*$ amortizado.
 
 \subsubsection{Extensión Algorítmica: Búsqueda Heurística \texorpdfstring{$A^*$}{A*} y Poda Espacial}
 Para consultas origen-destino, $A^*$ \parencite{hart1968formal} prioriza vértices mediante:
@@ -32,16 +32,16 @@ Para consultas origen-destino, $A^*$ \parencite{hart1968formal} prioriza vértic
 \end{equation}
 donde $g(n)$ es el costo acumulado desde $s$ y $h(n)$ estima el costo restante hasta $t$. La optimalidad queda garantizada cuando $h$ es \textbf{admisible} ($0 \le h(n) \le h^*(n)$ para todo $n \in V$) y \textbf{consistente} ($h(u) \le w(u,v) + h(v)$ para toda $(u,v) \in E$). En la red de Cusco (pesos en segundos), la distancia euclidiana $\|x_u - x_t\|$ se escala con el factor admisible:
 \begin{equation}
-    \lambda = \min_{(u,v) \in E} \frac{w(u,v)}{\|x_u - x_v\|}, \quad h(u) = \lambda \cdot \|x_u - x_t\|
+    \lambda = \min_{\substack{(u,v) \in E \\ \|x_u - x_v\| > 0}} \frac{w(u,v)}{\|x_u - x_v\|}, \quad h(u) = \lambda \cdot \|x_u - x_t\|
 \end{equation}
-La consistencia preserva el óptimo por desigualdad triangular, aunque no garantiza poda en todo grafo.
+donde la guarda $\|x_u - x_v\| > 0$ excluye lazos propios de OSM y pares coincidentes para evitar divisiones por cero (tomándose $\lambda = 0$ si no existe tal arista). La consistencia preserva el óptimo por desigualdad triangular, aunque no garantiza poda en todo grafo.
 
 \subsubsection{Metodología de Pruebas Unitarias: Patrón Arrange-Act-Assert (AAA)}
 \label{sec:fundamentos_aaa}
-El patrón \textbf{Arrange--Act--Assert (AAA)} \parencite{wake2001aaa,beck2002tdd} separa cada caso de prueba en tres fases: \textit{Arrange} prepara el grafo, origen y semilla fija si hay aleatoriedad; \textit{Act} ejecuta una operación de cola o solver (por ejemplo \texttt{dijkstra\_solver}); y \textit{Assert} verifica distancias, invariantes o certificado con tolerancia numérica (\texttt{pytest.approx} / \texttt{math.isclose}) en lugar de igualdad exacta de coma flotante. La semilla fija asegura salidas reproducibles entre máquinas, aunque los tiempos varíen según el hardware.
+El patrón \textbf{Arrange--Act--Assert (AAA)}, formulado por \textcite{wake2001aaa} dentro de las prácticas de desarrollo guiado por pruebas (TDD) y marcos xUnit documentadas por \textcite{beck2002tdd}, separa cada caso de prueba en tres fases: \textit{Arrange} prepara el grafo, origen y semilla fija si hay aleatoriedad; \textit{Act} ejecuta una operación de cola o solver (por ejemplo \texttt{dijkstra\_solver}); y \textit{Assert} verifica distancias, invariantes o certificado con tolerancia numérica (\texttt{pytest.approx} / \texttt{math.isclose}) en lugar de igualdad exacta de coma flotante. La semilla fija asegura salidas reproducibles entre máquinas, aunque los tiempos varíen según el hardware.
 
 \subsubsection{Teoría de Oráculos de Prueba y Verificación Formal de Corrección}
-Se adoptaron tres oráculos independientes: (1) un \textbf{oráculo analítico} (traza manual sobre la red nuclear de seis nodos y la instancia \path{python/data/instances/clrs_24_6.txt}, numeración de la figura~24.6, p.~659 de la 3.ª edición de CLRS, equivalente a la figura~22.6 en \textcite{cormen2022introduction}); (2) \textbf{oráculos algorítmicos}, usando Bellman-Ford en la suite y NetworkX (\path{nx.single_source_dijkstra_path_length}) antes del banco sintético; y (3) un \textbf{certificado de optimalidad} que valida aristas, predecesores alcanzables y cotas de distancia en $O(|V|+|E|)$ (más $L$ si se recorren caminos explícitos):
+Se adoptaron tres oráculos independientes: (1) un \textbf{oráculo analítico} (traza manual sobre la red nuclear de seis nodos y la instancia \path{python/data/instances/clrs_24_6.txt}, correspondiente a la figura~24.6, p.~659 de la 3.ª edición de CLRS \parencite{cormen2009introduction}, equivalente a la figura~22.6 en la 4.ª edición \parencite{cormen2022introduction}); (2) \textbf{oráculos algorítmicos}, usando Bellman-Ford en la suite y NetworkX (\path{nx.single_source_dijkstra_path_length}) antes del banco sintético; y (3) un \textbf{certificado de optimalidad} que valida aristas, predecesores alcanzables y cotas de distancia en $O(|V|+|E|)$ (más $L$ si se recorren caminos explícitos):
 \begin{equation}
     d[s] = 0, \quad d[v] \le d[u] + w(u, v) \quad \forall (u, v) \in E
 \end{equation}
@@ -57,7 +57,7 @@ Toda llamada a \texttt{dijkstra\_solver} exige $s \in V$, pesos finitos $w(u,v) 
 \label{sec:fuentes_criterios}
 
 \subsubsection{Criterios de Selección de Fuentes Académicas y Técnicas (F1 a F5)}
-Se priorizaron estándares y ediciones recientes (2022--2026) para herramientas y datos urbanos, conservando clásicos cuando originan el algoritmo, el análisis experimental o el patrón de pruebas. Los cinco criterios aplicados fueron: \textbf{F1} arbitraje por pares en sociedades científicas (ACM, IEEE, SIAM, Springer, AMS); \textbf{F2} demostración formal de corrección y cotas \parencite{dijkstra1959note,fredman1987fibonacci,tarjan1983data,hart1968formal,cormen2022introduction}; \textbf{F3} ingeniería de montículos y diseño experimental en grafos dispersos y densos \parencite{cherkassky1996shortest,lamarca1996cache,moret1994,sedgewick2011}; \textbf{F4} estándares geoespaciales abiertos de OpenStreetMap \parencite{boeing2025osmnx,openstreetmap2026}; y \textbf{F5} calidad de software, pruebas AAA y modularidad \parencite{beck2002tdd,wake2001aaa,sedgewick2011}.
+Se priorizaron estándares y ediciones recientes (2022--2026) para herramientas y datos urbanos, conservando clásicos cuando originan el algoritmo, el análisis experimental o el patrón de pruebas. Los cinco criterios aplicados fueron: \textbf{F1} arbitraje por pares en sociedades científicas (ACM, IEEE, SIAM, Springer, AMS); \textbf{F2} demostración formal de corrección y cotas \parencite{dijkstra1959note,fredman1987fibonacci,tarjan1983data,hart1968formal,cormen2022introduction}; \textbf{F3} ingeniería de montículos y diseño experimental en grafos dispersos y densos \parencite{cherkassky1996shortest,lamarca1996cache,moret1994,sedgewick2011}; \textbf{F4} estándares geoespaciales abiertos de OpenStreetMap \parencite{boeing2025osmnx,openstreetmap2026}; y \textbf{F5} calidad de software, patrón AAA \parencite{wake2001aaa}, prácticas TDD/xUnit \parencite{beck2002tdd} y modularidad \parencite{sedgewick2011}.
 
 \subsubsection{Matriz Razonada de Fuentes Bibliográficas Clave}
 La Tabla~\ref{tab:criterios_fuentes} relaciona cada fuente seleccionada con los criterios F1--F5 y su aporte al proyecto.
@@ -79,10 +79,10 @@ La Tabla~\ref{tab:criterios_fuentes} relaciona cada fuente seleccionada con los 
         \textcite{cormen2022introduction} & Libro de texto (MIT Press, 4.ª ed.) & F1, F2 & Invariantes, cotas, oráculo Bellman-Ford y pseudocódigo base. \\
         \textcite{cherkassky1996shortest} & Artículo experimental (Math. Programming) & F1, F3 & Protocolo para comparar caminos mínimos en grafos dispersos y densos. \\
         \textcite{lamarca1996cache} & Artículo experimental (ACM JEA) & F1, F3 & Disposición contigua de montículos binarios y $d$-arios en memoria. \\
-        \textcite{moret1994} & Capítulo empírico (AMS) & F1, F3 & Evidencia de constantes ocultas del Fibonacci Heap frente a arreglos. \\
+        \textcite{moret1994} & Capítulo empírico (AMS) & F1, F3 & Evaluación empírica de MST (Prim, Kruskal, Bor\r{u}vka); constantes ocultas del Fibonacci Heap frente a arreglos, extrapolables a Dijkstra por analogía estructural con Prim. \\
         \textcite{sedgewick2011} & Libro de ingeniería (Addison-Wesley) & F2, F3, F5 & Colas indexadas con tabla inversa y contratos verificables. \\
         \textcite{boeing2025osmnx} & Sistemas geoespaciales (Geographical Analysis) & F1, F4 & Ingestión, validación y modelado de redes urbanas desde OSM. \\
-        \textcite{beck2002tdd}; \textcite{wake2001aaa} & Metodología de pruebas (Addison-Wesley / Nota) & F5 & Patrón AAA y pruebas automatizadas para aislar defectos. \\
+        \textcite{wake2001aaa}; \textcite{beck2002tdd} & Metodología de pruebas (Nota técnica / Addison-Wesley) & F5 & Formulación del patrón AAA \parencite{wake2001aaa} y metodología TDD/xUnit \parencite{beck2002tdd} para aislar defectos. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -101,7 +101,7 @@ Implementar el Fibonacci Heap exigió mantener consistentes las listas circulare
 El análisis del potencial \parencite{tarjan1983data} guio la propagación iterativa de cortes en cascada durante \texttt{Decrease-Key}, evitando desbordes de recursión e instrumentando \texttt{links}, \texttt{cuts} y \texttt{cascading\_cuts}.
 
 \subsubsection{Brecha entre Cotas Amortizadas y Tiempos Observados}
-En las diez escalas sintéticas, \texttt{FibonacciHeap} tuvo mayores medianas temporales que las colas sobre arreglos pese a su cota $O(1)^*$ en \texttt{Decrease-Key}, en línea con \textcite{moret1994} y \textcite{cherkassky1996shortest}. La menor altura de \texttt{DAryHeap} ($d=4$) reduce comparaciones en \texttt{sift\_up}, verificado mediante contadores de operaciones (\texttt{comparisons}); la huella espacial se mide por separado con \texttt{tracemalloc}.
+En las diez escalas sintéticas, \texttt{FibonacciHeap} tuvo mayores medianas temporales que las colas sobre arreglos pese a su cota $O(1)^*$ en \texttt{Decrease-Key}, en línea con \textcite{cherkassky1996shortest} en caminos mínimos y con el estudio empírico de árboles de expansión mínima (Prim, Kruskal y Bor\r{u}vka) de \textcite{moret1994}, cuyas observaciones sobre las constantes ocultas de montículos se extrapolan a Dijkstra por su analogía estructural con Prim (uso compartido de \texttt{Extract-Min} y \texttt{Decrease-Key}). La menor altura de \texttt{DAryHeap} ($d=4$) reduce comparaciones en \texttt{sift\_up}, verificado mediante contadores de operaciones (\texttt{comparisons}); la huella espacial se mide por separado con \texttt{tracemalloc}.
 
 \subsubsection{Modelado de Redes Viales Reales y Normalización con OSMnx}
 OSMnx \parencite{boeing2025osmnx} entrega nodos WGS84 y tramos dirigidos que pueden incluir aristas paralelas. El cargador conserva el menor peso entre tramos coincidentes y congela los recortes de 1.5~km y 3.0~km en JSON.
@@ -115,22 +115,22 @@ La Tabla~\ref{tab:plan_aprendizaje_equipo} resume las brechas, plan de estudio, 
 
 \begin{table}[H]
     \centering
-    \fontsize{8.1}{9.9}\selectfont
+    \fontsize{7.8}{9.6}\selectfont
     \renewcommand{\arraystretch}{1.11}
-    \setlength{\tabcolsep}{3.5pt}
-    \caption{Síntesis de brechas diagnosticadas, plan de aprendizaje y evidencias por integrante (AG-C06.01)}
+    \setlength{\tabcolsep}{3.0pt}
+    \caption{Síntesis de brechas diagnosticadas, plan de aprendizaje y evidencias por integrante (AG\_C06.01)}
     \label{tab:plan_aprendizaje_equipo}
-    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{3.75cm} >{\raggedright\arraybackslash}p{3.95cm} >{\raggedright\arraybackslash}X@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}p{3.20cm} >{\raggedright\arraybackslash}p{3.45cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Integrante} & \textbf{Brechas diagnosticadas} & \textbf{Plan de estudio y aplicación} & \textbf{Evidencia y meta futura} \\
         \midrule
-        Choquenaira, Noe (133962) & Impedancia no negativa, OSMnx, $A^*$ ($\lambda$), contrato FastAPI, MapLibre y Flutter/SQLite. & Documentación de OSMnx \parencite{boeing2025osmnx}, FastAPI, MapLibre GL y \texttt{sqflite}; caché OSM y mapeo modelo-código. & \path{python/src/algorithms/dijkstra.py}, \path{python/src/algorithms/a_star.py}, \path{python/web_api.py}, \path{web/}, \path{mobile/}. Futuro: índice $k$-d y compilación iOS. \\
+        Choquenaira, Noe (133962) & Impedancia no negativa, OSMnx, $A^*$ ($\lambda$), contrato FastAPI, MapLibre y Flutter/SQLite. & Documentación de OSMnx \parencite{boeing2025osmnx}, FastAPI, MapLibre GL y \texttt{sqflite}; caché OSM y mapeo modelo-código. & \texttt{python/src/algorithms/\allowbreak dijkstra.py}, \texttt{python/src/algorithms/\allowbreak a\_star.py}, \texttt{python/web\_api.py}, \texttt{web/}, \texttt{mobile/}. Futuro: índice $k$-d y compilación iOS. \\
         \addlinespace
-        Porroa, Yeni (120893) & \texttt{DAryHeap} indexado ($d \ge 2$), cotas de peor caso, amortizadas y espacio, y pruebas por aridad. & Estudio de montículos $d$-arios \parencite{tarjan1983data,lamarca1996cache,cormen2022introduction}; tabla comparativa y batería por aridad. & \path{python/src/datastructures/d_ary_heap.py}, \path{python/tests/test_dary_specialized.py}, \path{web/src/ComplexityTable.tsx}. Futuro: \texttt{perf} en Linux. \\
+        Porroa, Yeni (120893) & \texttt{DAryHeap} indexado ($d \ge 2$), cotas de peor caso, amortizadas y espacio, y pruebas por aridad. & Estudio de montículos $d$-arios \parencite{tarjan1983data,lamarca1996cache,cormen2022introduction}; tabla comparativa y batería por aridad. & \texttt{python/src/datastructures/\allowbreak d\_ary\_heap.py}, \texttt{python/tests/\allowbreak test\_dary\_specialized.py}, \texttt{web/src/\allowbreak ComplexityTable.tsx}. Futuro: \texttt{perf} en Linux. \\
         \addlinespace
-        Quispe, Romario (164257) & Punteros circulares y cortes en cascada, mediana/IQR y perfilado con \texttt{tracemalloc}. & Método del potencial \parencite{fredman1987fibonacci,tarjan1983data}, diseño experimental \parencite{cherkassky1996shortest} y \texttt{tracemalloc}. & \path{python/src/datastructures/fibonacci_heap.py}, \path{python/src/benchmarks/scalability_benchmark.py}, \path{python/src/benchmarks/memory_benchmark.py} (\texttt{RamaRomario}). Futuro: Wilcoxon y C++. \\
+        Quispe, Romario (164257) & Punteros circulares y cortes en cascada, mediana/IQR y perfilado con \texttt{tracemalloc}. & Método del potencial \parencite{fredman1987fibonacci,tarjan1983data}, diseño experimental \parencite{cherkassky1996shortest} y \texttt{tracemalloc}. & \texttt{python/src/datastructures/\allowbreak fibonacci\_heap.py}, \texttt{python/src/benchmarks/\allowbreak scalability\_benchmark.py}, \texttt{python/src/benchmarks/\allowbreak memory\_benchmark.py} (\texttt{RamaRomario}). Futuro: Wilcoxon y C++. \\
         \addlinespace
-        Yaranga, Aldo (103179) & Pruebas AAA, validación multiformato, certificado $O(|V|+|E|)$ y trazabilidad Git. & AAA \parencite{beck2002tdd,wake2001aaa}, Bellman-Ford \parencite{cormen2022introduction} y auditoría de las 9 instancias de \path{instancias_pruebas/}. & \path{python/src/verification/certificate.py}, \path{python/src/io/graph_io.py}, \path{python/src/cli.py}, \path{python/tests/test_model_validation.py}. Futuro: CI automático. \\
+        Yaranga, Aldo (103179) & Pruebas AAA, validación multiformato, certificado $O(|V|+|E|)$ y trazabilidad Git. & Patrón AAA \parencite{wake2001aaa}, TDD/xUnit \parencite{beck2002tdd}, Bellman-Ford \parencite{cormen2022introduction} y auditoría de las 9 instancias de \texttt{instancias\_pruebas/}. & \texttt{python/src/verification/\allowbreak certificate.py}, \texttt{python/src/io/\allowbreak graph\_io.py}, \texttt{python/src/\allowbreak cli.py}, \texttt{python/tests/\allowbreak test\_model\_validation.py}. Futuro: CI automático. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -143,4 +143,4 @@ El avance quedó registrado en cuatro hitos de Git: (1) \texttt{24e526f} (02/10/
 y (4) la consolidación de la suite Python (380 casos: contratos, aridades, memoria, validación del modelo, API HTTP y certificado), los resultados canónicos en \texttt{80e2593} (28/10/2026) y el perfilador espacial \path{python/src/benchmarks/memory_benchmark.py} (\texttt{RamaRomario}).
 
 \subsubsection{Evidencias Verificables de Logro del Atributo AG\_C06}
-En conjunto, AG-C06.01 (40\%) se respalda en la Tabla~\ref{tab:plan_aprendizaje_equipo}, el Anexo~C y la ficha individual externa; AG-C06.02 (40\%) en la integración y pruebas del stack documentadas en la Sección~\ref{sec:stack}; y AG-C06.03 (20\%) en los JSON canónicos, el perfil de memoria con \texttt{tracemalloc} y el contraste crítico entre teoría y medición.
+En conjunto, AG\_C06.01 (40\%) se respalda en la Tabla~\ref{tab:plan_aprendizaje_equipo}, el Anexo~C y la ficha individual externa; AG\_C06.02 (40\%) en la integración y pruebas del stack documentadas en la Sección~\ref{sec:stack}; y AG\_C06.03 (20\%) en los JSON canónicos, el perfil de memoria con \texttt{tracemalloc} y el contraste crítico entre teoría y medición.

@@ -18,7 +18,7 @@ El banco canónico evalúa 3 colas $\times$ 2 perfiles $\times$ 5 escalas \textb
     \setlength{\itemsep}{1pt}
     \item \textbf{Colas (3):} Min-Heap Binario Indexado, 4-ary Heap ($d=4$) y Fibonacci Heap.
     \item \textbf{Perfil disperso} ($|E|=4|V|$, parámetro sintético, no medición de Cusco): $|V|\in\{100, 500, 1\,000, 2\,500, 5\,000\}$.
-    \item \textbf{Perfil denso} ($|E|\approx 0.08\,|V|(|V|-1)$, redondeado a entero): $|V|\in\{50, 100, 200, 400, 800\}$.
+    \item \textbf{Perfil denso} ($|E|=0.08\,|V|(|V|-1)$, entero exacto en las cinco escalas canónicas; el redondeo solo aplica en escalas piloto como $|V|=30$ o $|V|=60$): $|V|\in\{50, 100, 200, 400, 800\}$.
 \end{itemize}
 
 Por escala y perfil se generan tres instancias con semillas fijas y se cronometra cada cola 15 veces por instancia tras dos calentamientos (repeticiones sobre el mismo grafo, no redes independientes):
@@ -68,10 +68,10 @@ Para reducir ruido se emplea \texttt{time.perf\_counter\_ns()} convertido a micr
 \subsection{Caso Aplicado sobre la Red Vial de Cusco}
 Se extrajo mediante OSMnx 2.1.1 la red \texttt{drive} centrada en $(-13.5165, -71.9788)$ con radio de 1.5\,km (891 nodos y 2\,139 aristas dirigidas únicas; $|E|/|V|=2.40$). Por regla fija, el origen $s$ es el nodo más cercano al centro y el destino $t$ es el nodo alcanzable de mayor tiempo nominal base. La consulta se midió 30 veces por cola tras tres calentamientos (un único par $s\to t$, no rutas independientes). Para $A^*$ se aplicó la heurística euclidiana escalada consistente:
 \begin{equation}
-    h(u) = \lambda \cdot \|x_u - x_t\|, \quad \text{donde } \lambda = \min_{(u, v) \in E} \frac{w(u, v)}{\|x_u - x_v\|}
+    h(u) = \lambda \cdot \|x_u - x_t\|, \quad \text{donde } \lambda = \min_{\substack{(u, v) \in E \\ \|x_u - x_v\| > 0}} \frac{w(u, v)}{\|x_u - x_v\|}
     \label{eq:heuristica_escalada}
 \end{equation}
-y se evaluó sensibilidad climática uniforme con el \textit{snapshot} Open-Meteo ($m_{\text{clima}} = 1.0691$).
+y se evaluó sensibilidad climática uniforme con la observación auditada de Open-Meteo conservada en \path{applied_results.json} (\texttt{2026-10-28T12:30}, $m_{\text{clima}} = 1.0691$). En cambio, \path{python/data/processed/weather_cusco.json} almacena una captura posterior de OpenWeatherMap (\texttt{2026-11-01}, $m_{\text{clima}} = 1.0162$); por ello, regenerar las tablas publicadas del caso aplicado sin sobrescribirlas requiere ejecutar \path{reproduce_canonical.py} con \path{--skip-applied} (o suministrar la observación Open-Meteo original).
 
 \subsection{Procedimiento Reproducible y Pilotos de Verificación}
 El script \path{python/scripts/reproduce_canonical.py} separa la medición de la regeneración de tablas y figuras; los tiempos de cómputo están en $\mu$s (y ms en texto), mientras que el tiempo de viaje de la ruta se expresa en segundos. El piloto del 04/11/2026 (\path{pilot_benchmark_results.json}, Figura~\ref{fig:piloto_mediciones}) evaluó 18 muestras en dos grafos de 100 nodos (disperso con 400 aristas y denso con 792; 3 réplicas por cola, 2 calentamientos) \emph{después} del banco canónico del 28/10/2026 para comprobar repetibilidad. De forma complementaria, el 14/12/2026 (\texttt{2026-12-14T20:31:44Z}) se generó \path{python/data/processed/delivery_pilot.json} con 120 muestras ($|V|\in\{30,100\}$ disperso, $|V|\in\{30,60\}$ denso, 2 instancias, 3 colas y 5 réplicas) para auditar generación, verificación NetworkX, certificado y exportación.
