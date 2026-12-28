@@ -29,3 +29,33 @@ def test_uniform_scaling_preserves_topology_and_scales_weights(geo_instance):
 def test_uniform_scaling_rejects_speedup(geo_instance):
     with pytest.raises(ValueError):
         uniformly_scaled(geo_instance, 0.9)
+
+
+def test_nearest_node_cos_lat_and_nan_and_zero_cost_export(tmp_path):
+    from src.benchmarks.applied_analysis import export_applied_latex
+
+    # A lat=60 deg, cos(60)=0.5: dlon=1.6 pesa 0.8 (dist^2=0.64), dlat=1.0 pesa 1.0 (dist^2=1.0).
+    inst = GraphInstance(
+        nodes=["east", "north"],
+        adj={"east": [], "north": []},
+        coords={"east": (1.6, 60.0), "north": (0.0, 61.0)},
+    )
+    assert nearest_node(inst, 0.0, 60.0) == "east"
+
+    for bad in (float("nan"), float("inf"), True):
+        with pytest.raises(ValueError):
+            uniformly_scaled(inst, bad)
+
+    out_tex = tmp_path / "applied.tex"
+    export_applied_latex({
+        "query": {"base_time_sec": 0.0},
+        "queues": {
+            "winner_by_median": "binary_heap",
+            "timings": {
+                q: {"median_us": 10.0, "q1_us": 9.0, "q3_us": 11.0}
+                for q in ("binary_heap", "4ary_heap", "fibonacci_heap")
+            },
+        },
+        "weather_sensitivity": {"adjusted_time_sec": 0.0},
+    }, out_tex)
+    assert "0.00" in out_tex.read_text(encoding="utf-8")

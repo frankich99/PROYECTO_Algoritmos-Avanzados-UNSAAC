@@ -1,19 +1,20 @@
 """API de demostración: adaptador HTTP del núcleo, sin alterar resultados históricos."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import math
 import os
 from pathlib import Path
-import statistics
+import threading
+from typing import Any, Iterable, Literal
 import time
-from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -22,13 +23,15 @@ from src.algorithms.dijkstra import dijkstra_solver
 from src.benchmarks.applied_analysis import nearest_node
 from src.generators.instance_generator import benchmark_network, grid_network, random_road_network
 from src.io.graph_io import GraphInstance, InvalidInstanceError, parse_edge_list, parse_instance_json, validate_graph
-from src.io.osm_loader import load_snapshot as load_osm_snapshot
+from src.io.osm_loader import snapshot_to_instance
 from src.models.cusco_network import COORDS_CUSCO, NODES_CUSCO, load_cusco_instance
 from src.services.traffic import TomTomTrafficClient, calculate_traffic_multiplier, get_traffic_by_schedule
 from src.services.provider_keys import provider_key
 from src.services.weather import (OpenMeteoClient, OpenWeatherMapClient, WeatherObservation,
-                                  WeatherServiceError, weather_contributions, weather_multiplier)
+                                  WeatherServiceError, load_snapshot as load_weather_snapshot,
+                                  weather_contributions, weather_multiplier)
 from src.utils.cost_model import CuscoCostModel, RoadSegment
+from src.utils.measurement import summarize_samples
 
 DATA = Path(__file__).resolve().parent / "data" / "processed"
 OSM = DATA / "cusco_osm_drive.json"
@@ -39,6 +42,7 @@ MEMORY_BENCHMARK = DATA / "memory_benchmark_results.json"
 WEATHER = DATA / "weather_cusco.json"
 MAX_NODES, MAX_EDGES = 5000, 30000
 MAX_PAYLOAD_BYTES = 2_000_000
+MAX_REQUEST_BODY_BYTES = 2_200_000
 DISPLAY_MAX_EDGES = 3000
 DISPLAY_MAX_NODES = 1200
 GENERATOR_NODES_MIN, GENERATOR_NODES_MAX = 2, 500
@@ -48,33 +52,192 @@ EXPERIMENT_SIZE_MIN, EXPERIMENT_SIZE_MAX = 5, 200
 EXPERIMENT_RUNS_MIN, EXPERIMENT_RUNS_MAX = 2, 10
 SEED_MIN, SEED_MAX = 0, 2_147_483_647
 QUEUES = ("binary_heap", "4ary_heap", "fibonacci_heap")
-API_VERSION = "1.5.0"
+
+
+def _read_api_version(fallback: str = "1.5.0") -> str:
+    try:
+        value = (Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
+        return value or fallback
+    except (OSError, UnicodeError):
+        return fallback
+
+
+def _parse_cors_origins(raw: str) -> list[str]:
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip().rstrip("/")]
+
+
+def _lima_tz():
+    try:
+        return ZoneInfo("America/Lima")
+    except (ZoneInfoNotFoundError, KeyError, OSError):
+        return timezone(timedelta(hours=-5))
+
+
+API_VERSION = _read_api_version()
 DATA_VERSION = "2026-10-28"
 DOCS_VERSION = "2026-11-06"
 GENERATOR_VERSION = "1.0.0"
 WEB_DIST = Path(os.environ.get(
     "RUTAS_WEB_DIST", Path(__file__).resolve().parent.parent / "web" / "dist"
 )).resolve()
+_SECURITY_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"same-origin"),
+)
+
+
+class _SecurityHeadersMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                existing = {name.lower() for name, _value in headers}
+                for name, value in _SECURITY_HEADERS:
+                    if name not in existing:
+                        headers.append((name, value))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+class _BodySizeLimitMiddleware:
+    def __init__(self, app, max_bytes: int = MAX_REQUEST_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        content_length_raw = headers.get(b"content-length")
+        if content_length_raw is not None:
+            try:
+                content_length = int(content_length_raw.decode("ascii").strip())
+            except (UnicodeDecodeError, ValueError):
+                response = JSONResponse(status_code=400, content={"detail": "Encabezado Content-Length inválido."})
+                await response(scope, receive, send)
+                return
+            if content_length < 0:
+                response = JSONResponse(status_code=400, content={"detail": "Encabezado Content-Length inválido."})
+                await response(scope, receive, send)
+                return
+            if content_length > self.max_bytes:
+                response = JSONResponse(
+                    status_code=413,
+                    content={"detail": f"El cuerpo de la solicitud supera el límite de {self.max_bytes} bytes."},
+                )
+                await response(scope, receive, send)
+                return
+        method = scope.get("method", "GET").upper()
+        has_chunked = b"chunked" in headers.get(b"transfer-encoding", b"").lower()
+        if method in ("GET", "HEAD", "OPTIONS") and content_length_raw is None and not has_chunked:
+            await self.app(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        total = 0
+        more_body = True
+        while more_body:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > self.max_bytes:
+                response = JSONResponse(
+                    status_code=413,
+                    content={"detail": f"El cuerpo de la solicitud supera el límite de {self.max_bytes} bytes."},
+                )
+                await response(scope, receive, send)
+                return
+            if chunk:
+                chunks.append(chunk)
+            more_body = message.get("more_body", False)
+        body = b"".join(chunks)
+        sent = False
+
+        async def replay_receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+
 app = FastAPI(title="Rutas mínimas en Cusco", version=API_VERSION)
-_cors_origins = [origin.strip() for origin in os.environ.get("RUTAS_CORS_ORIGINS", "").split(",") if origin.strip()]
+app.add_middleware(_BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
+app.add_middleware(_SecurityHeadersMiddleware)
+_cors_origins = _parse_cors_origins(os.environ.get("RUTAS_CORS_ORIGINS", ""))
 if _cors_origins:
     app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_methods=["*"], allow_headers=["*"])
 
+_CACHE_LOCK = threading.Lock()
+_MAX_OSM_CACHE_ENTRIES = 8
+_MAX_JSON_CACHE_ENTRIES = 16
+_OSM_SNAPSHOT_CACHE: OrderedDict[tuple[str, int, int, str], GraphInstance] = OrderedDict()
+_JSON_CACHE: OrderedDict[tuple[str, int, int], Any] = OrderedDict()
+_EXPERIMENT_SEMAPHORE = threading.BoundedSemaphore(2)
 
-_OSM_SNAPSHOT_CACHE: dict[tuple[str, int, int, str], GraphInstance] = {}
+
+def _lru_get(cache: dict, key: Any) -> Any:
+    value = cache.get(key)
+    if value is not None and isinstance(cache, OrderedDict):
+        cache.move_to_end(key)
+    return value
+
+
+def _lru_set(cache: dict, key: Any, value: Any, max_entries: int) -> None:
+    cache[key] = value
+    if isinstance(cache, OrderedDict):
+        cache.move_to_end(key)
+        while len(cache) > max_entries:
+            cache.popitem(last=False)
+    else:
+        while len(cache) > max_entries:
+            cache.pop(next(iter(cache)))
+
+
+def _load_cached_json(path: Path) -> Any:
+    resolved = path.resolve()
+    stat = resolved.stat()
+    key = (str(resolved), stat.st_mtime_ns, stat.st_size)
+    with _CACHE_LOCK:
+        cached = _lru_get(_JSON_CACHE, key)
+        if cached is not None:
+            return cached
+    payload = json.loads(resolved.read_text(encoding="utf-8"))
+    with _CACHE_LOCK:
+        _lru_set(_JSON_CACHE, key, payload, _MAX_JSON_CACHE_ENTRIES)
+    return payload
 
 
 def _load_cached_osm_snapshot(path: Path, metric: str) -> GraphInstance:
     resolved = path.resolve()
     stat = resolved.stat()
     key = (str(resolved), stat.st_mtime_ns, stat.st_size, metric)
-    cached = _OSM_SNAPSHOT_CACHE.get(key)
-    if cached is not None:
-        return cached
-    instance = load_osm_snapshot(resolved, metric=metric)
-    if len(_OSM_SNAPSHOT_CACHE) >= 8:
-        _OSM_SNAPSHOT_CACHE.clear()
-    _OSM_SNAPSHOT_CACHE[key] = instance
+    with _CACHE_LOCK:
+        cached = _lru_get(_OSM_SNAPSHOT_CACHE, key)
+        if cached is not None:
+            return cached
+    try:
+        payload = _load_cached_json(resolved)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise InvalidInstanceError(f"No se pudo leer el snapshot OSM: {resolved}.") from exc
+    instance = snapshot_to_instance(payload, metric=metric)
+    with _CACHE_LOCK:
+        _lru_set(_OSM_SNAPSHOT_CACHE, key, instance, _MAX_OSM_CACHE_ENTRIES)
     return instance
 
 
@@ -92,6 +255,24 @@ def _urban_available() -> bool:
                         for x, y in inst.coords.values()))
     except (InvalidInstanceError, ValueError, TypeError, KeyError, OSError):
         return False
+
+
+def _safe_error_detail(exc: Exception, secrets: Iterable[str] = ()) -> str:
+    detail = str(exc)
+    for secret in secrets:
+        token = (secret or "").strip()
+        if token and token in detail:
+            detail = detail.replace(token, "[REDACTED]")
+    return detail
+
+
+def _known_secrets(*extra: str | None) -> tuple[str, ...]:
+    values = [item.strip() for item in extra if item and item.strip()]
+    for name in ("openweathermap", "tomtom"):
+        key = provider_key(name)
+        if key:
+            values.append(key)
+    return tuple(dict.fromkeys(values))
 
 
 class InstanceSpec(BaseModel):
@@ -233,6 +414,7 @@ class InstanceValidateResponse(BaseModel):
     geographic: bool
     display_edges: list[tuple[str | int, str | int, float | int]]
     display_limited: bool
+    labels: dict[str, str] | None = None
 
 
 class InstanceExportResponse(BaseModel):
@@ -345,6 +527,60 @@ class PilotResponse(BaseModel):
     profiles: dict[Literal["sparse", "dense"], BenchmarkSeries]
 
 
+class MemoryQueueMetricsModel(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    solver_peak_kib_median: float
+    solver_bytes_per_node: float
+    solver_ratio_vs_binary: float
+    structure_peak_kib_median: float
+    structure_bytes_per_node: float
+    structure_ratio_vs_binary: float
+
+
+class MemoryRowModel(MemoryQueueMetricsModel):
+    nodes: int
+    edges: float
+
+
+class MemorySeriesModel(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    scales: list[int]
+    data: dict[Literal["binary_heap", "4ary_heap", "fibonacci_heap"], list[MemoryRowModel]]
+
+
+class MemoryOsmCenterModel(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    name: str
+    nodes: int
+    edges: int
+    queues: dict[Literal["binary_heap", "4ary_heap", "fibonacci_heap"], MemoryQueueMetricsModel]
+
+
+class MemorySummaryItemModel(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    label: str
+    median_structure_bytes_per_node: float
+    median_structure_ratio_vs_binary: float
+    median_solver_ratio_vs_binary: float
+
+
+class MemoryBenchmarkResponse(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    schema_version: int | None = None
+    kind: str | None = None
+    generated_at_utc: str
+    protocol: dict[str, Any]
+    environment: dict[str, Any] | None = None
+    profiles: dict[Literal["sparse", "dense"], MemorySeriesModel]
+    osm_center: MemoryOsmCenterModel | None = None
+    summary: dict[Literal["binary_heap", "4ary_heap", "fibonacci_heap"], MemorySummaryItemModel]
+
+
 class ExperimentRowModel(BaseModel):
     nodes: int
     edges: int
@@ -429,8 +665,8 @@ def _api_limits() -> ApiLimits:
     )
 
 
-def _problem(exc: Exception) -> HTTPException:
-    return HTTPException(status_code=422, detail=str(exc))
+def _problem(exc: Exception, secrets: Iterable[str] = ()) -> HTTPException:
+    return HTTPException(status_code=422, detail=_safe_error_detail(exc, secrets))
 
 
 def _instance(spec: InstanceSpec, metric: str) -> GraphInstance:
@@ -511,7 +747,7 @@ def _resolve_node(instance: GraphInstance, identifier: str | int | None, point: 
 def _records(spec: InstanceSpec) -> list[dict[str, Any]]:
     if spec.kind in ("center", "urban"):
         path = OSM if spec.kind == "center" else URBAN
-        return json.loads(path.read_text(encoding="utf-8"))["edges"]
+        return _load_cached_json(path)["edges"]
     if spec.kind == "custom" and spec.data is not None:
         records = []
         for item in spec.data.get("edges", []):
@@ -533,7 +769,7 @@ def _records(spec: InstanceSpec) -> list[dict[str, Any]]:
                 records.append({**record, "origin": record["destination"], "destination": record["origin"]})
         return records
     if spec.kind == "example":
-        return json.loads((Path(__file__).resolve().parent / "data" / "instances" / "cusco_centro.json").read_text(encoding="utf-8"))["edges"]
+        return _load_cached_json(Path(__file__).resolve().parent / "data" / "instances" / "cusco_centro.json")["edges"]
     return []
 
 
@@ -628,14 +864,13 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
         elif value.weather == "saved":
             raise InvalidInstanceError("No hay una lectura local válida para aplicar.")
         elif value.weather == "historical":
-            payload = json.loads((DATA / "applied_results.json").read_text(encoding="utf-8"))
+            payload = _load_cached_json(DATA / "applied_results.json")
             obs = WeatherObservation.from_dict(payload["weather_sensitivity"]["observation"], cached=True)
             requested = Point(lat=-13.5165, lon=-71.9788)
         elif value.weather == "snapshot":
             if not WEATHER.exists():
                 raise InvalidInstanceError("No existe el snapshot climático local.")
-            from src.services.weather import load_snapshot
-            obs = load_snapshot(WEATHER)
+            obs = load_weather_snapshot(WEATHER)
         else:
             coords = source_point or Point(lat=-13.5165, lon=-71.9788)
             requested = coords
@@ -643,9 +878,11 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
                 key = (value.weather_key or "").strip() or provider_key("openweathermap")
                 if not key:
                     raise InvalidInstanceError("Se requiere una clave OpenWeatherMap para esta consulta.")
-                obs = OpenWeatherMapClient(api_key=key).fetch_current(coords.lat, coords.lon)
+                with OpenWeatherMapClient(api_key=key) as client:
+                    obs = client.fetch_current(coords.lat, coords.lon)
             else:
-                obs = OpenMeteoClient().fetch_current(coords.lat, coords.lon)
+                with OpenMeteoClient() as client:
+                    obs = client.fetch_current(coords.lat, coords.lon)
         if value.weather not in ("live", "saved") or value.weather_observation is None:
             timezone_label = "America/Lima" if "Open-Meteo" in obs.source else "UTC"
         weather_factor = weather_multiplier(obs)
@@ -669,7 +906,7 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
     if value.traffic_mode == "current":
         if value.traffic_hour is not None:
             raise InvalidInstanceError("La hora actual se obtiene del servidor; no envíe una hora simulada.")
-        now = datetime.now(ZoneInfo("America/Lima"))
+        now = datetime.now(_lima_tz())
         hour = now.hour + now.minute / 60 + now.second / 3600
         traffic = get_traffic_by_schedule(hour)
         traffic_factor = calculate_traffic_multiplier(traffic)
@@ -682,11 +919,11 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
             key = (value.traffic_live_key or "").strip() or provider_key("tomtom")
             if not key:
                 raise InvalidInstanceError("TomTom requiere una clave configurada para esta consulta.")
-            flow = TomTomTrafficClient(api_key=key).fetch_flow(
-                lat=source_point.lat, lon=source_point.lon)
+            with TomTomTrafficClient(api_key=key) as client:
+                flow = client.fetch_flow(lat=source_point.lat, lon=source_point.lon)
             if flow is None:
                 raise InvalidInstanceError("No se obtuvo tráfico puntual de TomTom. Revise la clave y la cobertura, o desactive esa opción.")
-            if flow.get("road_closure"):
+            if flow.get("road_closure") is True:
                 raise InvalidInstanceError("TomTom indica cierre del segmento cercano. No se puede extrapolar ese cierre a toda la ruta.")
             traffic_factor = flow["multiplier"]
             detail.update({"traffic_source": "TomTom: segmento cercano al origen, no toda la ruta",
@@ -711,7 +948,7 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
 
 def _export_instance_payload(spec: InstanceSpec, metric: str, inst: GraphInstance) -> dict[str, Any]:
     if spec.kind == "example":
-        raw = json.loads((Path(__file__).resolve().parent / "data" / "instances" / "cusco_centro.json").read_text(encoding="utf-8"))
+        raw = _load_cached_json(Path(__file__).resolve().parent / "data" / "instances" / "cusco_centro.json")
         return {
             "name": inst.name,
             "directed": True,
@@ -732,7 +969,7 @@ def _export_instance_payload(spec: InstanceSpec, metric: str, inst: GraphInstanc
         }
     if spec.kind in ("center", "urban"):
         path = OSM if spec.kind == "center" else URBAN
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = _load_cached_json(path)
         edges = [
             {k: e[k] for k in ("origin", "destination", "length_m", "travel_time_sec", "street_name", "highway", "maxspeed") if k in e}
             for e in raw.get("edges", [])
@@ -831,9 +1068,12 @@ def instance_validate(spec: InstanceSpec, metric: Literal["time", "distance"] = 
             "geographic": spec.kind in ("center", "urban") and inst.metadata.get("coordinate_kind") == "lon_lat_wgs84",
             "display_edges": display_edges[:DISPLAY_MAX_EDGES],
             "display_limited": inst.num_nodes > DISPLAY_MAX_NODES or inst.num_edges > DISPLAY_MAX_EDGES,
+            "labels": {str(k): str(v) for k, v in inst.names.items()} if inst.names else None,
         }
-    except (InvalidInstanceError, ValueError, KeyError, OSError) as exc:
-        raise _problem(exc) from exc
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="No se pudo leer el recurso de red solicitado.") from None
+    except (InvalidInstanceError, ValueError, KeyError, TypeError) as exc:
+        raise _problem(exc) from None
 
 
 @app.post("/api/v1/instances/export", response_model=InstanceExportResponse)
@@ -850,12 +1090,15 @@ def instance_export(spec: InstanceSpec, metric: Literal["time", "distance"] = "t
             "metric": inst.metric,
             "instance": payload,
         }
-    except (InvalidInstanceError, ValueError, KeyError, OSError) as exc:
-        raise _problem(exc) from exc
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="No se pudo leer el recurso de red solicitado.") from None
+    except (InvalidInstanceError, ValueError, KeyError, TypeError) as exc:
+        raise _problem(exc) from None
 
 
 @app.post("/api/v1/routes/solve", response_model=RouteSolveResponse)
 def route_solve(request: RouteRequest):
+    secrets = _known_secrets(request.scenario.weather_key, request.scenario.traffic_live_key)
     try:
         inst = _instance(request.instance, request.metric)
         if inst.metric == "weight" and (request.scenario.weather != "none" or request.scenario.traffic_hour is not None
@@ -907,23 +1150,29 @@ def route_solve(request: RouteRequest):
                     "decrease_key": stats.get("decrease_key_ops", 0),
                     "elapsed_ms_single_run": round(elapsed, 4)}
 
-        chosen = execute(request.algorithm, request.queue)
-        comparisons = [execute("dijkstra", queue) for queue in QUEUES] if request.compare else []
         if request.compare:
+            comparisons = [execute("dijkstra", queue) for queue in QUEUES]
             costs = [item["cost"] for item in comparisons]
             if any((a is None) != (costs[0] is None) or
                    (a is not None and not math.isclose(a, costs[0], abs_tol=1e-6, rel_tol=1e-9))
                    for a in costs[1:]):
-                raise InvalidInstanceError("Las tres colas no produjeron el mismo costo.")
+                raise RuntimeError("Las tres colas no produjeron el mismo costo.")
             astar = execute("astar", request.queue)
             if (astar["cost"] is None) != (costs[0] is None) or (astar["cost"] is not None and
                 not math.isclose(astar["cost"], costs[0], abs_tol=1e-6, rel_tol=1e-9)):
-                raise InvalidInstanceError("A* y Dijkstra no produjeron el mismo costo.")
+                raise RuntimeError("A* y Dijkstra no produjeron el mismo costo.")
             comparisons.append(astar)
+            chosen = next(
+                item for item in comparisons
+                if item["algorithm"] == request.algorithm and item["queue"] == request.queue
+            )
+        else:
+            chosen = execute(request.algorithm, request.queue)
+            comparisons = []
         has_geometry = bool(chosen["path_geometry"])
         return {"network": inst.name, "coverage": request.instance.kind,
                 "counts": {"nodes": inst.num_nodes, "edges": inst.num_edges},
-                "metric": request.metric, "unit": "peso" if inst.metric == "weight" else "s" if request.metric == "time" else "m",
+                "metric": request.metric, "unit": "peso" if inst.metric == "weight" else "s" if inst.metric == "time" else "m",
                 "source": source, "target": target, "source_snap": start, "target_snap": end,
                 "result": chosen, "comparisons": comparisons,
                 "path_coords": [inst.coords[node] for node in chosen["path"]] if
@@ -933,22 +1182,34 @@ def route_solve(request: RouteRequest):
                 "warning": "La geometría vial no está guardada: el trazo une nodos, no sigue curvas de calles."
                            if request.instance.kind in ("center", "urban") and not has_geometry else
                            "Pesos abstractos: las unidades físicas no están acreditadas." if inst.metric == "weight" else None}
-    except (InvalidInstanceError, ValueError, KeyError, OSError, WeatherServiceError) as exc:
-        raise _problem(exc) from exc
+    except WeatherServiceError as exc:
+        raise HTTPException(status_code=502, detail=_safe_error_detail(exc, secrets)) from None
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="No se pudo leer un recurso de datos del servidor.") from None
+    except (InvalidInstanceError, ValueError, KeyError, TypeError) as exc:
+        raise _problem(exc, secrets) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=_safe_error_detail(exc, secrets)) from None
 
 
-@app.get("/api/v1/benchmarks/memory")
+@app.get("/api/v1/benchmarks/memory", response_model=MemoryBenchmarkResponse, response_model_exclude_none=True)
 def memory_benchmark():
     if not MEMORY_BENCHMARK.exists():
         raise HTTPException(404, "No existe el perfil de memoria.")
-    return json.loads(MEMORY_BENCHMARK.read_text(encoding="utf-8"))
+    try:
+        return _load_cached_json(MEMORY_BENCHMARK)
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(503, "No se pudo leer el perfil de memoria.") from None
 
 
 @app.get("/api/v1/benchmarks/{profile}", response_model=BenchmarkResponse)
 def benchmark(profile: Literal["sparse", "dense"]):
     if not BENCHMARK.exists():
         raise HTTPException(404, "No existe el benchmark canónico.")
-    data = json.loads(BENCHMARK.read_text(encoding="utf-8"))
+    try:
+        data = _load_cached_json(BENCHMARK)
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(503, "No se pudo leer el benchmark canónico.") from None
     return {"generated_at_utc": data.get("generated_at_utc"), "protocol": data["protocol"],
             "environment": data.get("environment"), "profile": profile, "results": data["profiles"][profile]}
 
@@ -957,77 +1218,103 @@ def benchmark(profile: Literal["sparse", "dense"]):
 def pilot():
     if not PILOT.exists():
         raise HTTPException(404, "No existe el piloto.")
-    return json.loads(PILOT.read_text(encoding="utf-8"))
+    try:
+        return _load_cached_json(PILOT)
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(503, "No se pudo leer el piloto.") from None
 
 
 @app.post("/api/v1/experiments", response_model=ExperimentResponse)
 def experiment(request: ExperimentRequest):
-    if len(set(request.sizes)) != len(request.sizes) or any(n < EXPERIMENT_SIZE_MIN or n > EXPERIMENT_SIZE_MAX for n in request.sizes):
-        raise HTTPException(422, f"Use hasta {EXPERIMENT_SIZES_MAX_COUNT} tamaños distintos entre {EXPERIMENT_SIZE_MIN} y {EXPERIMENT_SIZE_MAX}.")
-    rows = []
-    for size in sorted(request.sizes):
-        samples = {queue: [] for queue in QUEUES}
-        seeds = [request.seed + size * 31 + i for i in range(2)]
-        edges = None
-        for seed in seeds:
-            instance = benchmark_network(size, request.profile, seed)
-            edges = instance.num_edges
-            answers = [dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=q,
-                                       build_paths=False) for q in QUEUES]
-            for node in instance.nodes:
-                values = [answer["distances"][node] for answer in answers]
-                if any(not math.isclose(values[0], value, abs_tol=1e-6) for value in values[1:]):
-                    raise HTTPException(500, "El experimento detectó costos distintos.")
+    if not _EXPERIMENT_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503,
+            detail="Hay experimentos en curso; reintente en unos segundos.",
+            headers={"Retry-After": "2"},
+        )
+    try:
+        rows = []
+        for size in sorted(request.sizes):
+            samples = {queue: [] for queue in QUEUES}
+            seeds = [request.seed + size * 31 + i for i in range(2)]
+            edges = None
+            for seed in seeds:
+                instance = benchmark_network(size, request.profile, seed)
+                edges = instance.num_edges
+                answers = [dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=q,
+                                           build_paths=False) for q in QUEUES]
+                for node in instance.nodes:
+                    values = [answer["distances"][node] for answer in answers]
+                    if any(not math.isclose(values[0], value, abs_tol=1e-6) for value in values[1:]):
+                        raise HTTPException(500, "El experimento detectó costos distintos.")
+                for queue in QUEUES:
+                    for _ in range(2):
+                        dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=queue,
+                                        validate=False, build_paths=False)
+                    for _ in range(request.runs):
+                        started = time.perf_counter_ns()
+                        dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=queue,
+                                        validate=False, build_paths=False)
+                        samples[queue].append((time.perf_counter_ns() - started) / 1000)
             for queue in QUEUES:
-                for _ in range(2):
-                    dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=queue,
-                                    validate=False, build_paths=False)
-                for _ in range(request.runs):
-                    started = time.perf_counter_ns()
-                    dijkstra_solver(instance.nodes, instance.adj, instance.nodes[0], queue_type=queue,
-                                    validate=False, build_paths=False)
-                    samples[queue].append((time.perf_counter_ns() - started) / 1000)
-        for queue in QUEUES:
-            ordered = sorted(samples[queue])
-            rows.append({"nodes": size, "edges": edges, "queue": queue, "median_us": statistics.median(ordered),
-                         "q1_us": ordered[len(ordered) // 4], "q3_us": ordered[3 * len(ordered) // 4],
-                         "samples_us": ordered, "instance_seeds": seeds})
-    return {"kind": "session_experiment_not_canonical", "profile": request.profile,
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-            "protocol": {"runs_per_instance": request.runs, "instances_per_size": 2,
-                         "warmup": 2, "clock": "perf_counter_ns", "gc": "normal",
-                         "timing_scope": "solo solver, sin validación ni reconstrucción de caminos"}, "rows": rows}
+                ordered = sorted(samples[queue])
+                summary = summarize_samples(ordered)
+                rows.append({"nodes": size, "edges": edges, "queue": queue,
+                             "median_us": summary["median_us"],
+                             "q1_us": summary["q1_us"],
+                             "q3_us": summary["q3_us"],
+                             "samples_us": [round(value, 3) for value in ordered],
+                             "instance_seeds": seeds})
+        return {"kind": "session_experiment_not_canonical", "profile": request.profile,
+                "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "protocol": {"runs_per_instance": request.runs, "instances_per_size": 2,
+                             "warmup": 2, "clock": "perf_counter_ns", "gc": "normal",
+                             "timing_scope": "solo solver, sin validación ni reconstrucción de caminos"}, "rows": rows}
+    finally:
+        _EXPERIMENT_SEMAPHORE.release()
 
 
 @app.post("/api/v1/conditions", response_model=ConditionsResponse)
 def conditions(request: ConditionRequest):
     lat, lon, provider = request.point.lat, request.point.lon, request.provider
+    secrets = _known_secrets(request.key)
     key = (request.key or "").strip() or (provider_key(provider) if provider != "open-meteo" else None)
     try:
         if provider == "tomtom":
             if not key:
                 raise InvalidInstanceError("TomTom requiere clave para la consulta puntual.")
-            flow = TomTomTrafficClient(api_key=key).fetch_flow(lat=lat, lon=lon)
+            with TomTomTrafficClient(api_key=key) as client:
+                flow = client.fetch_flow(lat=lat, lon=lon)
             if not flow:
                 raise WeatherServiceError("No se obtuvo una lectura de tráfico puntual.")
             return {"kind": "point_traffic_not_network", "requested": {"lat": lat, "lon": lon},
                     "fetched_at_utc": datetime.now(timezone.utc).isoformat(), "flow": flow}
         if provider == "openweathermap" and not key:
             raise InvalidInstanceError("OpenWeatherMap requiere clave para esta consulta.")
-        obs = (OpenMeteoClient().fetch_current(lat, lon) if provider == "open-meteo" else
-               OpenWeatherMapClient(api_key=key).fetch_current(lat, lon))
+        if provider == "open-meteo":
+            with OpenMeteoClient() as client:
+                obs = client.fetch_current(lat, lon)
+        else:
+            with OpenWeatherMapClient(api_key=key) as client:
+                obs = client.fetch_current(lat, lon)
         return {"kind": "model_weather_not_station", "requested": {"lat": lat, "lon": lon},
                 "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
-                 "multiplier": weather_multiplier(obs), "contributions": weather_contributions(obs),
-                 "observation": {"temperature_c": obs.temperature_c, "relative_humidity_pct": obs.relative_humidity_pct,
-                                 "precipitation_mm": obs.precipitation_mm, "visibility_m": obs.visibility_m,
-                                 "wind_gusts_kmh": obs.wind_gusts_kmh, "observed_at": obs.observed_at,
-                                 "timezone": "America/Lima" if provider == "open-meteo" else "UTC",
-                                 "grid_point": {"lat": obs.latitude, "lon": obs.longitude}, "source": obs.source,
-                                 "weather_code": obs.weather_code, "weather_description": obs.weather_description,
-                                 "surface_pressure_hpa": obs.surface_pressure_hpa}}
-    except (InvalidInstanceError, WeatherServiceError, ValueError) as exc:
-        raise _problem(exc) from exc
+                "multiplier": weather_multiplier(obs), "contributions": weather_contributions(obs),
+                "observation": {"temperature_c": obs.temperature_c, "relative_humidity_pct": obs.relative_humidity_pct,
+                                "precipitation_mm": obs.precipitation_mm, "visibility_m": obs.visibility_m,
+                                "wind_gusts_kmh": obs.wind_gusts_kmh, "observed_at": obs.observed_at,
+                                "timezone": "America/Lima" if provider == "open-meteo" else "UTC",
+                                "grid_point": {"lat": obs.latitude, "lon": obs.longitude}, "source": obs.source,
+                                "weather_code": obs.weather_code, "weather_description": obs.weather_description,
+                                "surface_pressure_hpa": obs.surface_pressure_hpa}}
+    except WeatherServiceError as exc:
+        raise HTTPException(status_code=502, detail=_safe_error_detail(exc, secrets)) from None
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="No se pudo leer un recurso de datos del servidor.") from None
+    except (InvalidInstanceError, ValueError, KeyError, TypeError) as exc:
+        raise _problem(exc, secrets) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=_safe_error_detail(exc, secrets)) from None
 
 
 if (WEB_DIST / "index.html").is_file() and (WEB_DIST / "assets").is_dir():
@@ -1039,9 +1326,20 @@ if (WEB_DIST / "index.html").is_file() and (WEB_DIST / "assets").is_dir():
 
     @app.get("/{path:path}", include_in_schema=False)
     def web_spa(path: str):
-        if path == "api" or path.startswith("api/"):
+        normalized = path.lstrip("/").lower()
+        if normalized == "api" or normalized.startswith("api/"):
             raise HTTPException(404, "Endpoint de API no encontrado.")
-        candidate = (WEB_DIST / path).resolve()
-        if candidate.is_file() and candidate.is_relative_to(WEB_DIST):
+        parts = path.replace("\\", "/").split("/")
+        if ".." in parts:
+            raise HTTPException(404, "Recurso no encontrado.")
+        try:
+            candidate = (WEB_DIST / path).resolve()
+        except (ValueError, OSError):
+            raise HTTPException(404, "Recurso no encontrado.") from None
+        if not candidate.is_relative_to(WEB_DIST):
+            raise HTTPException(404, "Recurso no encontrado.")
+        if candidate.is_file():
             return FileResponse(candidate)
+        if normalized in ("data", "assets") or normalized.startswith(("data/", "assets/")):
+            raise HTTPException(404, "Recurso estático no encontrado.")
         return FileResponse(WEB_DIST / "index.html")

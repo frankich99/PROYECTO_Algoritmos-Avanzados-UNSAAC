@@ -11,6 +11,36 @@ type Props = { preview: Preview | null; route: RouteResponse | null; onPick: (po
 
 type Layers = { showNodes: boolean; showNames: boolean; showWeights: boolean; showNetwork: boolean; onlyRoute: boolean }
 
+const edgeKey = (u: string | number, v: string | number) => JSON.stringify([String(u), String(v)])
+
+function computeBounds(points: number[][]): [[number, number], [number, number]] | null {
+  if (points.length === 0) return null
+  let minLon = Infinity
+  let maxLon = -Infinity
+  let minLat = Infinity
+  let maxLat = -Infinity
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    if (!p || p.length < 2) continue
+    const lon = p[0]
+    const lat = p[1]
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
+    if (lon < minLon) minLon = lon
+    if (lon > maxLon) maxLon = lon
+    if (lat < minLat) minLat = lat
+    if (lat > maxLat) maxLat = lat
+  }
+  if (!Number.isFinite(minLon) || !Number.isFinite(minLat)) return null
+  return [[minLon, minLat], [maxLon, maxLat]]
+}
+
+function setGeoData(m: MapLibreMap, sourceId: string, data: FeatureCollection) {
+  const source = m.getSource(sourceId)
+  if (source && source.type === 'geojson' && 'setData' in source) {
+    ;(source as GeoJSONSource).setData(data)
+  }
+}
+
 function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwork, onlyRoute }: Pick<Props, 'preview' | 'route'> & Layers) {
   const uid = useId().replace(/:/g, '')
   const arrowId = `arrow-${uid}`
@@ -21,14 +51,15 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
     const positions = new Map<string, [number, number]>()
     const allCoords = ids.length > 0 && ids.every(id => Array.isArray(preview.coords[String(id)]))
     if (allCoords) {
-      const xs = ids.map(id => preview.coords[String(id)][0])
-      const ys = ids.map(id => preview.coords[String(id)][1])
-      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
-      ids.forEach(id => {
-        const [x, y] = preview.coords[String(id)]
-        positions.set(String(id), [50 + (x - minX) / (maxX - minX || 1) * 600,
-          45 + (maxY - y) / (maxY - minY || 1) * 320])
-      })
+      const bounds = computeBounds(ids.map(id => preview.coords[String(id)]))
+      if (bounds) {
+        const [[minX, minY], [maxX, maxY]] = bounds
+        ids.forEach(id => {
+          const [x, y] = preview.coords[String(id)]
+          positions.set(String(id), [50 + (x - minX) / (maxX - minX || 1) * 600,
+            45 + (maxY - y) / (maxY - minY || 1) * 320])
+        })
+      }
     } else {
       ids.forEach((id, index) => {
         const angle = index * 2 * Math.PI / ids.length - Math.PI / 2
@@ -47,84 +78,118 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
   const namedPathNodes = new Set(path.filter((_, index) => index % nodeStep === 0 || index === path.length - 1).map(String))
   const routeEdges = route?.result.edges ?? []
   const weightStep = Math.max(1, Math.ceil(routeEdges.length / 100))
-  const weightedPathEdges = new Set(routeEdges.filter((_, index) => index % weightStep === 0 || index === routeEdges.length - 1).map(edge => `${edge.from}|${edge.to}`))
-  const selectedEdges = new Set((route?.result.edges ?? []).map(edge => `${edge.from}|${edge.to}`))
+  const weightedPathEdges = new Set(routeEdges.filter((_, index) => index % weightStep === 0 || index === routeEdges.length - 1).map(edge => edgeKey(edge.from, edge.to)))
+  const selectedEdges = new Set(routeEdges.map(edge => edgeKey(edge.from, edge.to)))
 
   const weightMap = new Map<string, number | string>()
   preview.display_edges.forEach(e => {
     const u = String(e[0]), v = String(e[1])
-    if (e.length >= 3 && e[2] !== undefined && e[2] !== null) {
-      weightMap.set(`${u}|${v}`, e[2])
+    const w = e[2]
+    if (typeof w === 'number' && Number.isFinite(w)) {
+      const key = edgeKey(u, v)
+      const prev = weightMap.get(key)
+      if (prev === undefined || (typeof prev === 'number' && w < prev)) {
+        weightMap.set(key, w)
+      }
     }
   })
   if (route?.result?.edges) {
     route.result.edges.forEach(e => {
       const u = String(e.from), v = String(e.to)
-      if (e.cost !== undefined && e.cost !== null) {
-        weightMap.set(`${u}|${v}`, Number.isInteger(e.cost) ? e.cost : Number(e.cost.toFixed(2)))
+      if (typeof e.cost === 'number' && Number.isFinite(e.cost)) {
+        weightMap.set(edgeKey(u, v), Number.isInteger(e.cost) ? e.cost : Number(e.cost.toFixed(2)))
       }
     })
   }
 
-  // Aristas dirigidas sin duplicados
+  // Aristas dirigidas (conserva peso mínimo por par y visibilidad de bucles)
   const edgeMap = new Map<string, { u: string; v: string; weight?: number | string; selected: boolean }>()
   preview.display_edges.forEach(e => {
     const u = String(e[0]), v = String(e[1])
     if (layout.has(u) && layout.has(v)) {
-      const isSel = selectedEdges.has(`${u}|${v}`)
-      edgeMap.set(`${u}|${v}`, { u, v, weight: weightMap.get(`${u}|${v}`), selected: isSel })
+      const key = edgeKey(u, v)
+      const isSel = selectedEdges.has(key)
+      const existing = edgeMap.get(key)
+      if (!existing) {
+        edgeMap.set(key, { u, v, weight: weightMap.get(key), selected: isSel })
+      } else if (isSel && !existing.selected) {
+        edgeMap.set(key, { u, v, weight: weightMap.get(key), selected: true })
+      }
     }
   })
   if (route?.result?.edges) {
     route.result.edges.forEach(e => {
       const u = String(e.from), v = String(e.to)
       if (layout.has(u) && layout.has(v)) {
-        edgeMap.set(`${u}|${v}`, { u, v, weight: weightMap.get(`${u}|${v}`) ?? e.cost, selected: true })
+        const key = edgeKey(u, v)
+        edgeMap.set(key, { u, v, weight: weightMap.get(key) ?? (Number.isFinite(e.cost) ? e.cost : undefined), selected: true })
       }
     })
   }
   const edgeList = Array.from(edgeMap.values())
   const showBackgroundWeights = showWeights && showNetwork && !onlyRoute
   const visibleEdges = edgeList.filter(edge => edge.selected || (showNetwork && !onlyRoute))
+  const isCompact = preview.nodes < 50
+  const baseRadius = isCompact ? 11.5 : 3.5
+  const arrowSize = isCompact ? 9 : 6
+  const arrowSelectedSize = isCompact ? 10.5 : 7
+  const arrowRefX = isCompact ? 20 : Number((8.5 + (baseRadius + 0.5) / (arrowSize / 10)).toFixed(1))
+  const arrowSelectedRefX = isCompact ? 21 : Number((9 + (baseRadius + 0.5) / (arrowSelectedSize / 10)).toFixed(1))
 
   return <div className="graph-container" role="img" aria-label={`Grafo con ${preview.nodes} nodos y ${preview.edges} aristas. Ruta: ${route?.result.path.join(', ') || 'sin calcular'}`}>
     <svg viewBox="0 0 700 410" preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: 'auto' }}>
       <defs>
-        <marker id={arrowId} viewBox="0 0 10 10" refX="20" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+        <marker id={arrowId} viewBox="0 0 10 10" refX={arrowRefX} refY="5" markerUnits="userSpaceOnUse" markerWidth={arrowSize} markerHeight={arrowSize} orient="auto-start-reverse">
           <path d="M 1 2.2 L 8.5 5 L 1 7.8 L 2.8 5 z" fill="#9c8f83" />
         </marker>
-        <marker id={arrowSelectedId} viewBox="0 0 10 10" refX="21" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse">
+        <marker id={arrowSelectedId} viewBox="0 0 10 10" refX={arrowSelectedRefX} refY="5" markerUnits="userSpaceOnUse" markerWidth={arrowSelectedSize} markerHeight={arrowSelectedSize} orient="auto-start-reverse">
           <path d="M 1 2 L 9 5 L 1 8 L 3 5 z" fill="#681C32" />
         </marker>
       </defs>
 
       {/* Aristas */}
-      {visibleEdges.map(({ u, v, selected }, i) => {
+      {visibleEdges.map(({ u, v, selected }) => {
         const [x1, y1] = layout.get(u)!
         const [x2, y2] = layout.get(v)!
-        return <line key={`line-${u}-${v}-${i}`} x1={x1} y1={y1} x2={x2} y2={y2}
+        const key = edgeKey(u, v)
+        if (u === v) {
+          const rLoop = baseRadius
+          return <path key={`loop-${key}`} d={`M ${x1 + rLoop * 0.7} ${y1 - rLoop * 0.7} C ${x1 + rLoop + 26} ${y1 - rLoop - 28}, ${x1 + rLoop + 32} ${y1 + rLoop + 10}, ${x1 + rLoop} ${y1 + 2}`}
+            fill="none"
+            stroke={selected ? '#681C32' : '#b4a89d'}
+            strokeWidth={selected ? 2.6 : 1.2}
+            markerEnd={selected ? `url(#${arrowSelectedId})` : `url(#${arrowId})`} />
+        }
+        return <line key={`line-${key}`} x1={x1} y1={y1} x2={x2} y2={y2}
           stroke={selected ? '#681C32' : '#b4a89d'}
           strokeWidth={selected ? 2.6 : 1.2}
           markerEnd={selected ? `url(#${arrowSelectedId})` : `url(#${arrowId})`} />
       })}
 
       {/* Pesos de aristas */}
-      {visibleEdges.filter((edge, index) => showWeights && (edge.selected ? weightedPathEdges.has(`${edge.u}|${edge.v}`) :
-        showBackgroundWeights && (preview.nodes <= 45 || index < 20))).map(({ u, v, weight, selected }, i) => {
-        if (weight === undefined || weight === null) return null
+      {visibleEdges.filter((edge, index) => showWeights && (edge.selected ? weightedPathEdges.has(edgeKey(edge.u, edge.v)) :
+        showBackgroundWeights && (preview.nodes <= 45 || index < 20))).map(({ u, v, weight, selected }) => {
+        if (weight === undefined || weight === null || (typeof weight === 'number' && !Number.isFinite(weight))) return null
         const [x1, y1] = layout.get(u)!
         const [x2, y2] = layout.get(v)!
-        const dx = x2 - x1, dy = y2 - y1
-        const len = Math.hypot(dx, dy) || 1
-        const midX = (x1 + x2) / 2
-        const midY = (y1 + y2) / 2
-        const nx = -dy / len, ny = dx / len
-        const lblX = midX + nx * 10
-        const lblY = midY + ny * 10
+        let lblX: number
+        let lblY: number
+        if (u === v) {
+          lblX = x1 + baseRadius + 24
+          lblY = y1 - baseRadius - 10
+        } else {
+          const dx = x2 - x1, dy = y2 - y1
+          const len = Math.hypot(dx, dy) || 1
+          const midX = (x1 + x2) / 2
+          const midY = (y1 + y2) / 2
+          const nx = -dy / len, ny = dx / len
+          lblX = midX + nx * 10
+          lblY = midY + ny * 10
+        }
         const textStr = String(weight)
         const badgeW = Math.max(18, textStr.length * 6.5 + 8)
 
-        return <g key={`lbl-${u}-${v}-${i}`}>
+        return <g key={`lbl-${edgeKey(u, v)}`}>
           <rect x={lblX - badgeW / 2} y={lblY - 7.5} width={badgeW} height={15} rx={3}
             fill={selected ? '#681C32' : '#f5f0e6'}
             stroke={selected ? '#dec697' : '#9c8e81'}
@@ -141,7 +206,7 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
         const isSource = id === String(route?.source)
         const isTarget = id === String(route?.target)
         const isPath = pathNodes.has(id)
-        const r = preview.nodes < 50 ? (isSource || isTarget ? 13 : 11.5) : 3.5
+        const r = isCompact ? (isSource || isTarget ? 13 : 11.5) : 3.5
         const fillColor = isSource ? '#8A6418' : isTarget ? '#681C32' : isPath ? '#7a3045' : '#315D65'
         const strokeColor = isSource ? '#4e370a' : isTarget ? '#3d0d1b' : isPath ? '#481523' : '#163136'
 
@@ -149,13 +214,12 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
         const nameY = isSource ? y + r + 13 : isTarget ? y - r - 6 : (isUpper ? y - r - 6 : y + r + 13)
         const nameColor = isSource ? '#543b08' : isTarget ? '#4a0e1e' : '#1f1b1c'
 
-        const labels = (preview as Preview & { labels?: Record<string, string> }).labels
-        const name = labels?.[id]
+        const name = preview.labels?.[id]
         return <g key={`node-${id}`}>
           {showNodes && showNames && name && <title>{`${id}: ${name}`}</title>}
-          <circle cx={x} cy={y} r={r} fill={fillColor} stroke={strokeColor} strokeWidth={preview.nodes < 50 ? 2 : 1} />
+          <circle cx={x} cy={y} r={r} fill={fillColor} stroke={strokeColor} strokeWidth={isCompact ? 2 : 1} />
           {showNodes && showNames && (preview.nodes <= 45 || namedPathNodes.has(id) || (sampleNodes.has(id) && !onlyRoute)) && (
-            id.length <= 2 && preview.nodes < 50 ? (
+            id.length <= 2 && isCompact ? (
               <text x={x} y={y + 3.5} textAnchor="middle" fontSize="10"
                 fontWeight="700" fill="#fffbf2" fontFamily="'Source Sans 3', Arial, sans-serif">{id}</text>
             ) : (
@@ -170,11 +234,11 @@ function GraphSVG({ preview, route, showNodes, showNames, showWeights, showNetwo
             fontWeight="700" fill="#341e25" stroke="#faf7f1" strokeWidth="3" paintOrder="stroke fill">
             {name.length > 22 ? `${name.slice(0, 21)}…` : name}
           </text>}
-          {isSource && showNames && preview.nodes < 50 && (
+          {isSource && showNames && isCompact && (
             <text x={x} y={y - 16} textAnchor="middle" fontSize="9" fontWeight="700" fill="#6e4e10"
               stroke="#faf7f1" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke fill">Origen</text>
           )}
-          {isTarget && showNames && preview.nodes < 50 && (
+          {isTarget && showNames && isCompact && (
             <text x={x} y={y + 24} textAnchor="middle" fontSize="9" fontWeight="700" fill="#541224"
               stroke="#faf7f1" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke fill">Destino</text>
           )}
@@ -206,11 +270,29 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [tileError, setTileError] = useState(false)
-  const networkId = preview ? `${preview.name}-${preview.nodes}-${preview.edges}` : ''
+  const networkId = useMemo(() => {
+    if (!preview) return ''
+    let hash = 2166136261
+    for (let i = 0; i < preview.display_edges.length; i++) {
+      const e = preview.display_edges[i]
+      const s = `${e[0]}>${e[1]}:${e[2] ?? ''}`
+      for (let j = 0; j < s.length; j++) {
+        hash ^= s.charCodeAt(j)
+        hash = Math.imul(hash, 16777619)
+      }
+    }
+    const edgeIds = `${preview.ids[0] ?? ''}:${preview.ids[preview.ids.length - 1] ?? ''}`
+    return `${preview.name}-${preview.metric}-${preview.nodes}-${preview.edges}-${edgeIds}-${(hash >>> 0).toString(36)}`
+  }, [preview])
 
   useEffect(() => {
     let disposed = false
     let observer: ResizeObserver | null = null
+    let canvasEl: HTMLCanvasElement | null = null
+    const onContextLost = (event: Event) => {
+      event.preventDefault()
+      if (!disposed) setFailed(true)
+    }
     async function mount() {
       if (!container.current) return
       try {
@@ -228,11 +310,13 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
         const m = new maplibregl.Map({ container: container.current, style: raster,
           center: saved ? saved.center : [-71.9788, -13.5165], zoom: saved ? saved.zoom : 13, minZoom: 9, maxZoom: 18 })
         map.current = m
+        canvasEl = m.getCanvas()
+        canvasEl.addEventListener('webglcontextlost', onContextLost)
         m.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
         m.on('error', () => { if (!disposed) setTileError(true) })
         m.on('click', event => {
           if (lockRef.current) {
-            if (toastTimer.current) window.clearTimeout(toastTimer.current)
+            if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
             setToast('Selección fija: zoom y exploración libres sin modificar origen ni destino.')
             toastTimer.current = window.setTimeout(() => setToast(''), 2500)
             return
@@ -267,6 +351,11 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
     void mount()
     return () => {
       disposed = true
+      if (toastTimer.current !== null) {
+        window.clearTimeout(toastTimer.current)
+        toastTimer.current = null
+      }
+      canvasEl?.removeEventListener('webglcontextlost', onContextLost)
       observer?.disconnect()
       markers.current.forEach(marker => marker.remove()); markers.current = []
       markerType.current = null
@@ -287,26 +376,24 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
     const m = map.current
     if (!ready || !m) return
     if (!preview) {
-      ;(m.getSource('nodes') as GeoJSONSource).setData({ type: 'FeatureCollection', features: [] })
-      ;(m.getSource('network') as GeoJSONSource).setData({ type: 'FeatureCollection', features: [] })
+      setGeoData(m, 'nodes', { type: 'FeatureCollection', features: [] })
+      setGeoData(m, 'network', { type: 'FeatureCollection', features: [] })
       return
     }
     const coords = preview.coords
     const pathIds = new Set((route?.result.path ?? []).map(String))
     const nodes: Feature<GeoPoint>[] = preview.ids.filter(id => coords[String(id)] && (!onlyRoute || pathIds.has(String(id)))).map(id => ({ type: 'Feature', properties: { id: String(id) }, geometry: { type: 'Point', coordinates: coords[String(id)] } }))
     const network: Feature<LineString>[] = onlyRoute ? [] : preview.display_edges.filter(([u, v]) => coords[String(u)] && coords[String(v)]).map(([u, v]) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [coords[String(u)], coords[String(v)]] } }))
-    ;(m.getSource('nodes') as GeoJSONSource).setData({ type: 'FeatureCollection', features: nodes })
-    ;(m.getSource('network') as GeoJSONSource).setData({ type: 'FeatureCollection', features: network })
+    setGeoData(m, 'nodes', { type: 'FeatureCollection', features: nodes })
+    setGeoData(m, 'network', { type: 'FeatureCollection', features: network })
     if (networkRef.current !== networkId) {
       networkRef.current = networkId
       if (camera.current?.network !== networkId && nodes.length) {
-        const points = nodes.map(n => n.geometry.coordinates)
-        m.fitBounds([[Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1]))],
-          [Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))]],
-        { padding: 38, maxZoom: 16, duration: 0 })
+        const bounds = computeBounds(nodes.map(n => n.geometry.coordinates))
+        if (bounds) m.fitBounds(bounds, { padding: 38, maxZoom: 16, duration: 0 })
       }
     }
-  }, [ready, preview, networkId, camera, onlyRoute])
+  }, [ready, preview, networkId, camera, onlyRoute, route])
 
   useEffect(() => {
     const m = map.current
@@ -320,7 +407,7 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
     if (!ready || !m) return
     if (!preview) {
       for (const name of ['route', 'endpoints', 'picked'])
-        (m.getSource(name) as GeoJSONSource).setData({ type: 'FeatureCollection', features: [] })
+        setGeoData(m, name, { type: 'FeatureCollection', features: [] })
       return
     }
     const pathPoints = route?.result.path_geometry?.length ? route.result.path_geometry : route?.path_coords
@@ -337,9 +424,9 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
     if (sourcePoint) pickedFeatures.push({ type: 'Feature', properties: { kind: 'source' }, geometry: { type: 'Point', coordinates: [sourcePoint.lon, sourcePoint.lat] } })
     if (targetPoint) pickedFeatures.push({ type: 'Feature', properties: { kind: 'target' }, geometry: { type: 'Point', coordinates: [targetPoint.lon, targetPoint.lat] } })
 
-    ;(m.getSource('route') as GeoJSONSource).setData(path)
-    ;(m.getSource('endpoints') as GeoJSONSource).setData({ type: 'FeatureCollection', features: endpointFeatures })
-    ;(m.getSource('picked') as GeoJSONSource).setData({ type: 'FeatureCollection', features: pickedFeatures })
+    setGeoData(m, 'route', path)
+    setGeoData(m, 'endpoints', { type: 'FeatureCollection', features: endpointFeatures })
+    setGeoData(m, 'picked', { type: 'FeatureCollection', features: pickedFeatures })
   }, [ready, preview, route, sourcePoint, targetPoint])
 
   useEffect(() => {
@@ -359,24 +446,26 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
       el.textContent = text
       markers.current.push(new MapMarker({ element: el, anchor: 'bottom', offset: [0, -7] }).setLngLat(point).addTo(m))
     }
-    const labels = (preview as Preview & { labels?: Record<string, string> }).labels
+    const labels = preview.labels
     if (showNames && showNodes) labelIds.forEach(id => { if (coords[id]) add(coords[id], labels?.[id] ? `${id}: ${labels[id]}` : id, 'map-data-label map-node-label') })
     if (showWeights && route) {
-      const step = Math.max(1, Math.ceil(route.result.edges.length / 100))
+      const weightStep = Math.max(1, Math.ceil(route.result.edges.length / 100))
       route.result.edges.forEach((edge, index) => {
-        if (index % step !== 0 && index !== route.result.edges.length - 1) return
+        if (index % weightStep !== 0 && index !== route.result.edges.length - 1) return
+        if (edge.cost == null || !Number.isFinite(edge.cost)) return
         const p1 = coords[String(edge.from)], p2 = coords[String(edge.to)]
         if (!p1 || !p2) return
-        add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], `${edge.cost != null ? Number(edge.cost.toFixed(1)) : ''}`, 'map-data-label map-weight-label')
+        add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], `${Number(edge.cost.toFixed(1))}`, 'map-data-label map-weight-label')
       })
     }
     if (showWeights && showNetwork && !onlyRoute) {
-      const pathEdges = new Set((route?.result.edges ?? []).map(edge => `${edge.from}|${edge.to}`))
+      const pathEdges = new Set((route?.result.edges ?? []).map(edge => edgeKey(edge.from, edge.to)))
       preview.display_edges.slice(0, preview.nodes <= 45 ? 80 : 20).forEach(([u, v, weight]) => {
-        if (pathEdges.has(`${u}|${v}`)) return
+        if (pathEdges.has(edgeKey(u, v))) return
+        if (typeof weight !== 'number' || !Number.isFinite(weight)) return
         const p1 = coords[String(u)], p2 = coords[String(v)]
         if (!p1 || !p2) return
-        add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], String(weight), 'map-data-label map-weight-muted')
+        add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], `${Number(weight.toFixed(1))}`, 'map-data-label map-weight-muted')
       })
     }
     return () => { markers.current.forEach(marker => marker.remove()); markers.current = [] }
@@ -394,9 +483,8 @@ function MapView({ preview, route, onPick, sourcePoint, targetPoint, basemap, sh
     const points = which === 'route' ? (route?.result.path_geometry?.length ? route.result.path_geometry : route?.path_coords) :
       preview?.ids.map(id => preview.coords[String(id)]).filter((p): p is [number, number] => !!p)
     if (!m || !points?.length) return
-    const minLon = Math.min(...points.map(p => p[0])), maxLon = Math.max(...points.map(p => p[0]))
-    const minLat = Math.min(...points.map(p => p[1])), maxLat = Math.max(...points.map(p => p[1]))
-    m.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 44, maxZoom: 16, duration: 0 })
+    const bounds = computeBounds(points)
+    if (bounds) m.fitBounds(bounds, { padding: 44, maxZoom: 16, duration: 0 })
   }
   return <div className="map-wrap">
     {failed && <p className="map-note" role="status">No se pudo cargar el mapa. Usa «Grafo» para ver la red sin WebGL ni teselas.</p>}

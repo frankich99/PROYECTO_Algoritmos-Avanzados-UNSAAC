@@ -11,7 +11,6 @@ Pipeline de demostración:
   3. Verifica cada salida (certificado de optimalidad) y la equivalencia.
   4. Exporta tablas LaTeX, un benchmark pequeño y figuras.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -20,6 +19,7 @@ if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
 from src.algorithms.registry import REFERENCE_METHOD, available_methods, solve
+from src.io.graph_io import _write_json_atomic
 from src.models.cusco_network import NODES_CUSCO, export_network_json, load_cusco_instance
 from src.utils import presentation as pres
 from src.verification.certificate import compare_results, verify_shortest_paths
@@ -87,11 +87,9 @@ def run_demo_pipeline(run_benchmark: bool = True, make_figures: bool = True) -> 
         from src.benchmarks.scalability_benchmark import export_benchmark_latex_table, run_scalability_experiment
         bench = run_scalability_experiment(scales=[10, 25, 50, 100, 250], num_runs=5)
         demo_bench_path = CURRENT_DIR / "results" / "demo_benchmark_results.json"
-        demo_bench_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(demo_bench_path, "w", encoding="utf-8") as f:
-            json.dump(bench, f, indent=2)
+        _write_json_atomic(demo_bench_path, bench, indent=2)
         print(f"      benchmark de demostración en {demo_bench_path.relative_to(CURRENT_DIR)}")
-        export_benchmark_latex_table(bench, str(tables_dir / "tabla_benchmark_escalabilidad.tex"))
+        export_benchmark_latex_table(bench, str(tables_dir / "tabla_benchmark_demo.tex"))
 
     if make_figures:
         try:

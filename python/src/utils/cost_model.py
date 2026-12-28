@@ -6,7 +6,6 @@ alternativas; por tanto, el modelo de costo no favorece a ninguna estructura.
 """
 from dataclasses import dataclass
 import math
-from typing import Dict, Tuple
 
 @dataclass
 class RoadSegment:
@@ -69,4 +68,6 @@ class CuscoCostModel:
         slope_penalty = 1.0 + cls.ALPHA_SLOPE * max(0.0, segment.gradient_pct / 100.0)
 
         total_time_sec = t_base_sec * slope_penalty * weather_multiplier * traffic_multiplier
+        if not math.isfinite(total_time_sec):
+            raise ValueError("El costo calculado no es finito (desbordamiento numérico).")
         return round(total_time_sec, 2)

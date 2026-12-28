@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -165,16 +166,124 @@ void main() {
               .having((e) => e.message, 'message', contains('localhost apunta al propio dispositivo')),
         ),
       );
+
+      final serverErrorClient = ApiClient(
+        baseUrl: AppConfig.productionBaseUrl,
+        httpClient: MockClient((_) async => http.Response('', 502)),
+      );
+
+      await expectLater(
+        serverErrorClient.getJson('/health'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.kind, 'kind', ApiErrorKind.server)
+              .having((e) => e.statusCode, 'statusCode', 502),
+        ),
+      );
     });
 
-    test('RequestGuard descarta tokens vencidos', () {
+    test('traduce timeout, HTTP 429 HTML, JSON malformado y UTF-8 sin charset', () async {
+      final timeoutClient = ApiClient(
+        baseUrl: AppConfig.productionBaseUrl,
+        httpClient: MockClient((_) async {
+          throw TimeoutException('Request timed out');
+        }),
+      );
+      await expectLater(
+        timeoutClient.getJson('/health'),
+        throwsA(
+          isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.timeout),
+        ),
+      );
+
+      final html429Client = ApiClient(
+        baseUrl: AppConfig.productionBaseUrl,
+        httpClient: MockClient((_) async {
+          return http.Response(
+            '<!doctype html><html><body>Rate limited</body></html>',
+            429,
+            headers: {'content-type': 'text/html; charset=utf-8'},
+          );
+        }),
+      );
+      await expectLater(
+        html429Client.getJson('/health'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.kind, 'kind', ApiErrorKind.server)
+              .having((e) => e.statusCode, 'statusCode', 429)
+              .having((e) => e.message, 'message', contains('429')),
+        ),
+      );
+
+      final utf8NoCharsetClient = ApiClient(
+        baseUrl: AppConfig.productionBaseUrl,
+        httpClient: MockClient((_) async {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({'mensaje': 'Cusco — Qorikancha · áéíóúñ'})),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final utf8Body = await utf8NoCharsetClient.getJson('/version');
+      expect(utf8Body['mensaje'], 'Cusco — Qorikancha · áéíóúñ');
+
+      final malformedClient = ApiClient(
+        baseUrl: AppConfig.productionBaseUrl,
+        httpClient: MockClient((_) async {
+          return http.Response('{not-valid-json', 200);
+        }),
+      );
+      await expectLater(
+        malformedClient.getJson('/version'),
+        throwsA(
+          isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.parse),
+        ),
+      );
+    });
+
+    test('RequestGuard descarta tokens vencidos y mantiene instancias aisladas', () {
       final guard = RequestGuard();
+      final otherGuard = RequestGuard();
       final t1 = guard.nextToken();
+      final otherToken = otherGuard.nextToken();
       final t2 = guard.nextToken();
       expect(guard.isCurrent(t1), isFalse);
       expect(guard.isCurrent(t2), isTrue);
+      expect(otherGuard.isCurrent(otherToken), isTrue);
       guard.invalidateAll();
       expect(guard.isCurrent(t2), isFalse);
+      expect(otherGuard.isCurrent(otherToken), isTrue);
+    });
+
+    test('AppConfig valida /api/v1 sin distinguir mayúsculas y distingue URLs seguras o loopback', () {
+      expect(
+        AppConfig.validateBaseUrl('https://example.org/API/V1/'),
+        isNotNull,
+      );
+      expect(
+        AppConfig.validateBaseUrl('https://example.org/Api/v1'),
+        isNotNull,
+      );
+      expect(
+        AppConfig.isSecureOrLoopbackUrl(AppConfig.productionBaseUrl),
+        isTrue,
+      );
+      expect(AppConfig.isSecureOrLoopbackUrl('http://localhost:8000'), isTrue);
+      expect(AppConfig.isSecureOrLoopbackUrl('http://127.0.0.1:8000'), isTrue);
+      expect(AppConfig.isSecureOrLoopbackUrl('http://[::1]:8000'), isTrue);
+      expect(
+        AppConfig.isSecureOrLoopbackUrl(AppConfig.androidEmulatorLocalUrl),
+        isTrue,
+      );
+      expect(
+        AppConfig.isSecureOrLoopbackUrl('http://192.168.1.10:8000'),
+        isFalse,
+      );
+      expect(AppConfig.isSecureOrLoopbackUrl('http://example.org'), isFalse);
+      expect(AppConfig.isSecureOrLoopbackUrl('ftp://localhost:21'), isFalse);
+      expect(AppConfig.isSecureOrLoopbackUrl(''), isFalse);
     });
   });
 }

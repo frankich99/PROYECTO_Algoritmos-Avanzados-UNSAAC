@@ -100,18 +100,15 @@ def test_compare_flags_real_distance_errors():
     assert not cmp["distances_equal"] and cmp["verdict"].startswith("DIFERENCIA")
 
 
-def test_dary_heap_any_arity_gives_same_distances():
+def test_dary_heap_any_arity_gives_same_distances(monkeypatch):
     from src.algorithms import dijkstra as dj
     from src.datastructures import registry
     from src.datastructures.d_ary_heap import DAryHeap
     inst = random_road_network(200, seed=5)
     base = dj.dijkstra_solver(inst.nodes, inst.adj, inst.nodes[0])["distances"]
     for d in (2, 3, 5, 16):
-        registry.QUEUE_FACTORIES["tmp"] = lambda d=d: DAryHeap(d)
-        try:
-            assert dj.dijkstra_solver(inst.nodes, inst.adj, inst.nodes[0], queue_type="tmp")["distances"] == base
-        finally:
-            del registry.QUEUE_FACTORIES["tmp"]
+        monkeypatch.setitem(registry.QUEUE_FACTORIES, "tmp", lambda d=d: DAryHeap(d))
+        assert dj.dijkstra_solver(inst.nodes, inst.adj, inst.nodes[0], queue_type="tmp")["distances"] == base
 
 
 @pytest.mark.parametrize("n", [1000, 3000])

@@ -1,7 +1,7 @@
 """
 Algoritmo de Dijkstra con colas de prioridad intercambiables (inyección por nombre).
 
-Correspondencia con el Algoritmo 1 del informe (Sección 5, "Dijkstra con cola
+Correspondencia con el Algoritmo 1 del informe (Sección 6, "Dijkstra con cola
 de prioridad parametrizada"); los números de línea del pseudocódigo se indican
 como [Lk] en los comentarios.
 
@@ -74,6 +74,7 @@ def dijkstra_solver(
     visited = set()          # [L8] S <- conjunto de vértices permanentes
     history: List[Dict[str, Any]] = []
     extract_count = decrease_count = relax_attempts = 0
+    early_stopped = False
 
     # [L9] mientras Q no esté vacía
     while not heap.is_empty():
@@ -87,17 +88,24 @@ def dijkstra_solver(
         step_relaxations = []
 
         if target is not None and u == target:
+            early_stopped = True
             if record_trace:
                 history.append({
-                    "k": len(visited), "extracted": u, "dist_extracted": d_u,
-                    "permanent_set": sorted(visited, key=str), "queue_state": {},
-                    "distances": dict(dist), "predecessors": dict(prev), "relaxations": [],
+                    "k": len(visited),
+                    "extracted": u,
+                    "dist_extracted": d_u,
+                    "permanent_set": sorted(visited, key=str),
+                    "queue_state": {k: dist[k] for k in nodes if k not in visited},
+                    "distances": dict(dist),
+                    "predecessors": dict(prev),
+                    "relaxations": [],
                 })
             break
 
         for v, weight in adj.get(u, []):     # [L15]
             if v in visited:                 # [L16]
                 continue
+            weight = float(weight)
             relax_attempts += 1
             old_d = dist[v]
             candidate_d = d_u + weight       # [L17]
@@ -142,7 +150,7 @@ def dijkstra_solver(
     stats["extract_count"] = extract_count
     stats["decrease_count"] = decrease_count
 
-    return {
+    output: Dict[str, Any] = {
         "algorithm": "dijkstra",
         "queue": queue_type,
         "source": source,
@@ -153,3 +161,7 @@ def dijkstra_solver(
         "stats": stats,
         "elapsed_ms": elapsed_ms,
     }
+    if target is not None:
+        output["target"] = target
+        output["early_stopped"] = early_stopped
+    return output

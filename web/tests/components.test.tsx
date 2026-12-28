@@ -8,13 +8,13 @@ import type { Preview, RouteResponse } from '../src/api'
 
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }))
 
-const preview: Preview = { name: 'Fixture sintético', nodes: 4, edges: 4, ids: ['A', 'B', 'C', 'D'], coords: {},
+const preview: Preview = { valid: true, name: 'Fixture sintético', nodes: 4, edges: 4, ids: ['A', 'B', 'C', 'D'], coords: {},
   geographic: false, display_edges: [['A', 'B', 4], ['B', 'C', 2], ['A', 'C', 10], ['C', 'D', 100]], display_limited: false, metric: 'weight' }
 const edge = (from: string, to: string, cost: number) => ({ from, to, cost, length_m: null, time_sec: null, street: null })
 const result: RouteResponse['result'] = { algorithm: 'dijkstra', queue: 'binary_heap', cost: 6, path: ['A', 'B', 'C'], edges: [edge('A', 'B', 4), edge('B', 'C', 2)],
   length_m: null, time_sec: null, path_geometry: [], expanded: 3, relaxations: 3, decrease_key: 2, elapsed_ms_single_run: 0 }
 const route: RouteResponse = { network: preview.name, coverage: 'custom', counts: { nodes: 4, edges: 4 }, source: 'A', target: 'C', metric: 'time', unit: 'peso',
-  source_snap: null, target_snap: null, result, comparisons: [result], path_coords: [], scenario: { kind: 'none', factor: 1 }, warning: null }
+  source_snap: null, target_snap: null, result, comparisons: [result], path_coords: [], geometry_quality: 'abstract', scenario: { kind: 'nominal', factor: 1 }, warning: null }
 const graphProps = { preview, route, onPick: vi.fn(), pick: 'source' as const, onPickMode: vi.fn(), mapRequested: 0, sourcePoint: null, targetPoint: null }
 
 describe('Capas del grafo', () => {
@@ -23,13 +23,13 @@ describe('Capas del grafo', () => {
     const { container } = render(<GraphView {...graphProps} />)
     expect(screen.getByRole('group', { name: 'Mostrar en el grafo' })).toBeInTheDocument()
     expect(container.querySelectorAll('svg line')).toHaveLength(4)
-    await user.click(screen.getByRole('checkbox', { name: 'Pesos', exact: true }))
+    await user.click(screen.getByRole('checkbox', { name: /^Pesos$/ }))
     expect(container.querySelectorAll('svg rect')).toHaveLength(0)
     await user.click(screen.getByRole('checkbox', { name: 'Nombres / ID' }))
     expect(container.querySelectorAll('svg text')).toHaveLength(0)
     await user.click(screen.getByRole('checkbox', { name: 'Aristas de la red' }))
     expect(container.querySelectorAll('svg line')).toHaveLength(2)
-    await user.click(screen.getByRole('checkbox', { name: 'Nodos', exact: true }))
+    await user.click(screen.getByRole('checkbox', { name: /^Nodos$/ }))
     expect(container.querySelectorAll('svg circle')).toHaveLength(2)
   })
   it('solo recorrido elimina los nodos ajenos y conserva las preferencias al volver', async () => {

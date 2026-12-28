@@ -8,6 +8,8 @@ services:
     envVars:
       - key: RUTAS_CORS_ORIGINS
         value: https://frankich99.github.io
+      # FORWARDED_ALLOW_IPS queda sin fijar (Dockerfile usa 127.0.0.1 por defecto);
+      # defínalo solo si conoce la IP/CIDR exacta del proxy de confianza.
     buildFilter:
       paths:
         - Dockerfile

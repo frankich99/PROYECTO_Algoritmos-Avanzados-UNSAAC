@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/request_guard.dart';
@@ -17,14 +18,18 @@ class ConditionsRepository extends ChangeNotifier {
 
   final ApiClient apiClient;
   final SettingsRepository settingsRepository;
-  final RequestGuard _guard = RequestGuard();
+  final RequestGuard _weatherGuard = RequestGuard();
+  final RequestGuard _trafficGuard = RequestGuard();
 
   ConditionsResponse? _liveWeather;
   ConditionsResponse? _savedWeather;
   ConditionsResponse? _liveTraffic;
-  bool _loading = false;
+  String? _lastWeatherProvider;
+  bool _loadingWeather = false;
+  bool _loadingTraffic = false;
   String? _errorMessage;
   bool _rememberKeys = false;
+  int _keysRevision = 0;
   Map<String, String> _personalKeys = {
     'openweathermap': '',
     'tomtom': '',
@@ -34,10 +39,34 @@ class ConditionsRepository extends ChangeNotifier {
   ConditionsResponse? get liveWeather => _liveWeather;
   ConditionsResponse? get savedWeather => _savedWeather;
   ConditionsResponse? get liveTraffic => _liveTraffic;
-  bool get loading => _loading;
+  bool get loadingWeather => _loadingWeather;
+  bool get loadingTraffic => _loadingTraffic;
+  bool get loading => _loadingWeather || _loadingTraffic;
   String? get errorMessage => _errorMessage;
   bool get rememberKeys => _rememberKeys;
+  int get keysRevision => _keysRevision;
   String keyFor(String provider) => _personalKeys[provider] ?? '';
+
+  void clearLiveWeather() {
+    _weatherGuard.invalidateAll();
+    _loadingWeather = false;
+    _liveWeather = null;
+    _lastWeatherProvider = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void clearLiveConditions() {
+    _weatherGuard.invalidateAll();
+    _trafficGuard.invalidateAll();
+    _loadingWeather = false;
+    _loadingTraffic = false;
+    _liveWeather = null;
+    _liveTraffic = null;
+    _lastWeatherProvider = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -80,6 +109,7 @@ class ConditionsRepository extends ChangeNotifier {
 
   Future<void> forgetKeys() async {
     _rememberKeys = false;
+    _keysRevision += 1;
     _personalKeys = {'openweathermap': '', 'tomtom': ''};
     await settingsRepository.forgetProviderKeys();
     notifyListeners();
@@ -89,35 +119,72 @@ class ConditionsRepository extends ChangeNotifier {
     required PointCoord point,
     required String provider,
   }) async {
-    final token = _guard.nextToken();
-    _loading = true;
+    final isTraffic = provider == 'tomtom';
+    final personalKey = (_personalKeys[provider] ?? '').trim();
+    final sendsPersonalKey = provider != 'open-meteo' && personalKey.isNotEmpty;
+    if (sendsPersonalKey && !AppConfig.isSecureOrLoopbackUrl(apiClient.baseUrl)) {
+      const message =
+          'Por seguridad, no se envían claves personales por HTTP remoto sin cifrar. Usa HTTPS o un servidor local (localhost/127.0.0.1/10.0.2.2).';
+      _errorMessage = message;
+      notifyListeners();
+      throw const ApiException(
+        kind: ApiErrorKind.validation,
+        message: message,
+      );
+    }
+
+    final guard = isTraffic ? _trafficGuard : _weatherGuard;
+    final token = guard.nextToken();
+    if (isTraffic) {
+      _loadingTraffic = true;
+    } else {
+      if (_lastWeatherProvider != null && _lastWeatherProvider != provider) {
+        _liveWeather = null;
+      }
+      _lastWeatherProvider = provider;
+      _loadingWeather = true;
+    }
     _errorMessage = null;
     notifyListeners();
 
-    final personalKey = (_personalKeys[provider] ?? '').trim();
     final body = <String, dynamic>{
       'point': point.toJson(),
       'provider': provider,
-      if (provider != 'open-meteo' && personalKey.isNotEmpty) 'key': personalKey,
+      if (sendsPersonalKey) 'key': personalKey,
     };
 
     try {
       final json = await apiClient.postJson('/conditions', body: body);
-      if (!_guard.isCurrent(token)) return null;
+      if (!guard.isCurrent(token)) return null;
       final parsed = ConditionsResponse.fromJson(json);
-      if (provider == 'tomtom') {
+      if (isTraffic) {
         _liveTraffic = parsed;
+        _loadingTraffic = false;
       } else {
         _liveWeather = parsed;
+        _loadingWeather = false;
       }
-      _loading = false;
       _errorMessage = null;
       notifyListeners();
       return parsed;
     } on ApiException catch (err) {
-      if (!_guard.isCurrent(token)) return null;
-      _loading = false;
+      if (!guard.isCurrent(token)) return null;
+      if (isTraffic) {
+        _loadingTraffic = false;
+      } else {
+        _loadingWeather = false;
+      }
       _errorMessage = err.message;
+      notifyListeners();
+      return null;
+    } catch (err) {
+      if (!guard.isCurrent(token)) return null;
+      if (isTraffic) {
+        _loadingTraffic = false;
+      } else {
+        _loadingWeather = false;
+      }
+      _errorMessage = 'Respuesta inesperada al consultar condiciones: $err';
       notifyListeners();
       return null;
     }

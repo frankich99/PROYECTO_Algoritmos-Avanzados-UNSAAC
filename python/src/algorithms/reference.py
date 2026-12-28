@@ -14,7 +14,7 @@ from typing import Any, Dict, Hashable, List, Optional, Tuple
 import time
 
 from src.algorithms.dijkstra import INF, reconstruct_path
-from src.io.graph_io import InvalidInstanceError, validate_graph
+from src.io.graph_io import InvalidInstanceError, _as_weight, validate_graph
 
 
 class NegativeCycleError(InvalidInstanceError):
@@ -33,7 +33,7 @@ def bellman_ford(
     dist: Dict[Hashable, float] = {v: INF for v in nodes}
     prev: Dict[Hashable, Optional[Hashable]] = {v: None for v in nodes}
     dist[source] = 0.0
-    edges = [(u, v, float(w)) for u in nodes for v, w in adj.get(u, [])]
+    edges = [(u, v, _as_weight(w, f"Arista {u!r}->{v!r}")) for u in nodes for v, w in adj.get(u, [])]
     relax_attempts = 0
     rounds = 0
     for _ in range(len(nodes) - 1):
@@ -43,14 +43,23 @@ def bellman_ford(
             if dist[u] == INF:
                 continue
             relax_attempts += 1
-            if dist[u] + w < dist[v]:
-                dist[v] = dist[u] + w
+            candidate = dist[u] + w
+            if candidate == -INF:
+                raise NegativeCycleError(
+                    f"Ciclo de peso negativo (subdesbordamiento a -inf) alcanzable desde {source!r} "
+                    f"(arista {u!r}->{v!r})."
+                )
+            if candidate < dist[v]:
+                dist[v] = candidate
                 prev[v] = u
                 changed = True
         if not changed:
             break
     for u, v, w in edges:
-        if dist[u] != INF and dist[u] + w < dist[v]:
+        if dist[u] == INF:
+            continue
+        candidate = dist[u] + w
+        if candidate == -INF or candidate < dist[v]:
             raise NegativeCycleError(f"Ciclo de peso negativo alcanzable desde {source!r} (arista {u!r}->{v!r}).")
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     return {

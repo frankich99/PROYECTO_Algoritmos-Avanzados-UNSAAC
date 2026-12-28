@@ -69,7 +69,7 @@ def test_missing_file_and_bad_extension(tmp_path):
     with pytest.raises(InvalidInstanceError, match="No existe"):
         load_instance(str(tmp_path / "no_existe.json"))
     bad = tmp_path / "grafo.xlsx"
-    bad.write_text("x")
+    bad.write_text("x", encoding="utf-8")
     with pytest.raises(InvalidInstanceError, match="Extensión"):
         load_instance(str(bad))
     with pytest.raises(InvalidInstanceError, match="directorio"):
@@ -131,7 +131,7 @@ def test_inline_and_undirected():
 def test_json_generic_formats_roundtrip(tmp_path):
     f = tmp_path / "g.json"
     f.write_text(json.dumps({"directed": False, "source": 1, "nodes": [1, 2, 3],
-                             "edges": [[1, 2, 5], {"u": 2, "v": 3, "weight": 1.5}]}))
+                             "edges": [[1, 2, 5], {"u": 2, "v": 3, "weight": 1.5}]}), encoding="utf-8")
     inst = load_instance(str(f))
     assert inst.default_source == 1 and inst.num_edges == 4
     out = inst.save_json(str(tmp_path / "copia.json"))
@@ -141,7 +141,7 @@ def test_json_generic_formats_roundtrip(tmp_path):
 
 def test_resolve_source_by_string_for_numeric_ids(tmp_path):
     f = tmp_path / "g.json"
-    f.write_text(json.dumps({"edges": [[1, 2, 5]]}))
+    f.write_text(json.dumps({"edges": [[1, 2, 5]]}), encoding="utf-8")
     inst = load_instance(str(f))
     assert resolve_source(inst, "2") == 2
     with pytest.raises(InvalidInstanceError):
@@ -222,3 +222,118 @@ def test_certificate_handles_long_predecessor_chain_iteratively():
     certificate = verify_shortest_paths(nodes, adj, 0, result)
     assert certificate["ok"]
     assert certificate["checked_paths"] == 0
+
+
+def test_bellman_ford_detects_float64_underflow_negative_cycle():
+    nodes = ["A", "B", "C"]
+    adj = {"A": [("B", -1e308)], "B": [("C", -1e308)], "C": [("B", -1e308)]}
+    with pytest.raises(NegativeCycleError):
+        bellman_ford(nodes, adj, "A")
+    with pytest.raises(InvalidInstanceError, match="no es numérico"):
+        bellman_ford(["A", "B"], {"A": [("B", "5")], "B": []}, "A", validate=False)
+    with pytest.raises(InvalidInstanceError, match="no es numérico"):
+        bellman_ford(["A", "B"], {"A": [("B", True)], "B": []}, "A", validate=False)
+
+
+@pytest.mark.parametrize("bad_weight", [True, False, "5"])
+def test_validate_graph_rejects_bool_and_string_weights(bad_weight):
+    with pytest.raises(InvalidInstanceError, match="no es numérico"):
+        validate_graph(["A", "B"], {"A": [("B", bad_weight)], "B": []}, "A")
+
+
+@pytest.mark.parametrize("payload", [
+    {"directed": "false", "nodes": ["A"], "edges": []},
+    {"nodes": [True], "edges": []},
+    {"nodes": [None], "edges": []},
+    {"nodes": [{"id": "A", "x": True, "y": 0.0}], "edges": []},
+    {"nodes": [{"id": "A", "x": 0.0, "y": 1e309}], "edges": []},
+    {"nodes": ["A", "B"], "edges": [{"origin": "A", "destination": "B", "length_m": 10, "street_type": "autopista"}]},
+    {"nodes": [["unhashable"]], "edges": []},
+    {"nodes": ["A", "B"], "edges": [["A", "B", "5"]]},
+])
+def test_json_loader_strict_validation(tmp_path, payload):
+    f = tmp_path / "strict.json"
+    raw = json.dumps(payload).replace("1e+309", "Infinity").replace("Infinity", "1e309")
+    f.write_text(raw, encoding="utf-8")
+    with pytest.raises(InvalidInstanceError):
+        load_instance(str(f))
+
+
+def test_parse_edge_list_directed_reset_and_bom_and_allow_nan_false(tmp_path):
+    from src.io.graph_io import parse_edge_list
+    inst = parse_edge_list("undirected\nA B 1\ndirected\nB\tC\t2\nnode,D\nsource,A\n")
+    assert ("A", 1.0) in inst.adj["B"]
+    assert ("B", 2.0) not in inst.adj["C"]
+    assert "D" in inst.nodes and inst.default_source == "A"
+
+    bom_file = tmp_path / "bom.txt"
+    bom_file.write_bytes(b"\xef\xbb\xbfA B 3\n")
+    loaded = load_instance(str(bom_file))
+    assert loaded.adj["A"] == [("B", 3.0)]
+
+    loaded.adj["A"] = [("B", float("nan"))]
+    with pytest.raises(ValueError):
+        loaded.save_json(str(tmp_path / "nan.json"))
+
+
+def test_certificate_and_compare_edge_cases():
+    from src.verification.certificate import compare_results
+    nodes = ["A", "B"]
+    adj = {"A": [("B", 2.0)], "B": []}
+    good = dijkstra_solver(nodes, adj, "A")
+
+    for bad_w in (True, "2", float("nan"), float("inf"), -1.0):
+        res = verify_shortest_paths(nodes, {"A": [("B", bad_w)], "B": []}, "A", good)
+        assert not res["ok"]
+
+    assert verify_shortest_paths(nodes, {"A": [("B", -1.0)], "B": []}, "A",
+                                 {"distances": {"A": 0.0, "B": -1.0}, "predecessors": {"A": None, "B": "A"}, "paths": {}},
+                                 allow_negative=True)["ok"]
+    assert not verify_shortest_paths(nodes, adj, "MISSING", good)["ok"]
+    assert not verify_shortest_paths(nodes, adj, "A", {**good, "predecessors": None})["ok"]
+    assert not verify_shortest_paths(["A", "B"], {"A": [], "B": []}, "A", {
+        "distances": {"A": 0.0, "B": float("inf")},
+        "predecessors": {"A": None, "B": "A"},
+        "paths": {},
+    })["ok"]
+    assert not verify_shortest_paths(nodes, adj, "A", {**good, "paths": {"A": ["A"], "B": ["A", ["unhashable"], "B"]}})["ok"]
+
+    with pytest.raises(ValueError):
+        compare_results(adj, nodes, {})
+    with pytest.raises(ValueError):
+        compare_results(adj, nodes, {"a": good}, reference="missing")
+
+    no_paths = {"distances": good["distances"]}
+    assert compare_results(adj, nodes, {"a": no_paths, "b": no_paths})["distances_equal"]
+
+    fake_path = {**good, "paths": {"A": ["A"], "B": ["A", "Z", "B"]}}
+    cmp_bad = compare_results(adj, nodes, {"a": good, "b": fake_path})
+    assert cmp_bad["path_mismatches"]
+    assert cmp_bad["verdict"] == "DIFERENCIA (ERROR)"
+
+
+def test_presentation_and_measurement_guards(tmp_path):
+    from src.utils import presentation as pres
+    from src.utils.measurement import measure, summarize_samples
+
+    assert pres._jsonable_dist(float("-inf")) is None
+    assert pres._jsonable_dist(float("nan")) is None
+    rendered = pres.table(["H1", "H2", "H3"], [["only-one"]])
+    assert "only-one" in rendered
+
+    bom_res = tmp_path / "res.json"
+    bom_res.write_bytes(b"\xef\xbb\xbf" + json.dumps({
+        "source": "A",
+        "distances": {"A": 0.0},
+        "predecessors": {"A": None},
+        "paths": {"A": ["A"]},
+    }).encode("utf-8"))
+    inst = parse_inline("node A")
+    loaded = pres.load_results_json(str(bom_res), inst)
+    assert "resultado" in loaded
+
+    for bad in ([float("nan")], [float("inf")], [True]):
+        with pytest.raises(ValueError):
+            summarize_samples(bad)
+    with pytest.raises(ValueError):
+        measure(lambda: 1, runs=1, warmup=-1)

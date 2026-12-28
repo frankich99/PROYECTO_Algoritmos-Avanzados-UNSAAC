@@ -94,18 +94,24 @@ class AnalysisRepository extends ChangeNotifier {
         apiClient.getJson('/benchmarks/pilot/summary'),
       ]);
       if (!_benchGuard.isCurrent(token)) return;
+      final mem = await _loadMemoryProfile();
+      if (!_benchGuard.isCurrent(token)) return;
       _rawCanonicalJson = results[0];
       _canonicalBenchmark = BenchmarkResponse.fromJson(results[0]);
       _benchmarkFromOfflineBundle = false;
       _benchmarkIsOfflineError = false;
       _benchmarkFallbackNotice = null;
       _applyPilotMap(results[1]);
-      await _loadMemoryProfile();
+      _memoryProfile = mem;
       _loadingBenchmark = false;
       notifyListeners();
     } on ApiException catch (err) {
       if (!_benchGuard.isCurrent(token)) return;
-      final loadedOffline = await _loadBundledOffline(targetProfile);
+      final loadedOffline = await _loadBundledOffline(
+        targetProfile,
+        () => _benchGuard.isCurrent(token),
+      );
+      if (!_benchGuard.isCurrent(token)) return;
       _loadingBenchmark = false;
       _benchmarkIsOfflineError = err.isNetworkRelated;
       if (loadedOffline) {
@@ -117,18 +123,42 @@ class AnalysisRepository extends ChangeNotifier {
         _benchmarkError = err.message;
       }
       notifyListeners();
+    } catch (err) {
+      if (!_benchGuard.isCurrent(token)) return;
+      final loadedOffline = await _loadBundledOffline(
+        targetProfile,
+        () => _benchGuard.isCurrent(token),
+      );
+      if (!_benchGuard.isCurrent(token)) return;
+      _loadingBenchmark = false;
+      _benchmarkIsOfflineError = false;
+      if (loadedOffline) {
+        _benchmarkFromOfflineBundle = true;
+        _benchmarkFallbackNotice =
+            'No se pudo interpretar la respuesta del servidor; mostrando snapshot incluido.';
+        _benchmarkError = null;
+      } else {
+        _benchmarkFallbackNotice = null;
+        _benchmarkError = 'No se pudieron cargar los benchmarks: $err';
+      }
+      notifyListeners();
     }
   }
 
-  Future<bool> _loadBundledOffline(String targetProfile) async {
+  Future<bool> _loadBundledOffline(
+    String targetProfile,
+    bool Function() isCurrent,
+  ) async {
     try {
       final bundle = assetBundle ?? rootBundle;
-      final benchRaw = jsonDecode(
-        await bundle.loadString('assets/data/benchmark_results.json'),
-      ) as Map<String, dynamic>;
-      final pilotRaw = jsonDecode(
-        await bundle.loadString('assets/data/pilot_benchmark_results.json'),
-      ) as Map<String, dynamic>;
+      final benchText =
+          await bundle.loadString('assets/data/benchmark_results.json');
+      if (!isCurrent()) return false;
+      final benchRaw = jsonDecode(benchText) as Map<String, dynamic>;
+      final pilotText =
+          await bundle.loadString('assets/data/pilot_benchmark_results.json');
+      if (!isCurrent()) return false;
+      final pilotRaw = jsonDecode(pilotText) as Map<String, dynamic>;
 
       final profiles = benchRaw['profiles'] as Map<String, dynamic>? ?? const {};
       final selected = profiles[targetProfile];
@@ -141,21 +171,26 @@ class AnalysisRepository extends ChangeNotifier {
         'profile': targetProfile,
         'results': selected,
       };
+      final mem = await _loadMemoryProfile(offlineOnly: true);
+      if (!isCurrent()) return false;
       _rawCanonicalJson = adapted;
       _canonicalBenchmark = BenchmarkResponse.fromJson(adapted);
       _applyPilotMap(pilotRaw);
-      await _loadMemoryProfile(offlineOnly: true);
+      if (mem != null) {
+        _memoryProfile = mem;
+      }
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  Future<void> _loadMemoryProfile({bool offlineOnly = false}) async {
+  Future<Map<String, dynamic>?> _loadMemoryProfile({
+    bool offlineOnly = false,
+  }) async {
     if (!offlineOnly) {
       try {
-        _memoryProfile = await apiClient.getJson('/benchmarks/memory');
-        return;
+        return await apiClient.getJson('/benchmarks/memory');
       } catch (_) {
         // Si el backend no expone el perfil de memoria, usa el asset local.
       }
@@ -169,11 +204,12 @@ class AnalysisRepository extends ChangeNotifier {
         ),
       );
       if (raw is Map<String, dynamic>) {
-        _memoryProfile = raw;
+        return raw;
       }
     } catch (_) {
       // Perfil de memoria opcional.
     }
+    return null;
   }
 
   void _applyPilotMap(Map<String, dynamic> pilotRaw) {
@@ -295,15 +331,30 @@ class AnalysisRepository extends ChangeNotifier {
       _experimentError = err.message;
       notifyListeners();
       return null;
+    } catch (err) {
+      sw.stop();
+      if (!_expGuard.isCurrent(token)) return null;
+      _runningExperiment = false;
+      _experimentError =
+          'No se pudo procesar o guardar el resultado del experimento: $err';
+      notifyListeners();
+      return null;
     }
   }
 
   void openSavedExperiment(SavedExperimentRecord record) {
-    final decoded = jsonDecode(record.responseJson) as Map<String, dynamic>;
-    _rawExperimentJson = decoded;
-    _currentExperiment = ExperimentResponse.fromJson(decoded);
-    _lastExperimentLatencyMs = null;
-    _experimentError = null;
+    try {
+      final decoded = jsonDecode(record.responseJson);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('El experimento guardado no es un objeto JSON.');
+      }
+      _rawExperimentJson = decoded;
+      _currentExperiment = ExperimentResponse.fromJson(decoded);
+      _lastExperimentLatencyMs = null;
+      _experimentError = null;
+    } catch (err) {
+      _experimentError = 'No se pudo abrir el experimento guardado: $err';
+    }
     notifyListeners();
   }
 

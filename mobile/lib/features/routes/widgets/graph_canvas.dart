@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -62,8 +63,12 @@ class _GraphCanvasState extends State<GraphCanvas> {
   }
 
   void _zoomBy(double factor) {
+    final currentScale = _transformController.value.getMaxScaleOnAxis();
+    if (!currentScale.isFinite || currentScale <= 0) return;
+    final targetScale = (currentScale * factor).clamp(0.65, 6.0);
+    final applied = targetScale / currentScale;
     final next = _transformController.value.clone();
-    next.scaleByDouble(factor, factor, 1.0, 1.0);
+    next.scaleByDouble(applied, applied, 1.0, 1.0);
     _transformController.value = next;
   }
 
@@ -188,24 +193,28 @@ class _GraphCanvasState extends State<GraphCanvas> {
                     constraints.maxHeight,
                   );
                   final layout = _computeLayout(canvasSize);
-                  return GestureDetector(
-                    onTapUp: (details) => _handleTapUp(details, canvasSize),
-                    child: InteractiveViewer(
-                      transformationController: _transformController,
-                      minScale: 0.65,
-                      maxScale: 6.0,
-                      boundaryMargin: const EdgeInsets.all(80),
-                      child: CustomPaint(
-                        size: canvasSize,
-                        painter: _GraphPainter(
-                          preview: widget.preview,
-                          route: widget.route,
-                          layout: layout,
-                          showNodes: widget.showNodes,
-                          showNames: widget.showNames,
-                          showWeights: widget.showWeights,
-                          showNetwork: widget.showNetwork,
-                          onlyRoute: routeOnly,
+                  return Semantics(
+                    label:
+                        'Grafo interactivo de ${widget.preview.name}: ${widget.preview.nodes} vértices y ${widget.preview.edges} aristas',
+                    child: GestureDetector(
+                      onTapUp: (details) => _handleTapUp(details, canvasSize),
+                      child: InteractiveViewer(
+                        transformationController: _transformController,
+                        minScale: 0.65,
+                        maxScale: 6.0,
+                        boundaryMargin: const EdgeInsets.all(80),
+                        child: CustomPaint(
+                          size: canvasSize,
+                          painter: _GraphPainter(
+                            preview: widget.preview,
+                            route: widget.route,
+                            layout: layout,
+                            showNodes: widget.showNodes,
+                            showNames: widget.showNames,
+                            showWeights: widget.showWeights,
+                            showNetwork: widget.showNetwork,
+                            onlyRoute: routeOnly,
+                          ),
                         ),
                       ),
                     ),
@@ -254,6 +263,9 @@ class _GraphCanvasState extends State<GraphCanvas> {
                           icon: widget.lockSelection
                               ? Icons.lock
                               : Icons.lock_open,
+                          tooltip: widget.lockSelection
+                              ? 'Desbloquear toque'
+                              : 'Bloquear toque',
                           active: widget.lockSelection,
                           color: AppTheme.ink,
                           onTap: widget.onToggleLock,
@@ -349,6 +361,7 @@ class _PillItem extends StatelessWidget {
   const _PillItem({
     this.label,
     this.icon,
+    this.tooltip,
     required this.active,
     required this.color,
     required this.onTap,
@@ -356,13 +369,14 @@ class _PillItem extends StatelessWidget {
 
   final String? label;
   final IconData? icon;
+  final String? tooltip;
   final bool active;
   final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final child = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(7),
       child: Container(
@@ -386,6 +400,7 @@ class _PillItem extends StatelessWidget {
               ),
       ),
     );
+    return tooltip != null ? Tooltip(message: tooltip!, child: child) : child;
   }
 }
 
@@ -723,6 +738,7 @@ class _GraphPainter extends CustomPainter {
   bool shouldRepaint(covariant _GraphPainter oldDelegate) {
     return oldDelegate.preview != preview ||
         oldDelegate.route != route ||
+        !mapEquals(oldDelegate.layout, layout) ||
         oldDelegate.showNodes != showNodes ||
         oldDelegate.showNames != showNames ||
         oldDelegate.showWeights != showWeights ||

@@ -41,7 +41,7 @@ class AppConfig {
     final text = raw.trim();
     final uri = Uri.tryParse(text);
     if (uri == null ||
-        !const ['http', 'https'].contains(uri.scheme) ||
+        !const ['http', 'https'].contains(uri.scheme.toLowerCase()) ||
         uri.host.isEmpty ||
         RegExp(r'\s').hasMatch(text)) {
       return 'Ingresa una dirección válida con https:// o http://.';
@@ -56,7 +56,7 @@ class AppConfig {
     } on FormatException {
       return 'El puerto de la dirección no es válido.';
     }
-    if (normalizeBaseUrl(text).endsWith('/api/v1')) {
+    if (normalizeBaseUrl(text).toLowerCase().endsWith('/api/v1')) {
       return 'Quita /api/v1: la app lo añade automáticamente.';
     }
     return null;
@@ -68,5 +68,20 @@ class AppConfig {
     if (uri == null) return false;
     final host = uri.host.toLowerCase();
     return host == 'localhost' || host == '127.0.0.1' || host == '::1';
+  }
+
+  /// Indica si la URL usa HTTPS o loopback/emulador local (evita enviar claves
+  /// personales por HTTP remoto sin cifrar).
+  static bool isSecureOrLoopbackUrl(String baseUrl) {
+    final uri = Uri.tryParse(baseUrl.trim());
+    if (uri == null || uri.host.isEmpty) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https') return true;
+    if (scheme != 'http') return false;
+    final host = uri.host.toLowerCase();
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1' ||
+        host == '10.0.2.2';
   }
 }

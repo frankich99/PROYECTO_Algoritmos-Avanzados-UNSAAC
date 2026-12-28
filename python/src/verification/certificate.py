@@ -35,6 +35,51 @@ def _min_edge_weight(adj, u, v) -> Optional[float]:
     return min(ws) if ws else None
 
 
+def _is_valid_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _edge_weight_map(
+    adj: Dict[Hashable, List[Tuple[Hashable, float]]],
+    nodes: List[Hashable],
+) -> Dict[Tuple[Hashable, Hashable], float]:
+    edge_weights: Dict[Tuple[Hashable, Hashable], float] = {}
+    for u in nodes:
+        for item in adj.get(u, []):
+            try:
+                v, raw_w = item
+            except (TypeError, ValueError):
+                continue
+            if not _is_valid_number(raw_w):
+                continue
+            w = float(raw_w)
+            if not math.isfinite(w):
+                continue
+            try:
+                pair = (u, v)
+                if pair not in edge_weights or w < edge_weights[pair]:
+                    edge_weights[pair] = w
+            except TypeError:
+                continue
+    return edge_weights
+
+
+def _path_cost_from_map(
+    edge_weights: Dict[Tuple[Hashable, Hashable], float],
+    path: List[Hashable],
+) -> Optional[float]:
+    total = 0.0
+    for a, b in zip(path, path[1:]):
+        try:
+            w = edge_weights.get((a, b))
+        except TypeError:
+            return None
+        if w is None:
+            return None
+        total += w
+    return total
+
+
 def path_cost(adj, path: List[Hashable]) -> Optional[float]:
     """Costo de un camino usando la arista paralela más barata; None si falta una arista."""
     total = 0.0
@@ -52,31 +97,103 @@ def verify_shortest_paths(
     source: Hashable,
     result: Dict[str, Any],
     eps: float = DEFAULT_EPS,
+    allow_negative: bool = False,
 ) -> Dict[str, Any]:
-    dist = result["distances"]
-    prev = result.get("predecessors", {})
-    paths = result.get("paths", {})
     violations: List[str] = []
+    if not isinstance(result, dict) or not isinstance(result.get("distances"), dict):
+        return {
+            "ok": False,
+            "violations": ["Resultado inválido: falta el diccionario 'distances'."],
+            "checked_edges": 0,
+            "checked_paths": 0,
+        }
+
+    dist = result["distances"]
+    raw_prev = result.get("predecessors", {})
+    if raw_prev is None:
+        violations.append("(c) tabla de predecesores ausente (None)")
+        prev: Dict[Hashable, Optional[Hashable]] = {}
+    elif not isinstance(raw_prev, dict):
+        violations.append("(c) tabla de predecesores no es un diccionario")
+        prev = {}
+    else:
+        prev = raw_prev
+
+    raw_paths = result.get("paths", {})
+    check_paths = False
+    paths: Dict[Hashable, Any] = {}
+    if raw_paths is None:
+        paths = {}
+    elif not isinstance(raw_paths, dict):
+        violations.append("(d) tabla de caminos no es un diccionario")
+    else:
+        paths = raw_paths
+        check_paths = bool(paths)
+
+    if not nodes:
+        violations.append("El grafo no tiene vértices.")
+        return {"ok": False, "violations": violations, "checked_edges": 0, "checked_paths": 0}
+
+    node_set = set(nodes)
+    if source not in node_set:
+        violations.append(f"(a) el origen {source!r} no pertenece al conjunto de vértices")
+        return {"ok": False, "violations": violations, "checked_edges": 0, "checked_paths": 0}
 
     missing = [v for v in nodes if v not in dist]
     if missing:
         violations.append(f"Faltan distancias para: {missing}")
         return {"ok": False, "violations": violations, "checked_edges": 0, "checked_paths": 0}
 
-    if not _close(dist[source], 0.0, eps):
+    bad_dists = False
+    for v in nodes:
+        dv = dist[v]
+        if not _is_valid_number(dv):
+            violations.append(f"Distancia no numérica para {v!r}: {dv!r}")
+            bad_dists = True
+        elif math.isnan(float(dv)) or float(dv) == -INF:
+            violations.append(f"Distancia inválida para {v!r}: {dv!r}")
+            bad_dists = True
+    if bad_dists:
+        return {"ok": False, "violations": violations, "checked_edges": 0, "checked_paths": 0}
+
+    if not _close(float(dist[source]), 0.0, eps):
         violations.append(f"(a) d[{source}] = {dist[source]} != 0")
 
     edge_weights: Dict[Tuple[Hashable, Hashable], float] = {}
     checked_edges = 0
     for u in nodes:
-        for v, w in adj.get(u, []):
-            pair = (u, v)
-            if pair not in edge_weights or w < edge_weights[pair]:
-                edge_weights[pair] = w
-            if dist[u] != INF:
+        du = float(dist[u])
+        for item in adj.get(u, []):
+            try:
+                v, raw_w = item
+            except (TypeError, ValueError):
+                violations.append(f"Arista mal formada desde {u!r}: {item!r}")
+                continue
+            if not _is_valid_number(raw_w):
+                violations.append(f"Peso no numérico en arista {u!r}->{v!r}: {raw_w!r}")
+                continue
+            w = float(raw_w)
+            if not math.isfinite(w):
+                violations.append(f"Peso no finito en arista {u!r}->{v!r}: {raw_w!r}")
+                continue
+            if w < 0.0 and not allow_negative:
+                violations.append(f"Peso negativo en arista {u!r}->{v!r}: {w}")
+                continue
+            try:
+                if v not in dist:
+                    violations.append(f"Arista {u!r}->{v!r} apunta a vértice sin distancia")
+                    continue
+                pair = (u, v)
+                if pair not in edge_weights or w < edge_weights[pair]:
+                    edge_weights[pair] = w
+            except TypeError:
+                violations.append(f"Destino no hashable en arista {u!r}->{v!r}")
+                continue
+            dv = float(dist[v])
+            if du != INF:
                 checked_edges += 1
-            if dist[u] != INF and dist[v] > dist[u] + w and not _close(dist[v], dist[u] + w, eps):
-                violations.append(f"(b) arista {u}->{v}: d[{v}]={dist[v]} > d[{u}]+w={dist[u] + w}")
+                if dv > du + w and not _close(dv, du + w, eps):
+                    violations.append(f"(b) arista {u}->{v}: d[{v}]={dv} > d[{u}]+w={du + w}")
 
     if prev.get(source) is not None:
         violations.append(f"(c) el origen {source} no debe tener predecesor")
@@ -84,7 +201,11 @@ def verify_shortest_paths(
     anchored = {source}
     unanchored = set()
     for v in nodes:
-        if v == source or dist[v] == INF:
+        if v == source:
+            continue
+        if float(dist[v]) == INF:
+            if prev.get(v) is not None:
+                violations.append(f"(c) {v} es inalcanzable pero tiene predecesor {prev.get(v)!r}")
             continue
         chain = []
         in_chain = set()
@@ -93,9 +214,14 @@ def verify_shortest_paths(
             in_chain.add(current)
             chain.append(current)
             parent = prev.get(current)
-            weight = edge_weights.get((parent, current))
-            if (parent not in dist or dist[parent] == INF or weight is None
-                    or not _close(dist[current], dist[parent] + weight, eps)):
+            try:
+                weight = edge_weights.get((parent, current))
+                parent_in_dist = parent in dist
+            except TypeError:
+                weight = None
+                parent_in_dist = False
+            if (not parent_in_dist or float(dist[parent]) == INF or weight is None
+                    or not _close(float(dist[current]), float(dist[parent]) + weight, eps)):
                 violations.append(f"(c) predecesor inválido para {current}: pi={parent}")
                 unanchored.add(current)
                 break
@@ -108,24 +234,21 @@ def verify_shortest_paths(
             unanchored.update(chain)
 
     checked_paths = 0
-    for v in nodes:
-        if not paths:
-            break
-        if dist[v] == INF:
-            if paths.get(v):
-                violations.append(f"(d) {v} es inalcanzable pero se reportó el camino {paths[v]}")
-            continue
-        checked_paths += 1
-        p = paths.get(v, [])
-        if not isinstance(p, list) or not p or p[0] != source or p[-1] != v:
-            violations.append(f"(d) camino a {v} no va de {source} a {v}: {p}")
-            continue
-        weights = [edge_weights.get((a, b)) for a, b in zip(p, p[1:])]
-        if any(weight is None for weight in weights):
-            violations.append(f"(d) camino a {v} usa una arista inexistente: {p}")
-        else:
-            cost = sum(weights)
-            if not _close(cost, dist[v], eps):
+    if check_paths:
+        for v in nodes:
+            if float(dist[v]) == INF:
+                if paths.get(v):
+                    violations.append(f"(d) {v} es inalcanzable pero se reportó el camino {paths[v]}")
+                continue
+            checked_paths += 1
+            p = paths.get(v, [])
+            if not isinstance(p, list) or not p or p[0] != source or p[-1] != v:
+                violations.append(f"(d) camino a {v} no va de {source} a {v}: {p}")
+                continue
+            cost = _path_cost_from_map(edge_weights, p)
+            if cost is None:
+                violations.append(f"(d) camino a {v} usa una arista inexistente: {p}")
+            elif not _close(cost, float(dist[v]), eps):
                 violations.append(f"(d) camino a {v} cuesta {cost} pero d[{v}]={dist[v]}")
 
     return {"ok": not violations, "violations": violations,
@@ -148,29 +271,59 @@ def compare_results(
                                              cada estructura desempata distinto
     - contadores internos distintos       -> ESPERADO: propiedad de cada estructura
     """
+    if not results:
+        raise ValueError("Se requiere al menos un resultado para comparar.")
     names = list(results)
-    base = reference if reference in results else names[0]
+    if reference is not None and reference not in results:
+        raise ValueError(f"Referencia desconocida: {reference!r}.")
+    base = reference if reference is not None else names[0]
+    edge_weights = _edge_weight_map(adj, nodes)
+    base_paths = results[base].get("paths") or {}
     dist_mismatch: List[str] = []
+    path_mismatch: List[str] = []
     tie_paths: List[Dict[str, Any]] = []
+
     for name in names:
         if name == base:
             continue
+        other_paths = results[name].get("paths") or {}
         for v in nodes:
             a, b = results[base]["distances"][v], results[name]["distances"][v]
             if not _close(a, b, eps):
                 dist_mismatch.append(f"{v}: {base}={a} vs {name}={b}")
-            pa, pb = results[base]["paths"][v], results[name]["paths"][v]
-            if pa != pb and _close(a, b, eps):
+                continue
+            pa = base_paths.get(v) if isinstance(base_paths, dict) else None
+            pb = other_paths.get(v) if isinstance(other_paths, dict) else None
+            if pa and math.isfinite(a):
+                cost_a = _path_cost_from_map(edge_weights, pa) if isinstance(pa, list) else None
+                if cost_a is None or not _close(cost_a, a, eps):
+                    path_mismatch.append(f"{v}: camino inválido en {base} (costo={cost_a}, d={a})")
+            if pb and math.isfinite(b):
+                cost_b = _path_cost_from_map(edge_weights, pb) if isinstance(pb, list) else None
+                if cost_b is None or not _close(cost_b, b, eps):
+                    path_mismatch.append(f"{v}: camino inválido en {name} (costo={cost_b}, d={b})")
+            if pa is not None and pb is not None and pa != pb:
+                cost_a = _path_cost_from_map(edge_weights, pa) if (isinstance(pa, list) and pa) else (0.0 if a == 0.0 else None)
+                cost_b = _path_cost_from_map(edge_weights, pb) if (isinstance(pb, list) and pb) else (0.0 if b == 0.0 else None)
+                same_cost = (
+                    (not math.isfinite(a) and not pa and not pb)
+                    or (cost_a is not None and cost_b is not None and _close(cost_a, a, eps) and _close(cost_b, b, eps))
+                )
                 tie_paths.append({"node": v, base: pa, name: pb,
-                                  "cost": a, "same_cost": True})
+                                  "cost": a, "same_cost": same_cost})
+
     op_keys = ["extract_min_ops", "decrease_key_ops", "relax_attempts", "comparisons"]
-    ops = {name: {k: results[name]["stats"].get(k) for k in op_keys if k in results[name]["stats"]}
-           for name in names}
+    ops = {
+        name: {k: (results[name].get("stats") or {}).get(k) for k in op_keys if k in (results[name].get("stats") or {})}
+        for name in names
+    }
+    ok = not dist_mismatch and not path_mismatch
     return {
         "baseline": base,
         "distances_equal": not dist_mismatch,
         "distance_mismatches": dist_mismatch,
+        "path_mismatches": path_mismatch,
         "alternative_optimal_paths": tie_paths,
         "operation_counts": ops,
-        "verdict": "EQUIVALENTES" if not dist_mismatch else "DIFERENCIA (ERROR)",
+        "verdict": "EQUIVALENTES" if ok else "DIFERENCIA (ERROR)",
     }

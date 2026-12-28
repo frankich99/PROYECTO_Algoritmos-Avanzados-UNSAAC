@@ -8,8 +8,10 @@ para repetir una demostración sin depender de Internet.
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
+import tempfile
 import time
 from typing import Any, Dict, Optional
 
@@ -49,6 +51,68 @@ WMO_WEATHER_CODES = {
 }
 
 
+def _finite_float(value: Any, field: str, default: Optional[float] = None) -> float:
+    if value is None:
+        if default is not None:
+            return default
+        raise ValueError(f"{field} es nulo.")
+    if isinstance(value, bool):
+        raise ValueError(f"{field} no es numérico.")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{field} no es finito.")
+    return number
+
+
+def _optional_finite_float(value: Any, field: str) -> Optional[float]:
+    if value is None:
+        return None
+    return _finite_float(value, field)
+
+
+def _int_value(value: Any, field: str, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"{field} no es entero.")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{field} no es finito.")
+    return int(value)
+
+
+def _is_retryable_http_status(status_code: Optional[int]) -> bool:
+    if status_code is None:
+        return True
+    return status_code == 429 or status_code >= 500
+
+
+def _atomic_write_text(destination: Path, content: str) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, destination)
+        return destination
+    except BaseException:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
 def weather_code_to_description(code: int) -> str:
     return WMO_WEATHER_CODES.get(code, f"Condición meteorológica (código {code})")
 
@@ -75,11 +139,15 @@ class WeatherObservation:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any], cached: bool = False) -> "WeatherObservation":
+        if not isinstance(data, dict):
+            raise ValueError("La observación meteorológica debe ser un objeto JSON.")
         allowed = {field.name for field in cls.__dataclass_fields__.values()}
         payload = {key: value for key, value in data.items() if key in allowed}
         payload["cached"] = cached
         if "weather_description" not in payload and "weather_code" in payload:
-            payload["weather_description"] = weather_code_to_description(int(payload["weather_code"]))
+            payload["weather_description"] = weather_code_to_description(
+                _int_value(payload["weather_code"], "weather_code")
+            )
         return cls(**payload)
 
 
@@ -114,20 +182,25 @@ def weather_contributions(
     coefficients: WeatherImpactCoefficients = WeatherImpactCoefficients(),
 ) -> Dict[str, float]:
     """Aportes aditivos al factor hipotético; temperatura no interviene."""
-    rain = min(max(observation.precipitation_mm, 0.0) / coefficients.reference_precipitation_mm, 1.0)
+    precip = _finite_float(observation.precipitation_mm, "precipitation_mm")
+    vis = _finite_float(observation.visibility_m, "visibility_m")
+    gust_kmh = _finite_float(observation.wind_gusts_kmh, "wind_gusts_kmh")
+    humidity = _finite_float(observation.relative_humidity_pct, "relative_humidity_pct")
+
+    rain = min(max(precip, 0.0) / coefficients.reference_precipitation_mm, 1.0)
     visibility = max(
         0.0,
-        1.0 - min(max(observation.visibility_m, 0.0), coefficients.reference_visibility_m)
+        1.0 - min(max(vis, 0.0), coefficients.reference_visibility_m)
         / coefficients.reference_visibility_m,
     )
-    gust = min(max(observation.wind_gusts_kmh, 0.0) / coefficients.reference_gust_kmh, 1.0)
+    gust = min(max(gust_kmh, 0.0) / coefficients.reference_gust_kmh, 1.0)
 
     # Factor de humedad relativa solo cuando supera el umbral (pérdida de adherencia en calzadas cusqueñas)
     humidity_factor = 0.0
-    if observation.relative_humidity_pct > coefficients.humidity_threshold_pct:
+    if humidity > coefficients.humidity_threshold_pct:
         humidity_factor = min(
             1.0,
-            (observation.relative_humidity_pct - coefficients.humidity_threshold_pct)
+            (humidity - coefficients.humidity_threshold_pct)
             / (100.0 - coefficients.humidity_threshold_pct),
         )
 
@@ -152,18 +225,18 @@ def save_snapshot(
     raw_response: Optional[Dict[str, Any]] = None,
 ) -> Path:
     destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
+    return _atomic_write_text(
+        destination,
         json.dumps(_snapshot_payload(observation, raw_response or {}), ensure_ascii=False, indent=2),
-        encoding="utf-8",
     )
-    return destination
 
 
 def load_snapshot(path: str | Path) -> WeatherObservation:
     source = Path(path)
     try:
         payload = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("observation"), dict):
+            raise ValueError("Estructura de snapshot inválida.")
         return WeatherObservation.from_dict(payload["observation"], cached=True)
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise WeatherServiceError(f"Snapshot meteorológico inválido: {source}.") from exc
@@ -176,9 +249,20 @@ class OpenMeteoClient:
         timeout: float = 10.0,
         retries: int = 3,
     ) -> None:
+        self._owns_session = session is None
         self.session = session or requests.Session()
         self.timeout = timeout
         self.retries = max(1, retries)
+
+    def close(self) -> None:
+        if self._owns_session and hasattr(self.session, "close"):
+            self.session.close()
+
+    def __enter__(self) -> "OpenMeteoClient":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
     def fetch_current(
         self,
@@ -186,9 +270,11 @@ class OpenMeteoClient:
         longitude: float = CUSCO_LONGITUDE,
         snapshot_path: str | Path | None = None,
     ) -> WeatherObservation:
+        lat = _finite_float(latitude, "latitude")
+        lon = _finite_float(longitude, "longitude")
         params = {
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "current": (
                 "temperature_2m,relative_humidity_2m,precipitation,rain,visibility,"
                 "wind_speed_10m,wind_gusts_10m,surface_pressure,cloud_cover,weather_code"
@@ -201,34 +287,49 @@ class OpenMeteoClient:
                 response = self.session.get(OPEN_METEO_ENDPOINT, params=params, timeout=self.timeout)
                 response.raise_for_status()
                 raw = response.json()
+                if not isinstance(raw, dict) or not isinstance(raw.get("current"), dict):
+                    raise ValueError("Respuesta Open-Meteo sin objeto 'current'.")
                 current = raw["current"]
-                weather_code = int(current.get("weather_code", 0))
+                raw_time = current.get("time")
+                if not isinstance(raw_time, str) or not raw_time.strip():
+                    raise ValueError("Respuesta Open-Meteo sin hora 'time'.")
+                weather_code = _int_value(current.get("weather_code"), "weather_code", 0)
+                precipitation = _finite_float(current.get("precipitation"), "precipitation", 0.0)
+                wind_speed = _finite_float(current.get("wind_speed_10m"), "wind_speed_10m", 0.0)
                 observation = WeatherObservation(
-                    observed_at=str(current["time"]),
-                    latitude=float(raw.get("latitude", latitude)),
-                    longitude=float(raw.get("longitude", longitude)),
-                    temperature_c=float(current.get("temperature_2m", 0.0)),
-                    precipitation_mm=float(current.get("precipitation", 0.0)),
-                    visibility_m=float(current.get("visibility", 10_000.0)),
-                    wind_speed_kmh=float(current.get("wind_speed_10m", 0.0)),
-                    wind_gusts_kmh=float(current.get("wind_gusts_10m", current.get("wind_speed_10m", 0.0))),
+                    observed_at=raw_time,
+                    latitude=_finite_float(raw.get("latitude"), "latitude", lat),
+                    longitude=_finite_float(raw.get("longitude"), "longitude", lon),
+                    temperature_c=_finite_float(current.get("temperature_2m"), "temperature_2m", 0.0),
+                    precipitation_mm=precipitation,
+                    visibility_m=_finite_float(current.get("visibility"), "visibility", 10_000.0),
+                    wind_speed_kmh=wind_speed,
+                    wind_gusts_kmh=_finite_float(current.get("wind_gusts_10m"), "wind_gusts_10m", wind_speed),
                     weather_code=weather_code,
-                    relative_humidity_pct=float(current.get("relative_humidity_2m", 50.0)),
-                    rain_mm=float(current.get("rain", current.get("precipitation", 0.0))),
-                    surface_pressure_hpa=(
-                        float(current["surface_pressure"]) if current.get("surface_pressure") is not None else None
-                    ),
-                    cloud_cover_pct=float(current.get("cloud_cover", 20.0)),
+                    relative_humidity_pct=_finite_float(current.get("relative_humidity_2m"), "relative_humidity_2m", 50.0),
+                    rain_mm=_finite_float(current.get("rain"), "rain", precipitation),
+                    surface_pressure_hpa=_optional_finite_float(current.get("surface_pressure"), "surface_pressure"),
+                    cloud_cover_pct=_finite_float(current.get("cloud_cover"), "cloud_cover", 20.0),
                     weather_description=weather_code_to_description(weather_code),
                     station_name="Consulta meteorológica para Cusco (Open-Meteo)",
                 )
                 if snapshot_path is not None:
                     save_snapshot(snapshot_path, observation, raw)
                 return observation
-            except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
+            except requests.HTTPError as exc:
+                last_error = exc
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if not _is_retryable_http_status(status):
+                    break
+                if attempt + 1 < self.retries:
+                    time.sleep(0.25 * (2**attempt))
+            except requests.RequestException as exc:
                 last_error = exc
                 if attempt + 1 < self.retries:
                     time.sleep(0.25 * (2**attempt))
+            except (KeyError, TypeError, ValueError) as exc:
+                last_error = exc
+                break
         raise WeatherServiceError("No se pudieron obtener las condiciones meteorológicas actuales.") from last_error
 
     def fetch_or_cached(
@@ -271,9 +372,20 @@ class OpenWeatherMapClient:
     ) -> None:
         raw_key = api_key if api_key is not None else get_default_owm_key()
         self.api_key = raw_key.strip()
+        self._owns_session = session is None
         self.session = session or requests.Session()
         self.timeout = timeout
         self.retries = max(1, retries)
+
+    def close(self) -> None:
+        if self._owns_session and hasattr(self.session, "close"):
+            self.session.close()
+
+    def __enter__(self) -> "OpenWeatherMapClient":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
     def fetch_current(
         self,
@@ -287,10 +399,12 @@ class OpenWeatherMapClient:
                 "Para obtener una clave gratuita regístrese en https://home.openweathermap.org/users/sign_up "
                 "y cópiela desde https://home.openweathermap.org/api_keys."
             )
+        lat = _finite_float(latitude, "latitude")
+        lon = _finite_float(longitude, "longitude")
 
         params = {
-            "lat": latitude,
-            "lon": longitude,
+            "lat": lat,
+            "lon": lon,
             "appid": self.api_key,
             "units": "metric",
             "lang": "es",
@@ -298,7 +412,7 @@ class OpenWeatherMapClient:
         for attempt in range(self.retries):
             try:
                 resp = self.session.get(OPENWEATHERMAP_ENDPOINT, params=params, timeout=self.timeout)
-                if resp.status_code == 401:
+                if getattr(resp, "status_code", None) == 401:
                     raise WeatherServiceError(
                         "Clave de API inválida o aún no activada en OpenWeatherMap (HTTP 401 Unauthorized).\n"
                         "Nota importante: Las claves recién creadas en OpenWeatherMap tardan habitualmente "
@@ -308,35 +422,44 @@ class OpenWeatherMapClient:
                     )
                 resp.raise_for_status()
                 data = resp.json()
-                main = data.get("main", {})
-                wind = data.get("wind", {})
-                rain_dict = data.get("rain", {})
-                rain_val = float(rain_dict.get("1h", rain_dict.get("3h", 0.0)))
-                weather_list = data.get("weather", [])
-                weather = weather_list[0] if weather_list else {}
-                desc = weather.get("description", "Cielo variable").capitalize()
-                weather_id = int(weather.get("id", 800))
-                clouds = float(data.get("clouds", {}).get("all", 20.0))
+                if not isinstance(data, dict):
+                    raise ValueError("Respuesta OpenWeatherMap inválida.")
+                main = data.get("main") if isinstance(data.get("main"), dict) else {}
+                wind = data.get("wind") if isinstance(data.get("wind"), dict) else {}
+                rain_dict = data.get("rain") if isinstance(data.get("rain"), dict) else {}
+                rain_raw = rain_dict.get("1h") if rain_dict.get("1h") is not None else rain_dict.get("3h")
+                rain_val = _finite_float(rain_raw, "rain", 0.0)
+                weather_list = data.get("weather") if isinstance(data.get("weather"), list) else []
+                weather = weather_list[0] if weather_list and isinstance(weather_list[0], dict) else {}
+                raw_desc = weather.get("description")
+                desc = (str(raw_desc) if raw_desc else "Cielo variable").capitalize()
+                weather_id = _int_value(weather.get("id"), "weather.id", 800)
+                clouds_dict = data.get("clouds") if isinstance(data.get("clouds"), dict) else {}
+                clouds = _finite_float(clouds_dict.get("all"), "clouds.all", 20.0)
+                wind_speed_ms = _finite_float(wind.get("speed"), "wind.speed", 0.0)
+                wind_gust_ms = _finite_float(wind.get("gust"), "wind.gust", wind_speed_ms)
+                raw_dt = data.get("dt")
+                if raw_dt is not None:
+                    observed_at = datetime.fromtimestamp(_int_value(raw_dt, "dt"), timezone.utc).isoformat()
+                else:
+                    observed_at = "sin hora indicada por el proveedor"
 
                 observation = WeatherObservation(
-                    observed_at=(datetime.fromtimestamp(int(data["dt"]), timezone.utc).isoformat()
-                                 if data.get("dt") is not None else "sin hora indicada por el proveedor"),
-                    latitude=latitude,
-                    longitude=longitude,
-                    temperature_c=float(main.get("temp", 15.0)),
+                    observed_at=observed_at,
+                    latitude=lat,
+                    longitude=lon,
+                    temperature_c=_finite_float(main.get("temp"), "main.temp", 15.0),
                     precipitation_mm=rain_val,
-                    visibility_m=float(data.get("visibility", 10000.0)),
-                    wind_speed_kmh=float(wind.get("speed", 0.0) * 3.6),
-                    wind_gusts_kmh=float(wind.get("gust", wind.get("speed", 0.0)) * 3.6),
+                    visibility_m=_finite_float(data.get("visibility"), "visibility", 10000.0),
+                    wind_speed_kmh=wind_speed_ms * 3.6,
+                    wind_gusts_kmh=wind_gust_ms * 3.6,
                     weather_code=weather_id,
-                    relative_humidity_pct=float(main.get("humidity", 50.0)),
+                    relative_humidity_pct=_finite_float(main.get("humidity"), "main.humidity", 50.0),
                     rain_mm=rain_val,
-                    surface_pressure_hpa=(
-                        float(main["grnd_level"]) if main.get("grnd_level") is not None else None
-                    ),
+                    surface_pressure_hpa=_optional_finite_float(main.get("grnd_level"), "main.grnd_level"),
                     cloud_cover_pct=clouds,
                     weather_description=desc,
-                    station_name=f"Consulta meteorológica para {data.get('name', 'Cusco')} (OpenWeatherMap)",
+                    station_name=f"Consulta meteorológica para {data.get('name') or 'Cusco'} (OpenWeatherMap)",
                     source="OpenWeatherMap REST API",
                     cached=False,
                 )
@@ -345,9 +468,17 @@ class OpenWeatherMapClient:
                 return observation
             except WeatherServiceError:
                 raise
-            except (requests.RequestException, KeyError, TypeError, ValueError):
+            except requests.HTTPError as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if not _is_retryable_http_status(status):
+                    break
                 if attempt + 1 < self.retries:
                     time.sleep(0.25 * (2**attempt))
+            except requests.RequestException:
+                if attempt + 1 < self.retries:
+                    time.sleep(0.25 * (2**attempt))
+            except (KeyError, TypeError, ValueError, OverflowError):
+                break
 
         # La excepción de requests puede incluir la URL con la clave en appid.
         raise WeatherServiceError(

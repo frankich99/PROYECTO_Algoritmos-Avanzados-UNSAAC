@@ -48,12 +48,12 @@ def _add_input_args(p: argparse.ArgumentParser) -> None:
 
 
 def load_from_args(args) -> GraphInstance:
-    if getattr(args, "inline", None):
+    if getattr(args, "inline", None) is not None:
         spec = args.inline
         if getattr(args, "undirected", False):
             spec = "undirected; " + spec
         return parse_inline(spec)
-    if getattr(args, "input", None):
+    if getattr(args, "input", None) is not None:
         return load_instance(args.input, metric=args.metric)
     return load_cusco_instance(metric=args.metric)
 
@@ -224,13 +224,18 @@ def cmd_generate(args) -> int:
 
 def cmd_verify(args) -> int:
     inst = load_from_args(args)
+    validate_graph(inst.nodes, inst.adj)
     results = pres.load_results_json(args.result, inst)
     first_res = next(iter(results.values()))
+    if first_res["source"] is None:
+        raise InvalidInstanceError("El resultado JSON no indica un vértice origen ('source').")
     first_source = resolve_source(inst, first_res["source"])
     print(_describe(inst, first_source))
     print(f"Resultado verificado: {args.result} ({len(results)} método(s): {', '.join(results)})")
     all_ok = True
     for method_name, res in results.items():
+        if res["source"] is None:
+            raise InvalidInstanceError(f"El resultado del método '{method_name}' no indica un vértice origen ('source').")
         source = resolve_source(inst, res["source"])
         cert = verify_shortest_paths(inst.nodes, inst.adj, source, res)
         label = f"{method_name} ({res.get('algorithm')}/{res.get('queue')})"
@@ -302,7 +307,10 @@ def cmd_menu(_args, input_fn=input) -> int:
         print("5) Generar instancia aleatoria      6) Ejecutar una alternativa")
         print("7) Comparar todas las alternativas  8) Exportar grafo a Graphviz (.dot)")
         print("0) Salir")
-        op = input_fn("Opción: ").strip()
+        try:
+            op = input_fn("Opción: ").strip()
+        except EOFError:
+            return 0
         try:
             if op == "0":
                 return 0
@@ -332,14 +340,17 @@ def cmd_menu(_args, input_fn=input) -> int:
                 cmd_graphviz(ns)
             else:
                 print("Opción no válida.")
-        except (InvalidInstanceError, ValueError) as exc:
+        except EOFError:
+            return 0
+        except NegativeCycleError as exc:
+            print(f"[ERROR] {exc}")
+        except (InvalidInstanceError, ValueError, OSError) as exc:
             print(f"[ERROR] Entrada inválida: {exc}")
 
 
 def cmd_demo(_args) -> int:
     from main import run_demo_pipeline
-    run_demo_pipeline()
-    return 0
+    return run_demo_pipeline()
 
 
 # ---------------------------------------------------------------------------
@@ -477,4 +488,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     except FileNotFoundError as exc:
         print(f"[ERROR] Archivo no encontrado: {exc.filename}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"[ERROR] Error de entrada/salida: {exc}", file=sys.stderr)
         return 2

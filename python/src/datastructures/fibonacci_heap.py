@@ -238,26 +238,47 @@ class FibonacciHeap(PriorityQueue):
 
     # -- verificación e instrumentación ----------------------------------------------
     def check_invariants(self) -> bool:
-        """Orden de heap en cada árbol, grados correctos y conteo total coherente."""
+        """Orden de heap, enlaces circulares dobles, marcas, mapa inverso y grados coherentes."""
         if self.min_node is None:
             return self.total_nodes == 0 and not self.nodes_map
+        visited_ids: set[int] = set()
         seen = 0
 
         def walk(start: FibNode, parent: Optional[FibNode]) -> bool:
             nonlocal seen
+            list_ids: set[int] = set()
             cur = start
             while True:
+                cur_id = id(cur)
+                if cur_id in list_ids or cur_id in visited_ids:
+                    return False
+                list_ids.add(cur_id)
+                visited_ids.add(cur_id)
                 seen += 1
+                if cur.right.left is not cur or cur.left.right is not cur:
+                    return False
                 if cur.parent is not parent:
                     return False
-                if parent is not None and cur.key < parent.key:
+                try:
+                    mapped = self.nodes_map.get(cur.value)
+                except TypeError:
                     return False
-                if parent is None and cur.key < self.min_node.key:
+                if mapped is not cur:
+                    return False
+                if parent is None:
+                    if cur.marked or cur.key < self.min_node.key:
+                        return False
+                elif cur.key < parent.key:
                     return False
                 count = 0
                 if cur.child is not None:
+                    child_ids: set[int] = set()
                     c = cur.child
                     while True:
+                        c_id = id(c)
+                        if c_id in child_ids:
+                            return False
+                        child_ids.add(c_id)
                         count += 1
                         c = c.right
                         if c is cur.child:

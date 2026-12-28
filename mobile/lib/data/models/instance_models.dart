@@ -56,6 +56,22 @@ class InstanceSpec {
     if (text != null) map['text'] = text;
     return map;
   }
+
+  factory InstanceSpec.fromJson(Map<String, dynamic> json) {
+    final rawData = json['data'];
+    return InstanceSpec(
+      kind: json['kind']?.toString() ?? 'center',
+      data: rawData is Map<String, dynamic>
+          ? Map<String, dynamic>.from(rawData)
+          : null,
+      text: json['text']?.toString(),
+      generator: json['generator']?.toString() ?? 'random',
+      nodes: (json['nodes'] as num?)?.toInt() ?? 30,
+      seed: (json['seed'] as num?)?.toInt() ?? 42,
+      rows: (json['rows'] as num?)?.toInt() ?? 5,
+      cols: (json['cols'] as num?)?.toInt() ?? 5,
+    );
+  }
 }
 
 class DisplayEdge {

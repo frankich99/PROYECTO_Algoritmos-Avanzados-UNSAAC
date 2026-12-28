@@ -8,6 +8,6 @@ export default function TrafficReading({ flow, requested, fetchedAt }: { flow: T
       <div><dt>Relación estimada</dt><dd>{fmt(flow.multiplier, 4)}×</dd></div>
       <div><dt>Confianza informada</dt><dd>{flow.confidence == null ? 'No informada' : fmt(flow.confidence, 2)}</dd></div>
       <div><dt>Cierre del segmento</dt><dd>{flow.road_closure == null ? 'No informado' : flow.road_closure ? 'Sí' : 'No'}</dd></div></dl>
-    <p className="fineprint">Consulta: {fetchedAt}. Punto solicitado: {fmt(requested.lat, 5)}, {fmt(requested.lon, 5)}. No representa otras calles.</p>
+    <p className="fineprint">{fetchedAt.trim() ? `Consulta: ${fetchedAt}. ` : ''}Punto solicitado: {fmt(requested.lat, 5)}, {fmt(requested.lon, 5)}. No representa otras calles.</p>
   </div>
 }

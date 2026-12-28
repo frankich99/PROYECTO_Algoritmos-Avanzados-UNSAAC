@@ -193,3 +193,137 @@ def test_owm_connection_error_does_not_expose_api_key():
         client.fetch_current()
     assert "clave-de-prueba" not in str(exc_info.value)
     assert exc_info.value.__cause__ is None
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("precipitation_mm", float("nan")),
+    ("visibility_m", float("inf")),
+    ("wind_gusts_kmh", True),
+    ("relative_humidity_pct", -float("inf")),
+])
+def test_weather_multiplier_rejects_nonfinite_or_bool(field, bad):
+    with pytest.raises(ValueError):
+        weather_multiplier(observation(**{field: bad}))
+
+
+def test_open_meteo_handles_explicit_null_and_rejects_nan():
+    class PayloadResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class PayloadSession:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def get(self, *_args, **_kwargs):
+            return PayloadResponse(self._payload)
+
+    null_payload = {
+        "latitude": -13.51,
+        "longitude": -71.97,
+        "current": {
+            "time": "2026-10-28T12:00",
+            "temperature_2m": None,
+            "precipitation": None,
+            "rain": None,
+            "visibility": None,
+            "wind_speed_10m": None,
+            "wind_gusts_10m": None,
+            "relative_humidity_2m": None,
+            "surface_pressure": None,
+            "cloud_cover": None,
+            "weather_code": None,
+        },
+    }
+    obs = OpenMeteoClient(PayloadSession(null_payload), retries=1).fetch_current()
+    assert obs.precipitation_mm == 0.0
+    assert obs.visibility_m == 10_000.0
+    assert obs.surface_pressure_hpa is None
+
+    nan_payload = {
+        "latitude": -13.51,
+        "longitude": -71.97,
+        "current": {"time": "2026-10-28T12:00", "precipitation": float("nan")},
+    }
+    with pytest.raises(WeatherServiceError):
+        OpenMeteoClient(PayloadSession(nan_payload), retries=1).fetch_current()
+
+
+def test_owm_handles_explicit_null_sections():
+    payload = {
+        "name": None,
+        "main": None,
+        "wind": None,
+        "rain": None,
+        "clouds": None,
+        "visibility": None,
+        "weather": [None],
+    }
+    obs = OpenWeatherMapClient(
+        api_key="clave-de-prueba",
+        session=FakeOWMSession(FakeOWMResponse(payload=payload)),
+        retries=1,
+    ).fetch_current()
+    assert obs.precipitation_mm == 0.0
+    assert obs.surface_pressure_hpa is None
+    assert obs.weather_description == "Cielo variable"
+
+
+def test_http_4xx_does_not_retry_while_429_and_5xx_retry(monkeypatch):
+    monkeypatch.setattr("src.services.weather.time.sleep", lambda _s: None)
+
+    class CountingStatusSession:
+        def __init__(self, status_code):
+            self.status_code = status_code
+            self.calls = 0
+
+        def get(self, *_args, **_kwargs):
+            self.calls += 1
+            return FakeOWMResponse(status_code=self.status_code)
+
+    for code in (400, 403, 404):
+        s_om = CountingStatusSession(code)
+        with pytest.raises(WeatherServiceError):
+            OpenMeteoClient(s_om, retries=3).fetch_current()
+        assert s_om.calls == 1
+
+        s_owm = CountingStatusSession(code)
+        with pytest.raises(WeatherServiceError):
+            OpenWeatherMapClient(api_key="clave", session=s_owm, retries=3).fetch_current()
+        assert s_owm.calls == 1
+
+    for code in (429, 503):
+        s_om = CountingStatusSession(code)
+        with pytest.raises(WeatherServiceError):
+            OpenMeteoClient(s_om, retries=3).fetch_current()
+        assert s_om.calls == 3
+
+        s_owm = CountingStatusSession(code)
+        with pytest.raises(WeatherServiceError):
+            OpenWeatherMapClient(api_key="clave", session=s_owm, retries=2).fetch_current()
+        assert s_owm.calls == 2
+
+
+def test_weather_clients_close_owned_session_only():
+    closed = []
+
+    class DummyOwnedSession:
+        def close(self):
+            closed.append("closed")
+
+    client = OpenMeteoClient()
+    client.session.close()
+    client.session = DummyOwnedSession()
+    with client:
+        pass
+    assert closed == ["closed"]
+
+    # Sesión inyectada sin close() no debe fallar al salir del context manager.
+    with OpenWeatherMapClient(api_key="clave", session=FakeOWMSession()):
+        pass

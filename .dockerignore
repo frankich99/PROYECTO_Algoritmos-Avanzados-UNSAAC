@@ -8,9 +8,14 @@
 .pytest_cache
 __pycache__
 *.py[cod]
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
+apk-mobile
+mobile
+PRESENTACION_*
+COMMITS_*
+NUEVOS*
 cache
 colab
 data

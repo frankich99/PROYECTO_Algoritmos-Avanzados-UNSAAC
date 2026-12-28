@@ -29,6 +29,7 @@ class AppSelectField<T> extends StatelessWidget {
     required this.onChanged,
     this.helperText,
     this.leadingIcon,
+    this.enabled = true,
   });
 
   final String label;
@@ -37,6 +38,7 @@ class AppSelectField<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String? helperText;
   final IconData? leadingIcon;
+  final bool enabled;
 
   SelectOption<T>? get _selected {
     for (final opt in options) {
@@ -93,15 +95,17 @@ class AppSelectField<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = _selected;
     return Semantics(
-      button: true,
+      button: enabled,
+      enabled: enabled,
       label: '$label: ${active?.label ?? 'Seleccionar'}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _openPicker(context),
+        onTap: enabled ? () => _openPicker(context) : null,
         child: IgnorePointer(
           child: InputDecorator(
             decoration: InputDecoration(
               labelText: label,
+              enabled: enabled,
               helperText: helperText,
               helperMaxLines: 2,
               prefixIcon:
@@ -112,9 +116,9 @@ class AppSelectField<T> extends StatelessWidget {
               active?.label ?? 'Seleccionar',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: enabled ? AppTheme.ink : AppTheme.mutedInk,
               ),
             ),
           ),

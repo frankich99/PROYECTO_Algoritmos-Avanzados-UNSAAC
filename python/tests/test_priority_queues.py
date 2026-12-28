@@ -200,3 +200,34 @@ def test_fibonacci_large_consolidation_loses_nothing():
         heap.insert(i, float(i))
     extracted = [heap.extract_min()[1] for _ in range(n)]
     assert extracted == list(range(n))
+
+
+def test_fibonacci_check_invariants_detects_structural_corruption():
+    heap = FibonacciHeap()
+    n1 = heap.insert("a", 1.0)
+    n2 = heap.insert("b", 2.0)
+    assert heap.check_invariants()
+
+    # Nodo raíz marcado
+    n2.marked = True
+    assert not heap.check_invariants()
+    n2.marked = False
+
+    # Enlace hacia atrás corrupto
+    old_left = n2.left
+    n2.left = n2
+    assert not heap.check_invariants()
+    n2.left = old_left
+
+    # Mapa inverso corrupto
+    heap.nodes_map["b"] = n1
+    assert not heap.check_invariants()
+    heap.nodes_map["b"] = n2
+
+    # Ciclo no circular (cola de puntero que no vuelve a start)
+    n3 = heap.insert("c", 3.0)
+    saved_right = n3.right
+    n3.right = n3
+    assert not heap.check_invariants()
+    n3.right = saved_right
+    assert heap.check_invariants()

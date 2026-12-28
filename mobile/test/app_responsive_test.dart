@@ -130,8 +130,6 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       await tester.pumpWidget(
         RutasCuscoApp(
@@ -144,6 +142,12 @@ void main() {
           docsRepository: dRepo,
           deviceFilesService: DeviceFilesService(),
           locationService: LocationService(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.4),
+            ),
+            child: child!,
+          ),
         ),
       );
       await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import requests
 from src.services.traffic import (
     TomTomTrafficClient,
     TrafficObservation,
+    TrafficServiceError,
     calculate_traffic_multiplier,
     get_cusco_traffic_by_hour,
     get_current_cusco_traffic,
@@ -114,3 +115,69 @@ def test_tomtom_failure_does_not_expose_api_key():
 
     client = TomTomTrafficClient(api_key="clave-de-prueba", session=FailingSession())
     assert client.fetch_flow() is None
+
+
+@pytest.mark.parametrize("raw,expected", [
+    (False, False),
+    (True, True),
+    ("false", False),
+    ("FALSE", False),
+    ("true", True),
+    ("0", False),
+    ("1", True),
+    (None, None),
+    ("desconocido", None),
+])
+def test_tomtom_parses_road_closure_safely(raw, expected):
+    client = TomTomTrafficClient(
+        api_key="clave-de-prueba",
+        session=FlowSession(FlowResponse({"currentSpeed": 20, "freeFlowSpeed": 40, "roadClosure": raw})),
+    )
+    flow = client.fetch_flow()
+    assert flow is not None
+    assert flow["road_closure"] is expected
+
+
+def test_tomtom_rejects_nonfinite_confidence_without_breaking_flow():
+    client = TomTomTrafficClient(
+        api_key="clave-de-prueba",
+        session=FlowSession(FlowResponse({"currentSpeed": 20, "freeFlowSpeed": 40, "confidence": float("nan")})),
+    )
+    flow = client.fetch_flow()
+    assert flow is not None
+    assert flow["confidence"] is None
+
+
+@pytest.mark.parametrize("bad_hour", [-0.1, 24.0, 25.0, float("nan"), float("inf"), True])
+def test_traffic_schedule_rejects_invalid_hour(bad_hour):
+    with pytest.raises(ValueError):
+        get_cusco_traffic_by_hour(bad_hour)
+
+
+@pytest.mark.parametrize("bad_mult", [float("nan"), float("inf"), True])
+def test_calculate_traffic_multiplier_rejects_nonfinite(bad_mult):
+    obs = TrafficObservation(
+        observed_at="2026-10-28T12:00",
+        level="alto",
+        base_multiplier=1.65,
+        description="Denso",
+        is_rush_hour=True,
+        hour_of_day=12.0,
+    )
+    with pytest.raises(ValueError):
+        calculate_traffic_multiplier(obs, weather_multiplier=bad_mult)
+
+
+def test_get_current_cusco_traffic_rejects_road_closure(monkeypatch):
+    monkeypatch.setattr(
+        "src.services.traffic.TomTomTrafficClient.fetch_flow",
+        lambda _self, lat=-13.5165, lon=-71.9788: {
+            "current_speed_kmh": 5.0,
+            "free_flow_speed_kmh": 30.0,
+            "multiplier": 6.0,
+            "confidence": 0.9,
+            "road_closure": True,
+        },
+    )
+    with pytest.raises(TrafficServiceError, match="cierre"):
+        get_current_cusco_traffic(tomtom_key="clave-de-prueba")

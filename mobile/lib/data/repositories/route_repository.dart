@@ -109,6 +109,16 @@ class RouteRepository extends ChangeNotifier {
       _isOfflineError = err.isNetworkRelated;
       notifyListeners();
       return null;
+    } catch (err) {
+      stopwatch.stop();
+      if (!_guard.isCurrent(token)) return null;
+      _loading = false;
+      _slowWakeup = false;
+      _errorMessage =
+          'Respuesta inesperada del servidor al calcular la ruta: $err';
+      _isOfflineError = false;
+      notifyListeners();
+      return null;
     }
   }
 
@@ -142,15 +152,40 @@ class RouteRepository extends ChangeNotifier {
 
   void openSavedRoute(SavedRouteRecord record) {
     _guard.invalidateAll();
-    final decoded = jsonDecode(record.responseJson) as Map<String, dynamic>;
-    _rawResponseJson = decoded;
-    _currentResponse = RouteResponse.fromJson(decoded);
-    _lastRequestLatencyMs = null;
-    _isSavedOfflineView = true;
-    _loading = false;
-    _slowWakeup = false;
-    _errorMessage = null;
-    _isOfflineError = false;
+    try {
+      final decoded = jsonDecode(record.responseJson);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('La ruta guardada no es un objeto JSON.');
+      }
+      final parsed = RouteResponse.fromJson(decoded);
+      RouteRequest? restoredRequest;
+      if (record.requestJson.trim().isNotEmpty) {
+        try {
+          final rawReq = jsonDecode(record.requestJson);
+          if (rawReq is Map<String, dynamic> &&
+              rawReq['instance'] is Map<String, dynamic>) {
+            restoredRequest = RouteRequest.fromJson(rawReq);
+          }
+        } catch (_) {
+          restoredRequest = null;
+        }
+      }
+      _rawResponseJson = decoded;
+      _currentResponse = parsed;
+      _lastRequest = restoredRequest;
+      _lastRequestLatencyMs = null;
+      _isSavedOfflineView = true;
+      _loading = false;
+      _slowWakeup = false;
+      _errorMessage = null;
+      _isOfflineError = false;
+    } catch (err) {
+      _lastRequest = null;
+      _loading = false;
+      _slowWakeup = false;
+      _errorMessage = 'No se pudo abrir la ruta guardada: $err';
+      _isOfflineError = false;
+    }
     notifyListeners();
   }
 

@@ -68,7 +68,35 @@ def test_inconsistent_custom_heuristic_is_rejected():
 def test_point_to_point_dijkstra_keeps_optimal_cost():
     inst = load_cusco_instance("distance")
     full = dijkstra_solver(inst.nodes, inst.adj, "A")
-    targeted = dijkstra_solver(inst.nodes, inst.adj, "A", target="E")
+    targeted = dijkstra_solver(inst.nodes, inst.adj, "A", target="E", record_trace=True)
     assert targeted["distances"]["E"] == full["distances"]["E"]
     assert targeted["stats"]["visited_count"] <= full["stats"]["visited_count"]
+    assert targeted["target"] == "E"
+    assert targeted["early_stopped"] is True
+    assert targeted["history"][-1]["queue_state"]
+    assert "E" not in targeted["history"][-1]["queue_state"]
     assert math.isfinite(targeted["distances"]["E"])
+
+
+def test_astar_admissible_scale_nextafter_caching_and_validate_false():
+    from src.algorithms.a_star import admissible_scale
+    nodes = ["A", "B", "C"]
+    adj = {"A": [("B", 1.0), ("C", 5.0)], "B": [("C", 1.0)], "C": []}
+    coords = {"A": (0.0, 0.0), "B": (1.0, 0.0), "C": (2.0, 0.0)}
+    scale = admissible_scale(nodes, adj, coords)
+    assert scale == math.nextafter(1.0, 0.0)
+
+    calls = 0
+
+    def counting_h(_node):
+        nonlocal calls
+        calls += 1
+        return 0.0
+
+    a_star_solver(nodes, adj, "A", "C", custom_heuristic=counting_h)
+    assert calls == len(nodes)
+
+    with pytest.raises(InvalidInstanceError):
+        a_star_solver(nodes, {"A": [("B", float("nan"))], "B": [], "C": []}, "A", "C", validate=False)
+    with pytest.raises(InvalidInstanceError):
+        a_star_solver(nodes, {"A": [("B", -2.0)], "B": [], "C": []}, "A", "C", validate=False)

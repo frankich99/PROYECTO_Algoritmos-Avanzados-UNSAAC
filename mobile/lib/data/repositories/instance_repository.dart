@@ -43,7 +43,8 @@ class InstanceRepository extends ChangeNotifier {
   final ApiClient apiClient;
   final AppDatabase database;
   final AssetBundle? assetBundle;
-  final RequestGuard _guard = RequestGuard();
+  final RequestGuard _validateGuard = RequestGuard();
+  final RequestGuard _generateGuard = RequestGuard();
 
   List<BundledExample> _examples = const [];
   List<SavedInstanceRecord> _savedInstances = const [];
@@ -63,6 +64,25 @@ class InstanceRepository extends ChangeNotifier {
   bool get generating => _generating;
   String? get validationError => _validationError;
   List<String> get localValidationErrors => _localValidationErrors;
+
+  void _invalidateRequests({bool validation = true, bool generation = true}) {
+    if (validation) {
+      _validateGuard.invalidateAll();
+      _validating = false;
+    }
+    if (generation) {
+      _generateGuard.invalidateAll();
+      _generating = false;
+    }
+  }
+
+  /// Limpia la vista previa remota al cambiar de servidor.
+  void clearServerPreview() {
+    _invalidateRequests(validation: true, generation: true);
+    _lastPreview = null;
+    _validationError = null;
+    notifyListeners();
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -90,6 +110,7 @@ class InstanceRepository extends ChangeNotifier {
     BundledExample example, {
     bool validateRemote = false,
   }) {
+    _invalidateRequests();
     final graph = example.toEditableGraph();
     _active = ActiveInstanceContext(
       title: example.title,
@@ -133,8 +154,35 @@ class InstanceRepository extends ChangeNotifier {
     Map<String, dynamic>? generatorMeta,
     bool isValidServer = false,
   }) async {
+    _invalidateRequests(validation: true, generation: false);
+    return _persistDraftGraph(
+      graph,
+      existingId: existingId,
+      sourceKind: sourceKind,
+      generatorMeta: generatorMeta,
+      isValidServer: isValidServer,
+    );
+  }
+
+  Future<SavedInstanceRecord> _persistDraftGraph(
+    EditableGraph graph, {
+    String? existingId,
+    String sourceKind = 'draft',
+    Map<String, dynamic>? generatorMeta,
+    bool isValidServer = false,
+    bool Function()? shouldActivate,
+  }) async {
     final now = DateTime.now().toUtc().toIso8601String();
     final id = existingId ?? 'inst_${DateTime.now().microsecondsSinceEpoch}';
+    var createdAt = now;
+    if (existingId != null) {
+      for (final existing in _savedInstances) {
+        if (existing.id == existingId) {
+          createdAt = existing.createdAt;
+          break;
+        }
+      }
+    }
     final record = SavedInstanceRecord(
       id: id,
       name: graph.name.trim().isEmpty ? 'Borrador sin nombre' : graph.name.trim(),
@@ -147,25 +195,27 @@ class InstanceRepository extends ChangeNotifier {
       nodesCount: graph.nodes.length,
       edgesCount: graph.edges.length,
       isValidServer: isValidServer,
-      createdAt: now,
+      createdAt: createdAt,
       updatedAt: now,
     );
     await database.upsertInstance(record);
     await refreshSavedInstances();
 
-    _active = ActiveInstanceContext(
-      title: record.name,
-      spec: InstanceSpec(kind: 'custom', data: graph.toJsonMap()),
-      editableGraph: graph,
-      savedRecordId: record.id,
-      suggestedSource: graph.defaultSource ??
-          (graph.nodes.isNotEmpty ? graph.nodes.first.id : null),
-      suggestedTarget: graph.nodes.length > 1 ? graph.nodes.last.id : null,
-      preferredMetric: record.metric == 'distance' ? 'distance' : 'time',
-      sourceDescription: 'Guardado en base interna del dispositivo',
-    );
-    _localValidationErrors = graph.validateLocally();
-    notifyListeners();
+    if (shouldActivate == null || shouldActivate()) {
+      _active = ActiveInstanceContext(
+        title: record.name,
+        spec: InstanceSpec(kind: 'custom', data: graph.toJsonMap()),
+        editableGraph: graph,
+        savedRecordId: record.id,
+        suggestedSource: graph.defaultSource ??
+            (graph.nodes.isNotEmpty ? graph.nodes.first.id : null),
+        suggestedTarget: graph.nodes.length > 1 ? graph.nodes.last.id : null,
+        preferredMetric: record.metric == 'distance' ? 'distance' : 'time',
+        sourceDescription: 'Guardado en base interna del dispositivo',
+      );
+      _localValidationErrors = graph.validateLocally();
+      notifyListeners();
+    }
     return record;
   }
 
@@ -173,10 +223,18 @@ class InstanceRepository extends ChangeNotifier {
     SavedInstanceRecord record, {
     bool validateRemote = false,
   }) {
-    final graph = EditableGraph.fromJsonString(
-      record.payloadJson,
-      fallbackName: record.name,
-    );
+    _invalidateRequests();
+    final EditableGraph graph;
+    try {
+      graph = EditableGraph.fromJsonString(
+        record.payloadJson,
+        fallbackName: record.name,
+      );
+    } catch (err) {
+      _validationError = 'No se pudo abrir la instancia guardada: $err';
+      notifyListeners();
+      return;
+    }
     _active = ActiveInstanceContext(
       title: record.name,
       spec: InstanceSpec(kind: 'custom', data: graph.toJsonMap()),
@@ -198,15 +256,20 @@ class InstanceRepository extends ChangeNotifier {
   }
 
   Future<void> deleteSavedRecord(String id) async {
-    await database.deleteInstance(id);
     if (_active?.savedRecordId == id) {
+      _invalidateRequests();
+    }
+    await database.deleteInstance(id);
+    final current = _active;
+    if (current != null && current.savedRecordId == id) {
+      _invalidateRequests();
       _active = ActiveInstanceContext(
-        title: _active!.title,
-        spec: _active!.spec,
-        editableGraph: _active!.editableGraph,
-        suggestedSource: _active!.suggestedSource,
-        suggestedTarget: _active!.suggestedTarget,
-        preferredMetric: _active!.preferredMetric,
+        title: current.title,
+        spec: current.spec,
+        editableGraph: current.editableGraph,
+        suggestedSource: current.suggestedSource,
+        suggestedTarget: current.suggestedTarget,
+        preferredMetric: current.preferredMetric,
         sourceDescription: 'Borrador eliminado de biblioteca',
       );
     }
@@ -214,6 +277,7 @@ class InstanceRepository extends ChangeNotifier {
   }
 
   void updateActiveEditableGraph(EditableGraph updated) {
+    _invalidateRequests();
     _active = ActiveInstanceContext(
       title: updated.name,
       spec: InstanceSpec(kind: 'custom', data: updated.toJsonMap()),
@@ -237,7 +301,7 @@ class InstanceRepository extends ChangeNotifier {
     final current = _active;
     if (current == null) return null;
 
-    final token = _guard.nextToken();
+    final token = _validateGuard.nextToken();
     _validating = true;
     _validationError = null;
     notifyListeners();
@@ -249,7 +313,7 @@ class InstanceRepository extends ChangeNotifier {
         queryParameters: {'metric': queryMetric},
         body: current.spec.toJson(),
       );
-      if (!_guard.isCurrent(token)) return null;
+      if (!_validateGuard.isCurrent(token)) return null;
       final preview = InstancePreview.fromJson(json);
       _lastPreview = preview;
       _validating = false;
@@ -257,9 +321,16 @@ class InstanceRepository extends ChangeNotifier {
       notifyListeners();
       return preview;
     } on ApiException catch (err) {
-      if (!_guard.isCurrent(token)) return null;
+      if (!_validateGuard.isCurrent(token)) return null;
       _validating = false;
       _validationError = err.message;
+      _lastPreview = null;
+      notifyListeners();
+      return null;
+    } catch (err) {
+      if (!_validateGuard.isCurrent(token)) return null;
+      _validating = false;
+      _validationError = 'Respuesta inesperada al validar la instancia: $err';
       _lastPreview = null;
       notifyListeners();
       return null;
@@ -275,7 +346,7 @@ class InstanceRepository extends ChangeNotifier {
     int rows = 5,
     int cols = 5,
   }) async {
-    final token = _guard.nextToken();
+    final token = _generateGuard.nextToken();
     _generating = true;
     _validationError = null;
     notifyListeners();
@@ -295,7 +366,7 @@ class InstanceRepository extends ChangeNotifier {
         queryParameters: const {'metric': 'time'},
         body: spec.toJson(),
       );
-      if (!_guard.isCurrent(token)) {
+      if (!_generateGuard.isCurrent(token)) {
         throw const ApiException(
           kind: ApiErrorKind.cancelled,
           message: 'Generación reemplazada por otra solicitud.',
@@ -313,21 +384,28 @@ class InstanceRepository extends ChangeNotifier {
         'seed': seed,
         if (generator == 'grid') ...{'rows': rows, 'cols': cols} else 'nodes': nodes,
       };
-      final saved = await saveDraftGraph(
+      final saved = await _persistDraftGraph(
         graph,
         sourceKind: 'generated',
         generatorMeta: meta,
         isValidServer: true,
+        shouldActivate: () => _generateGuard.isCurrent(token),
       );
-      _generating = false;
-      notifyListeners();
+      if (_generateGuard.isCurrent(token)) {
+        _generating = false;
+        notifyListeners();
+      }
       return saved;
     } catch (err) {
-      _generating = false;
-      if (err is ApiException) {
-        _validationError = err.message;
+      if (_generateGuard.isCurrent(token)) {
+        _generating = false;
+        if (err is ApiException) {
+          _validationError = err.message;
+        } else {
+          _validationError = 'No se pudo procesar la instancia generada: $err';
+        }
+        notifyListeners();
       }
-      notifyListeners();
       rethrow;
     }
   }

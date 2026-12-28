@@ -15,6 +15,19 @@ class PickedTextFile {
 }
 
 class DeviceFilesService {
+  static const int maxGraphFileBytes = 2 * 1024 * 1024;
+
+  String _sanitizeFilename(String raw, {String fallback = 'archivo'}) {
+    final cleaned = raw.trim().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    if (cleaned.isEmpty ||
+        cleaned == '.' ||
+        cleaned == '..' ||
+        RegExp(r'^\.+$').hasMatch(cleaned)) {
+      return fallback;
+    }
+    return cleaned;
+  }
+
   Future<PickedTextFile?> pickGraphFile() async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
@@ -23,7 +36,19 @@ class DeviceFilesService {
     if (file == null) return null;
 
     final bytes = await file.xFile.readAsBytes();
-    final content = utf8.decode(bytes);
+    if (bytes.length > maxGraphFileBytes) {
+      throw const FormatException(
+        'El archivo supera el límite de 2 MB para importación.',
+      );
+    }
+    final String content;
+    try {
+      content = utf8.decode(bytes);
+    } on FormatException {
+      throw const FormatException(
+        'El archivo no está codificado en UTF-8 válido. Guárdalo como UTF-8 e intenta de nuevo.',
+      );
+    }
     return PickedTextFile(name: file.name, content: content);
   }
 
@@ -37,7 +62,7 @@ class DeviceFilesService {
     String? subject,
   }) async {
     final dir = await getTemporaryDirectory();
-    final safeName = filename.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final safeName = _sanitizeFilename(filename, fallback: 'instancia.json');
     final file = File(p.join(dir.path, safeName));
     await file.writeAsString(content, encoding: utf8);
     await SharePlus.instance.share(
@@ -56,7 +81,7 @@ class DeviceFilesService {
   }) async {
     final byteData = await rootBundle.load(assetPath);
     final dir = await getTemporaryDirectory();
-    final safeName = outputFilename.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final safeName = _sanitizeFilename(outputFilename, fallback: 'documento');
     final file = File(p.join(dir.path, safeName));
     await file.writeAsBytes(
       byteData.buffer.asUint8List(

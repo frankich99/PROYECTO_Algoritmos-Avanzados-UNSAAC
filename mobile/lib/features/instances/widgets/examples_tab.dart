@@ -248,8 +248,8 @@ class _InfoLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 3),
-      child: RichText(
-        text: TextSpan(
+      child: Text.rich(
+        TextSpan(
           style: Theme.of(context).textTheme.bodySmall,
           children: [
             TextSpan(

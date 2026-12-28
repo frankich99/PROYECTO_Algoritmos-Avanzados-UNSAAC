@@ -20,6 +20,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,25 +48,56 @@ jobs:
             https://*) ;;
             *) echo 'RUTAS_API_BASE_URL must be an HTTPS origin.' >&2; exit 1 ;;
           esac
-          curl --fail --silent --show-error --max-time 20 "${VITE_API_BASE_URL%/}/api/v1/health" >/dev/null
-          curl --fail --silent --show-error --max-time 20 "${VITE_API_BASE_URL%/}/api/v1/version" | node -e '
-            let body="";
-            process.stdin.on("data", c => body += c);
-            process.stdin.on("end", () => {
-              const expected = require("./web/package.json").version;
-              try {
-                if (JSON.parse(body).version !== expected) throw new Error("API and web versions differ");
-              } catch (error) { console.error(error.message); process.exitCode = 1; }
-            });'
-          curl --fail --silent --show-error --max-time 20 -D - -o /dev/null -X OPTIONS \
+          base="${VITE_API_BASE_URL%/}"
+          version_body="$(mktemp)"
+          cors_headers="$(mktemp)"
+          trap 'rm -f "$version_body" "$cors_headers"' EXIT
+
+          health_status="$(curl --silent --show-error --retry 2 --retry-delay 5 --max-time 45 -o /dev/null -w '%{http_code}' "${base}/api/v1/health")" || health_status="000"
+          if [ "$health_status" = "429" ]; then
+            echo "::warning::Public API /health returned HTTP 429 (Cloudflare/edge challenge or rate limit); skipping live API verification so Pages can deploy the static-fallback build."
+            exit 0
+          fi
+          if [ "$health_status" != "200" ]; then
+            echo "Public API health check failed with HTTP ${health_status}." >&2
+            exit 1
+          fi
+
+          version_status="$(curl --silent --show-error --retry 2 --retry-delay 5 --max-time 45 -o "$version_body" -w '%{http_code}' "${base}/api/v1/version")" || version_status="000"
+          if [ "$version_status" = "429" ]; then
+            echo "::warning::Public API /version returned HTTP 429 (Cloudflare/edge challenge or rate limit); skipping remaining live API checks so Pages can deploy the static-fallback build."
+            exit 0
+          fi
+          if [ "$version_status" != "200" ]; then
+            echo "Public API version check failed with HTTP ${version_status}." >&2
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const expected = require("./web/package.json").version;
+            const body = fs.readFileSync(process.argv[1], "utf8");
+            try {
+              if (JSON.parse(body).version !== expected) throw new Error("API and web versions differ");
+            } catch (error) { console.error(error.message); process.exitCode = 1; }
+          ' "$version_body"
+
+          cors_status="$(curl --silent --show-error --retry 2 --retry-delay 5 --max-time 45 -D "$cors_headers" -o /dev/null -w '%{http_code}' -X OPTIONS \
             -H 'Origin: https://frankich99.github.io' \
             -H 'Access-Control-Request-Method: POST' \
             -H 'Access-Control-Request-Headers: content-type' \
-            "${VITE_API_BASE_URL%/}/api/v1/instances/validate" | \
-            grep -i '^access-control-allow-origin: https://frankich99.github.io' >/dev/null || {
-              echo 'API does not allow requests from the GitHub Pages origin.' >&2
-              exit 1
-            }
+            "${base}/api/v1/instances/validate")" || cors_status="000"
+          if [ "$cors_status" = "429" ]; then
+            echo "::warning::Public API CORS preflight returned HTTP 429 (Cloudflare/edge challenge or rate limit); continuing Pages deploy."
+            exit 0
+          fi
+          if ! [[ "$cors_status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "Public API CORS preflight failed with HTTP ${cors_status}." >&2
+            exit 1
+          fi
+          grep -iE '^access-control-allow-origin: https://frankich99\.github\.io[[:space:]]*$' "$cors_headers" >/dev/null || {
+            echo 'API does not allow requests from the GitHub Pages origin.' >&2
+            exit 1
+          }
 
       - name: Build web
         working-directory: web

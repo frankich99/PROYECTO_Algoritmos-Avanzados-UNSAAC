@@ -70,13 +70,49 @@ def test_unknown_api_route_returns_json_404_not_spa_html():
 
 
 def test_memory_benchmark_endpoint_returns_200_when_file_exists(tmp_path, monkeypatch):
+    queue_row = {
+        "nodes": 100,
+        "edges": 400.0,
+        "solver_peak_kib_median": 28.82,
+        "solver_bytes_per_node": 295.16,
+        "solver_ratio_vs_binary": 1.0,
+        "structure_peak_kib_median": 12.8,
+        "structure_bytes_per_node": 131.12,
+        "structure_ratio_vs_binary": 1.0,
+    }
+    summary_item = {
+        "label": "Test",
+        "median_structure_bytes_per_node": 131.12,
+        "median_structure_ratio_vs_binary": 1.0,
+        "median_solver_ratio_vs_binary": 1.0,
+    }
     expected = {
         "schema_version": 1,
-        "tool": "tracemalloc",
+        "kind": "canonical_memory_profile_tracemalloc",
+        "generated_at_utc": "2026-12-06T03:46:50+00:00",
+        "protocol": {"tool": "tracemalloc"},
         "profiles": {
-            "sparse": [
-                {"nodes": 100, "queue": "binary_heap", "peak_kib": 42.5},
-            ]
+            "sparse": {
+                "scales": [100],
+                "data": {
+                    "binary_heap": [queue_row],
+                    "4ary_heap": [queue_row],
+                    "fibonacci_heap": [queue_row],
+                },
+            },
+            "dense": {
+                "scales": [100],
+                "data": {
+                    "binary_heap": [queue_row],
+                    "4ary_heap": [queue_row],
+                    "fibonacci_heap": [queue_row],
+                },
+            },
+        },
+        "summary": {
+            "binary_heap": summary_item,
+            "4ary_heap": summary_item,
+            "fibonacci_heap": summary_item,
         },
     }
     tmp_json = tmp_path / "memory_benchmark_results.json"
@@ -86,6 +122,24 @@ def test_memory_benchmark_endpoint_returns_200_when_file_exists(tmp_path, monkey
     response = client.get("/api/v1/benchmarks/memory")
     assert response.status_code == 200
     assert response.json() == expected
+
+
+def test_json_cache_reuses_object_and_invalidates_on_mtime(tmp_path, monkeypatch):
+    monkeypatch.setattr(web_api, "_JSON_CACHE", {})
+    sample = tmp_path / "sample.json"
+    sample.write_text(json.dumps({"value": 1}), encoding="utf-8")
+
+    first = web_api._load_cached_json(sample)
+    second = web_api._load_cached_json(sample)
+    assert first is second
+    assert len(web_api._JSON_CACHE) == 1
+
+    stat = sample.stat()
+    sample.write_text(json.dumps({"value": 22}), encoding="utf-8")
+    os.utime(sample, ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000))
+    reloaded = web_api._load_cached_json(sample)
+    assert reloaded is not first
+    assert reloaded == {"value": 22}
 
 
 def test_memory_benchmark_endpoint_returns_404_when_file_missing(tmp_path, monkeypatch):

@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_select_field.dart';
 import '../../../core/widgets/state_views.dart';
@@ -125,13 +129,19 @@ class ConditionsPanel extends StatelessWidget {
 
   String _simulatedScheduleLabel(TimeOfDay t) {
     final h = t.hour + t.minute / 60.0;
-    if ((h >= 7.0 && h <= 9.0) || (h >= 12.0 && h <= 14.0) || (h >= 17.5 && h <= 20.0)) {
-      return 'Hora punta (supuesto ×2.20)';
+    if ((h >= 7.25 && h <= 9.0) || (h >= 18.0 && h <= 20.25)) {
+      return 'Hora punta / saturación crítica (supuesto ×2.20)';
     }
-    if ((h >= 9.0 && h < 12.0) || (h > 14.0 && h < 17.5)) {
-      return 'Tráfico alto/moderado según franja';
+    if (h >= 12.5 && h <= 14.25) {
+      return 'Tráfico denso / congestión alta (supuesto ×1.65)';
     }
-    return 'Flujo nocturno / valle (supuesto ×1.00)';
+    if ((h > 9.0 && h < 12.5) || (h > 14.25 && h < 18.0)) {
+      return 'Tráfico moderado (supuesto ×1.25)';
+    }
+    if (h >= 21.5 || h < 6.5) {
+      return 'Tráfico fluido / flujo libre (supuesto ×1.00)';
+    }
+    return 'Tráfico moderado en transición (supuesto ×1.25)';
   }
 
   @override
@@ -139,6 +149,7 @@ class ConditionsPanel extends StatelessWidget {
     final condRepo = context.watch<ConditionsRepository>();
     final serverRepo = context.watch<ServerRepository>();
     final providerKeys = serverRepo.catalog?.providerKeys;
+    final insecureRemote = !AppConfig.isSecureOrLoopbackUrl(serverRepo.baseUrl);
 
     if (isAbstractWeights || metric != 'time') {
       return Container(
@@ -252,15 +263,21 @@ class ConditionsPanel extends StatelessWidget {
                   subtitle: 'Lectura actual vía API v2.5',
                 ),
               ],
-              onChanged: (v) =>
-                  onChanged(selection.copyWith(weatherProvider: v)),
+              onChanged: (v) {
+                if (v != selection.weatherProvider) {
+                  condRepo.clearLiveWeather();
+                }
+                onChanged(selection.copyWith(weatherProvider: v));
+              },
             ),
             if (selection.weatherProvider == 'openweathermap') ...[
               const SizedBox(height: 8),
               _ProviderKeyField(
                 label: 'Clave personal OpenWeatherMap (opcional)',
                 initialValue: condRepo.keyFor('openweathermap'),
+                resetCount: condRepo.keysRevision,
                 serverConfigured: providerKeys?.openweathermap ?? false,
+                insecureRemoteWarning: insecureRemote,
                 onChanged: (val) =>
                     condRepo.updatePersonalKey('openweathermap', val),
               ),
@@ -271,15 +288,21 @@ class ConditionsPanel extends StatelessWidget {
               runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  onPressed: condRepo.loading
+                  onPressed: condRepo.loadingWeather
                       ? null
-                      : () => condRepo.fetchCondition(
-                            point: queryPoint,
-                            provider: selection.weatherProvider,
-                          ),
+                      : () async {
+                          try {
+                            await condRepo.fetchCondition(
+                              point: queryPoint,
+                              provider: selection.weatherProvider,
+                            );
+                          } on ApiException {
+                            // El detalle ya se muestra en condRepo.errorMessage.
+                          }
+                        },
                   icon: const Icon(Icons.cloud_download_outlined, size: 18),
                   label: Text(
-                    condRepo.loading
+                    condRepo.loadingWeather
                         ? 'Consultando…'
                         : 'Consultar clima (${queryPoint.lat.toStringAsFixed(4)}, ${queryPoint.lon.toStringAsFixed(4)})',
                   ),
@@ -376,7 +399,7 @@ class ConditionsPanel extends StatelessWidget {
                     context: context,
                     initialTime: selection.simulatedTime,
                   );
-                  if (picked != null) {
+                  if (picked != null && context.mounted) {
                     onChanged(selection.copyWith(simulatedTime: picked));
                   }
                 },
@@ -403,7 +426,9 @@ class ConditionsPanel extends StatelessWidget {
                 _ProviderKeyField(
                   label: 'Clave personal TomTom (opcional)',
                   initialValue: condRepo.keyFor('tomtom'),
+                  resetCount: condRepo.keysRevision,
                   serverConfigured: providerKeys?.tomtom ?? false,
+                  insecureRemoteWarning: insecureRemote,
                   onChanged: (val) => condRepo.updatePersonalKey('tomtom', val),
                 ),
             ],
@@ -442,13 +467,17 @@ class _ProviderKeyField extends StatefulWidget {
   const _ProviderKeyField({
     required this.label,
     required this.initialValue,
+    required this.resetCount,
     required this.serverConfigured,
+    required this.insecureRemoteWarning,
     required this.onChanged,
   });
 
   final String label;
   final String initialValue;
+  final int resetCount;
   final bool serverConfigured;
+  final bool insecureRemoteWarning;
   final ValueChanged<String> onChanged;
 
   @override
@@ -457,31 +486,95 @@ class _ProviderKeyField extends StatefulWidget {
 
 class _ProviderKeyFieldState extends State<_ProviderKeyField> {
   late final TextEditingController _ctrl;
+  late final FocusNode _focusNode;
+  Timer? _debounce;
+  bool _dirty = false;
 
   @override
   void initState() {
     super.initState();
     _ctrl = TextEditingController(text: widget.initialValue);
+    _focusNode = FocusNode()..addListener(_handleFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProviderKeyField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.resetCount != oldWidget.resetCount) {
+      _debounce?.cancel();
+      _dirty = false;
+      _ctrl.clear();
+      return;
+    }
+    if (widget.initialValue != oldWidget.initialValue &&
+        !_dirty &&
+        widget.initialValue != _ctrl.text) {
+      _ctrl.text = widget.initialValue;
+    }
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus && _dirty) {
+      _commitNow();
+    }
+  }
+
+  void _scheduleCommit(String value) {
+    _dirty = true;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), _commitNow);
+  }
+
+  void _commitNow() {
+    _debounce?.cancel();
+    if (!_dirty) return;
+    _dirty = false;
+    widget.onChanged(_ctrl.text);
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
     _ctrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _ctrl,
-      obscureText: true,
-      onChanged: widget.onChanged,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        helperText: widget.serverConfigured
-            ? 'El servidor ya tiene una clave configurada; este campo es opcional.'
-            : 'Sin clave en servidor: introduce una clave válida para esta consulta.',
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _ctrl,
+          focusNode: _focusNode,
+          obscureText: true,
+          onChanged: _scheduleCommit,
+          onSubmitted: (_) => _commitNow(),
+          decoration: InputDecoration(
+            labelText: widget.label,
+            helperText: widget.serverConfigured
+                ? 'El servidor ya tiene una clave configurada; este campo es opcional.'
+                : 'Sin clave en servidor: introduce una clave válida para esta consulta.',
+          ),
+        ),
+        if (widget.insecureRemoteWarning) ...[
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.warnBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'El servidor actual usa HTTP remoto sin cifrar. Por seguridad, no se enviarán claves personales hasta usar HTTPS o un servidor local.',
+              style: TextStyle(fontSize: 12, color: AppTheme.warnAmber),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

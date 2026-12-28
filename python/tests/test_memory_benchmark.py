@@ -136,3 +136,29 @@ def test_canonical_memory_benchmark_results_json_and_mirrors_match():
         assert mirror.is_file(), f"Falta espejo sincronizado: {mirror}"
         mirror_data = json.loads(mirror.read_text(encoding="utf-8"))
         assert mirror_data == data, f"Desfase detectado en espejo {mirror}"
+
+
+def test_memory_benchmark_preserves_tracemalloc_and_guards_inputs():
+    import tracemalloc
+    import pytest
+    from src.benchmarks.memory_benchmark import measure_solver_peak_bytes
+    from src.io.graph_io import GraphInstance
+
+    was_tracing = tracemalloc.is_tracing()
+    tracemalloc.start()
+    try:
+        peak = measure_structure_peak_bytes(["A", "B", "C"], "binary_heap")
+        assert peak > 0
+        assert tracemalloc.is_tracing()
+    finally:
+        if not was_tracing:
+            tracemalloc.stop()
+
+    report = run_memory_benchmark(sparse_scales=[], dense_scales=[10], instances_per_size=1, seed=5)
+    assert "sparse" not in report["profiles"]
+    assert "dense" in report["profiles"]
+
+    with pytest.raises(ValueError):
+        run_memory_benchmark(sparse_scales=[10], dense_scales=[], instances_per_size=0)
+    with pytest.raises(ValueError):
+        measure_solver_peak_bytes(GraphInstance(nodes=[], adj={}), "binary_heap")

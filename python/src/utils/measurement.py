@@ -1,12 +1,20 @@
 """Medición reproducible con reloj monotónico y estadísticas robustas."""
 import gc
+import math
 import statistics
 import time
 from typing import Any, Callable, Dict, Iterable, List
 
 
 def summarize_samples(samples_us: Iterable[float]) -> Dict[str, float]:
-    samples = [float(value) for value in samples_us]
+    samples: List[float] = []
+    for raw in samples_us:
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise ValueError(f"Muestra no numérica: {raw!r}.")
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError(f"Muestra no finita: {raw!r}.")
+        samples.append(value)
     if not samples:
         raise ValueError("Se requiere al menos una muestra.")
     median = statistics.median(samples)
@@ -40,9 +48,11 @@ def measure(
     keep_samples: bool = False,
 ) -> Dict[str, Any]:
     """Mide ``fn`` con ``perf_counter_ns``; GC queda fuera de cada muestra."""
-    if runs < 1:
-        raise ValueError("runs debe ser >= 1")
-    for _ in range(max(0, warmup)):
+    if isinstance(runs, bool) or not isinstance(runs, int) or runs < 1:
+        raise ValueError("runs debe ser un entero >= 1")
+    if isinstance(warmup, bool) or not isinstance(warmup, int) or warmup < 0:
+        raise ValueError("warmup debe ser un entero >= 0")
+    for _ in range(warmup):
         fn()
     samples: List[float] = []
     for _ in range(runs):
@@ -58,7 +68,7 @@ def measure(
             if disable_gc and was_enabled:
                 gc.enable()
         samples.append(elapsed_ns / 1_000.0)
-    result: Dict[str, Any] = {**summarize_samples(samples), "runs": runs, "warmup": max(0, warmup)}
+    result: Dict[str, Any] = {**summarize_samples(samples), "runs": runs, "warmup": warmup}
     if keep_samples:
         result["samples_us"] = [round(value, 3) for value in samples]
     return result

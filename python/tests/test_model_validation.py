@@ -137,3 +137,30 @@ def test_all_instancias_pruebas_files_are_valid_and_consistent():
             assert res_fib["distances"][node] == pytest.approx(res_bin["distances"][node], rel=1e-9)
         assert res_bin["distances"][target] == pytest.approx(expected_dist, abs=1e-2)
         assert res_bin["paths"][target] == expected_path
+
+
+def test_cost_model_overflow_and_generator_validation():
+    from src.generators.instance_generator import (
+        generate_synthetic_road_network,
+        grid_network,
+        random_directed_network,
+        road_grid_network,
+    )
+
+    huge = RoadSegment("A", "B", 1e308, "peatonal", 100.0, "Overflow")
+    with pytest.raises(ValueError, match="finito"):
+        CuscoCostModel.calculate_cost(huge, metric="time", weather_multiplier=10.0)
+
+    for bad_deg in (float("nan"), True, 0.0, -2.0):
+        with pytest.raises(InvalidInstanceError):
+            generate_synthetic_road_network(10, avg_degree=bad_deg)
+
+    with pytest.raises(InvalidInstanceError):
+        grid_network(3, 3, weight_mode="random", low=-1.0, high=5.0)
+    with pytest.raises(InvalidInstanceError):
+        grid_network(3, 3, weight_mode="random", low=10.0, high=5.0)
+    with pytest.raises(InvalidInstanceError):
+        road_grid_network(1, 1, metric="velocidad")
+
+    complete = random_directed_network(12, 12 * 11, seed=9)
+    assert complete.num_edges == 12 * 11

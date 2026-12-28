@@ -199,6 +199,7 @@ class _InstancesScreenState extends State<InstancesScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           labelColor: AppTheme.maroon,
           indicatorColor: AppTheme.maroon,
           tabs: const [

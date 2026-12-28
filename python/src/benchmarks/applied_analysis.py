@@ -1,6 +1,5 @@
 """Caso aplicado sobre el snapshot OSM y sensibilidad meteorológica."""
 from dataclasses import asdict
-import json
 import math
 from pathlib import Path
 from typing import Any, Dict, Hashable, Optional, Tuple
@@ -8,7 +7,7 @@ from typing import Any, Dict, Hashable, Optional, Tuple
 from src.algorithms.a_star import a_star_solver
 from src.algorithms.dijkstra import dijkstra_solver
 from src.datastructures.registry import available_queues
-from src.io.graph_io import GraphInstance
+from src.io.graph_io import GraphInstance, _write_json_atomic
 from src.io.osm_loader import CUSCO_CENTER, load_snapshot as load_osm_snapshot
 from src.services.weather import (
     OpenMeteoClient,
@@ -24,13 +23,18 @@ from src.verification.certificate import compare_results, verify_shortest_paths
 def nearest_node(instance: GraphInstance, lon: float, lat: float) -> Hashable:
     if not instance.coords:
         raise ValueError("La instancia no contiene coordenadas.")
+    if any(isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) for val in (lon, lat)):
+        raise ValueError("lon y lat deben ser números finitos.")
+    cos_lat = math.cos(math.radians(lat))
     return min(
         instance.coords,
-        key=lambda node: (instance.coords[node][0] - lon) ** 2 + (instance.coords[node][1] - lat) ** 2,
+        key=lambda node: ((instance.coords[node][0] - lon) * cos_lat) ** 2 + (instance.coords[node][1] - lat) ** 2,
     )
 
 
 def uniformly_scaled(instance: GraphInstance, multiplier: float) -> GraphInstance:
+    if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float)) or not math.isfinite(multiplier):
+        raise ValueError("El multiplicador debe ser un número finito.")
     if multiplier < 1.0:
         raise ValueError("El multiplicador debe ser >= 1.")
     return GraphInstance(
@@ -123,11 +127,16 @@ def run_applied_analysis(
 
     if observation is None:
         weather_path = Path(weather_snapshot_path)
-        observation = (
-            load_weather_snapshot(weather_path)
-            if weather_path.exists()
-            else OpenMeteoClient().fetch_current(snapshot_path=weather_path)
-        )
+        if weather_path.exists():
+            observation = load_weather_snapshot(weather_path)
+        else:
+            client = OpenMeteoClient()
+            try:
+                observation = client.fetch_current(snapshot_path=weather_path)
+            finally:
+                session = getattr(client, "session", None)
+                if session is not None:
+                    session.close()
     coefficients = WeatherImpactCoefficients()
     multiplier = weather_multiplier(observation, coefficients)
     adjusted = uniformly_scaled(instance, multiplier)
@@ -180,10 +189,7 @@ def run_applied_analysis(
 
 
 def save_applied_analysis(result: Dict[str, Any], output_path: str | Path) -> Path:
-    path = Path(output_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return path
+    return _write_json_atomic(output_path, result, indent=2)
 
 
 def export_applied_latex(result: Dict[str, Any], output_path: str | Path) -> Path:
@@ -224,7 +230,7 @@ def export_applied_latex(result: Dict[str, Any], output_path: str | Path) -> Pat
     ])
     base = float(result["query"]["base_time_sec"])
     adjusted = float(result["weather_sensitivity"]["adjusted_time_sec"])
-    change = 100.0 * (adjusted / base - 1.0)
+    change = 100.0 * (adjusted / base - 1.0) if base != 0.0 else 0.0
     lines.extend([
         f"Base & {base:.2f} & 0.00 " + r"\\",
         f"Snapshot meteorológico & {adjusted:.2f} & {change:.2f} " + r"\\",

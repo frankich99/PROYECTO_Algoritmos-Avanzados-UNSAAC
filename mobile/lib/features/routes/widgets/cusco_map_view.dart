@@ -52,10 +52,23 @@ class _CuscoMapViewState extends State<CuscoMapView> {
   final MapController _mapController = MapController();
   String _basemap = 'plano';
   bool _tileError = false;
+  int _tileRetryKey = 0;
   double _currentZoom = 14.2;
   LatLng _currentCenter = _cuscoCenter;
 
   static const LatLng _cuscoCenter = LatLng(-13.5165, -71.9788);
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  bool _samePoint(PointCoord? a, PointCoord? b) {
+    if (a == null || b == null) return false;
+    return (a.lat - b.lat).abs() <= 0.00001 &&
+        (a.lon - b.lon).abs() <= 0.00001;
+  }
 
   List<LatLng> _networkPoints() {
     final pts = <LatLng>[];
@@ -67,8 +80,7 @@ class _CuscoMapViewState extends State<CuscoMapView> {
     return pts;
   }
 
-  List<LatLng> _routeLatLngs() {
-    final route = widget.route;
+  List<LatLng> _routeLatLngs(RouteResponse? route) {
     if (route == null) return const [];
     final raw = route.result.pathGeometry.isNotEmpty
         ? route.result.pathGeometry
@@ -112,9 +124,17 @@ class _CuscoMapViewState extends State<CuscoMapView> {
 
   @override
   Widget build(BuildContext context) {
+    final sourceMoved = widget.route != null &&
+        widget.sourcePoint != null &&
+        !_samePoint(widget.route!.sourceSnap?.requested, widget.sourcePoint);
+    final targetMoved = widget.route != null &&
+        widget.targetPoint != null &&
+        !_samePoint(widget.route!.targetSnap?.requested, widget.targetPoint);
+    final activeRoute = (sourceMoved || targetMoved) ? null : widget.route;
+
     final routeOnly =
-        widget.onlyRoute && (widget.route?.result.path.isNotEmpty ?? false);
-    final routePoints = _routeLatLngs();
+        widget.onlyRoute && (activeRoute?.result.path.isNotEmpty ?? false);
+    final routePoints = _routeLatLngs(activeRoute);
     final networkPolylines = <Polyline>[];
 
     if (widget.showNetwork && !routeOnly) {
@@ -136,7 +156,7 @@ class _CuscoMapViewState extends State<CuscoMapView> {
     final nodeCircles = <CircleMarker>[];
     if (widget.showNodes) {
       final pathSet = <String>{
-        for (final n in (widget.route?.result.path ?? const [])) n.toString(),
+        for (final n in (activeRoute?.result.path ?? const [])) n.toString(),
       };
       var count = 0;
       for (final id in widget.preview.ids) {
@@ -194,30 +214,35 @@ class _CuscoMapViewState extends State<CuscoMapView> {
       );
     }
 
-    if (widget.route != null) {
-      final srcC = widget.preview.coords[widget.route!.source.toString()];
-      final tgtC = widget.preview.coords[widget.route!.target.toString()];
-      if (srcC != null) addEndpointMarker(LatLng(srcC[1], srcC[0]), AppTheme.gold, 'O');
-      if (tgtC != null) addEndpointMarker(LatLng(tgtC[1], tgtC[0]), AppTheme.maroon, 'D');
-    }
     if (widget.sourcePoint != null) {
       addEndpointMarker(
         LatLng(widget.sourcePoint!.lat, widget.sourcePoint!.lon),
         AppTheme.gold,
         'O',
       );
+    } else if (activeRoute != null) {
+      final srcC = widget.preview.coords[activeRoute.source.toString()];
+      if (srcC != null) {
+        addEndpointMarker(LatLng(srcC[1], srcC[0]), AppTheme.gold, 'O');
+      }
     }
+
     if (widget.targetPoint != null) {
       addEndpointMarker(
         LatLng(widget.targetPoint!.lat, widget.targetPoint!.lon),
         AppTheme.maroon,
         'D',
       );
+    } else if (activeRoute != null) {
+      final tgtC = widget.preview.coords[activeRoute.target.toString()];
+      if (tgtC != null) {
+        addEndpointMarker(LatLng(tgtC[1], tgtC[0]), AppTheme.maroon, 'D');
+      }
     }
 
     // Etiquetas de nombres/pesos sobre la ruta si están activadas
-    if (widget.showNames && widget.showNodes && widget.route != null) {
-      final path = widget.route!.result.path;
+    if (widget.showNames && widget.showNodes && activeRoute != null) {
+      final path = activeRoute.result.path;
       final step = math.max(1, (path.length / 8).ceil());
       for (var i = 0; i < path.length; i++) {
         if (i != 0 && i != path.length - 1 && i % step != 0) continue;
@@ -253,8 +278,8 @@ class _CuscoMapViewState extends State<CuscoMapView> {
       }
     }
 
-    if (widget.showWeights && widget.route != null) {
-      final edges = widget.route!.result.edges;
+    if (widget.showWeights && activeRoute != null) {
+      final edges = activeRoute.result.edges;
       final step = math.max(1, (edges.length / 8).ceil());
       for (var i = 0; i < edges.length; i++) {
         if (i != edges.length - 1 && i % step != 0) continue;
@@ -288,9 +313,138 @@ class _CuscoMapViewState extends State<CuscoMapView> {
       }
     }
 
-    final mapHeight = widget.isFullscreen
-        ? double.infinity
-        : (MediaQuery.sizeOf(context).width >= 840 ? 440.0 : 350.0);
+    final mapHeight = MediaQuery.sizeOf(context).width >= 840 ? 440.0 : 350.0;
+    final mapContainer = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppTheme.paper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _cuscoCenter,
+              initialZoom: _currentZoom,
+              minZoom: 10,
+              maxZoom: 18.5,
+              backgroundColor: AppTheme.paper,
+              onPositionChanged: (pos, _) {
+                _currentCenter = pos.center;
+                _currentZoom = pos.zoom;
+              },
+              onTap: (_, latLng) {
+                if (widget.lockSelection) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      duration: Duration(seconds: 2),
+                      content: Text(
+                        'Selección bloqueada: puedes mover y hacer zoom sin cambiar origen/destino.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                widget.onPickPoint(
+                  PointCoord(lat: latLng.latitude, lon: latLng.longitude),
+                );
+              },
+            ),
+            children: [
+              if (_basemap == 'calles')
+                TileLayer(
+                  key: ValueKey('osm-tiles-$_tileRetryKey'),
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.unsaac.rutas_cusco_mobile',
+                  errorTileCallback: (_, _, _) {
+                    if (!_tileError && mounted) {
+                      setState(() => _tileError = true);
+                    }
+                  },
+                ),
+              if (networkPolylines.isNotEmpty)
+                PolylineLayer(polylines: networkPolylines),
+              if (routePoints.length > 1)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: routePoints,
+                      color: AppTheme.maroon,
+                      strokeWidth: 5.2,
+                    ),
+                  ],
+                ),
+              if (nodeCircles.isNotEmpty) CircleLayer(circles: nodeCircles),
+              if (markers.isNotEmpty) MarkerLayer(markers: markers),
+            ],
+          ),
+          // Selector flotante Origen / Destino / Bloqueado arriba a la izquierda
+          Positioned(
+            top: 10,
+            left: 10,
+            child: _MapModePill(
+              lockSelection: widget.lockSelection,
+              pickMode: widget.pickMode,
+              onSelectSource: () {
+                if (widget.lockSelection) widget.onToggleLock();
+                widget.onPickModeChanged('source');
+              },
+              onSelectTarget: () {
+                if (widget.lockSelection) widget.onToggleLock();
+                widget.onPickModeChanged('target');
+              },
+              onToggleLock: widget.onToggleLock,
+            ),
+          ),
+          // Controles flotantes de zoom, bloqueo y ajuste arriba a la derecha
+          Positioned(
+            top: 10,
+            right: 10,
+            child: _MapToolColumn(
+              lockSelection: widget.lockSelection,
+              hasRoute: routePoints.isNotEmpty,
+              isFullscreen: widget.isFullscreen,
+              onZoomIn: () => _zoomBy(0.9),
+              onZoomOut: () => _zoomBy(-0.9),
+              onToggleLock: widget.onToggleLock,
+              onFitNetwork: () => _fitPoints(_networkPoints()),
+              onFitRoute: routePoints.isEmpty
+                  ? null
+                  : () => _fitPoints(routePoints),
+              onExpand: widget.isFullscreen ? null : _openFullscreen,
+            ),
+          ),
+          if (_basemap == 'calles')
+            Positioned(
+              bottom: 6,
+              right: 6,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceWhite.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: AppTheme.border.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: const Text(
+                    '© OpenStreetMap contributors',
+                    style: TextStyle(fontSize: 10.5, color: AppTheme.ink),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,7 +467,13 @@ class _CuscoMapViewState extends State<CuscoMapView> {
               label: const Text('Calles OSM'),
               selected: _basemap == 'calles',
               selectedColor: AppTheme.maroonSoft,
-              onSelected: (_) => setState(() => _basemap = 'calles'),
+              onSelected: (_) => setState(() {
+                _basemap = 'calles';
+                if (_tileError) {
+                  _tileError = false;
+                  _tileRetryKey += 1;
+                }
+              }),
             ),
           ],
         ),
@@ -321,12 +481,25 @@ class _CuscoMapViewState extends State<CuscoMapView> {
         if (_tileError && _basemap == 'calles')
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              'No se pudieron descargar algunas teselas OSM. Puedes seguir usando «Plano sin conexión».',
-              style: Theme.of(context).textTheme.bodySmall,
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'No se pudieron descargar algunas teselas OSM. Puedes seguir usando «Plano sin conexión».',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _tileError = false;
+                    _tileRetryKey += 1;
+                  }),
+                  child: const Text('Reintentar'),
+                ),
+              ],
             ),
           ),
-        if (widget.route?.geometryQuality == 'node_chords_only')
+        if (activeRoute?.geometryQuality == 'node_chords_only')
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
@@ -334,143 +507,10 @@ class _CuscoMapViewState extends State<CuscoMapView> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-        SizedBox(
-          height: widget.isFullscreen ? MediaQuery.sizeOf(context).height * 0.72 : mapHeight,
-          width: double.infinity,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppTheme.paper,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                FlutterMap(
-                  mapController: _mapController,
-                  options: MapOptions(
-                    initialCenter: _cuscoCenter,
-                    initialZoom: _currentZoom,
-                    minZoom: 10,
-                    maxZoom: 18.5,
-                    backgroundColor: AppTheme.paper,
-                    onPositionChanged: (pos, _) {
-                      _currentCenter = pos.center;
-                      _currentZoom = pos.zoom;
-                    },
-                    onTap: (_, latLng) {
-                      if (widget.lockSelection) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            duration: Duration(seconds: 2),
-                            content: Text(
-                              'Selección bloqueada: puedes mover y hacer zoom sin cambiar origen/destino.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      widget.onPickPoint(
-                        PointCoord(lat: latLng.latitude, lon: latLng.longitude),
-                      );
-                    },
-                  ),
-                  children: [
-                    if (_basemap == 'calles')
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.unsaac.rutas_cusco_mobile',
-                        errorTileCallback: (_, _, _) {
-                          if (!_tileError && mounted) {
-                            setState(() => _tileError = true);
-                          }
-                        },
-                      ),
-                    if (networkPolylines.isNotEmpty)
-                      PolylineLayer(polylines: networkPolylines),
-                    if (routePoints.length > 1)
-                      PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: routePoints,
-                            color: AppTheme.maroon,
-                            strokeWidth: 5.2,
-                          ),
-                        ],
-                      ),
-                    if (nodeCircles.isNotEmpty)
-                      CircleLayer(circles: nodeCircles),
-                    if (markers.isNotEmpty) MarkerLayer(markers: markers),
-                  ],
-                ),
-                // Selector flotante Origen / Destino / Bloqueado arriba a la izquierda
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: _MapModePill(
-                    lockSelection: widget.lockSelection,
-                    pickMode: widget.pickMode,
-                    onSelectSource: () {
-                      if (widget.lockSelection) widget.onToggleLock();
-                      widget.onPickModeChanged('source');
-                    },
-                    onSelectTarget: () {
-                      if (widget.lockSelection) widget.onToggleLock();
-                      widget.onPickModeChanged('target');
-                    },
-                    onToggleLock: widget.onToggleLock,
-                  ),
-                ),
-                // Controles flotantes de zoom, bloqueo y ajuste arriba a la derecha
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: _MapToolColumn(
-                    lockSelection: widget.lockSelection,
-                    hasRoute: routePoints.isNotEmpty,
-                    isFullscreen: widget.isFullscreen,
-                    onZoomIn: () => _zoomBy(0.9),
-                    onZoomOut: () => _zoomBy(-0.9),
-                    onToggleLock: widget.onToggleLock,
-                    onFitNetwork: () => _fitPoints(_networkPoints()),
-                    onFitRoute: routePoints.isEmpty
-                        ? null
-                        : () => _fitPoints(routePoints),
-                    onExpand: widget.isFullscreen ? null : _openFullscreen,
-                  ),
-                ),
-                if (_basemap == 'calles')
-                  Positioned(
-                    bottom: 6,
-                    right: 6,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceWhite.withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: AppTheme.border.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        child: const Text(
-                          '© OpenStreetMap contributors',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: AppTheme.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        if (widget.isFullscreen)
+          Expanded(child: mapContainer)
+        else
+          SizedBox(height: mapHeight, width: double.infinity, child: mapContainer),
       ],
     );
   }

@@ -31,6 +31,18 @@ class AboutAppSection extends StatelessWidget {
                 width: 56,
                 height: 56,
                 fit: BoxFit.cover,
+                semanticLabel: 'Icono de ${AppConfig.appTitle}',
+                errorBuilder: (context, error, stackTrace) => Container(
+                  width: 56,
+                  height: 56,
+                  color: const Color(0xFF6B1D2E),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.alt_route,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 14),
@@ -44,7 +56,7 @@ class AboutAppSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'Edición v1.2.0 · Cusco',
+                    'Edición ${AppConfig.appEdition} · Cusco',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF8A6418),

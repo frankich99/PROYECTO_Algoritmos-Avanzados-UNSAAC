@@ -69,10 +69,10 @@ def test_generate_run_and_verify_roundtrip(tmp_path, capsys):
     assert cli(["run", "-i", str(inst), "-q", "fibonacci", "-o", str(res)]) == 0
     assert cli(["verify", "-i", str(inst), "-r", str(res)]) == 0
     # Manipular el resultado: el verificador debe rechazarlo
-    data = json.loads(res.read_text())
+    data = json.loads(res.read_text(encoding="utf-8"))
     key = next(k for k, v in data["distances"].items() if v)
     data["distances"][key] = data["distances"][key] * 0.5
-    res.write_text(json.dumps(data))
+    res.write_text(json.dumps(data), encoding="utf-8")
     assert cli(["verify", "-i", str(inst), "-r", str(res)]) == 1
 
 
@@ -85,7 +85,7 @@ def test_generate_grid_types(tmp_path):
 def test_compare_output_report(tmp_path, capsys):
     out = tmp_path / "rep.json"
     assert cli(["compare", "--metric", "distance", "-o", str(out)]) == 0
-    rep = json.loads(out.read_text())
+    rep = json.loads(out.read_text(encoding="utf-8"))
     assert rep["comparison"]["distances_equal"] and set(rep["results"]) >= {"binary_heap", "bellman_ford"}
 
 
@@ -179,3 +179,47 @@ def test_verify_checks_all_methods_in_compare_output(tmp_path, capsys):
     assert cli(["verify", "--metric", "distance", "-r", str(report)]) == 1
     out_fail = capsys.readouterr().out
     assert f"[FALLÓ] {second_method}" in out_fail
+
+
+def test_cli_edge_cases_and_src_main_exit_code(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+    import src.cli as cli_mod
+    from src.io.graph_io import GraphInstance
+    from src.visualization.generate_figures import _dot_escape, _dot_id, generate_osm_route_plot
+
+    # src/main.py debe propagar código de salida con sys.exit(main())
+    src_main_text = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    assert "sys.exit(main())" in src_main_text
+
+    # cmd_demo debe propagar el código de retorno del pipeline
+    import main as root_main
+    monkeypatch.setattr(root_main, "run_demo_pipeline", lambda: 7)
+    assert cli_mod.cmd_demo(None) == 7
+
+    # --inline "" no debe caer al grafo del Cusco
+    assert cli(["run", "--inline", ""]) == 2
+    assert "[ERROR]" in capsys.readouterr().err
+
+    # verify rechaza source null
+    res_null = tmp_path / "null_source.json"
+    res_null.write_text(json.dumps({"source": None, "distances": {"A": 0.0}}), encoding="utf-8")
+    assert cli(["verify", "--inline", "node A", "-r", str(res_null)]) == 2
+
+    # cmd_menu maneja EOFError y NegativeCycleError
+    assert cmd_menu(None, input_fn=lambda _p: (_ for _ in ()).throw(EOFError())) == 0
+    menu_inputs = iter(["4", "A B -2; B A -2", "6", "A", "bellman_ford", "n", "0"])
+    assert cmd_menu(None, input_fn=lambda _p: next(menu_inputs)) == 0
+    assert "[ERROR]" in capsys.readouterr().out
+
+    # DOT escaping conserva identificadores simples y escapa los especiales
+    assert _dot_id("A") == "A"
+    assert _dot_id("A->B;\"x") == '"A->B;\\"x"'
+    assert _dot_escape("a\\b\"c\nd") == 'a\\\\b\\"c\\nd'
+
+    # generate_osm_route_plot no falla con camino vacío
+    import matplotlib
+    matplotlib.use("Agg")
+    inst = GraphInstance(nodes=["A"], adj={"A": []}, coords={"A": (-71.97, -13.52)})
+    out_png = tmp_path / "empty_route.png"
+    generate_osm_route_plot(inst, [], [str(out_png)])
+    assert out_png.exists()

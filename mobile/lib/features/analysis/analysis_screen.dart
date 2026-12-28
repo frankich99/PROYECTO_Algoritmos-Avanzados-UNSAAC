@@ -336,6 +336,23 @@ class _CanonicalBenchmarksTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        if (repo.benchmarkFromOfflineBundle &&
+            repo.benchmarkFallbackNotice != null &&
+            repo.benchmarkFallbackNotice!.trim().isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppTheme.warnBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              repo.benchmarkFallbackNotice!,
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.ink),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (repo.loadingBenchmark)
           const LoadingStateView(title: 'Cargando mediciones canónicas…')
         else if (repo.benchmarkError != null)
@@ -464,6 +481,9 @@ class _MemoryProfileCard extends StatelessWidget {
 
     final fibSummary = summary['fibonacci_heap'] as Map<String, dynamic>?;
     final binSummary = summary['binary_heap'] as Map<String, dynamic>?;
+    final binBpn = binSummary?['median_structure_bytes_per_node'];
+    final fibBpn = fibSummary?['median_structure_bytes_per_node'];
+    final fibRatio = fibSummary?['median_structure_ratio_vs_binary'];
 
     return Card(
       child: Padding(
@@ -477,8 +497,8 @@ class _MemoryProfileCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              binSummary != null && fibSummary != null
-                  ? 'Mediana por vértice en cola: Binary ${binSummary['median_structure_bytes_per_node']} B/v vs Fibonacci ${fibSummary['median_structure_bytes_per_node']} B/v (${fibSummary['median_structure_ratio_vs_binary']}×).'
+              binBpn != null && fibBpn != null && fibRatio != null
+                  ? 'Mediana por vértice en cola: Binary $binBpn B/v vs Fibonacci $fibBpn B/v ($fibRatio×).'
                   : 'Memoria pico medida con tracemalloc en Python.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -788,6 +808,7 @@ class _ExperimentsTabState extends State<_ExperimentsTab> {
                             child: const Text('Ver'),
                           ),
                           IconButton(
+                            tooltip: 'Eliminar experimento',
                             icon: const Icon(Icons.delete_outline, size: 18),
                             onPressed: () =>
                                 analysisRepo.deleteSavedExperiment(item.id),

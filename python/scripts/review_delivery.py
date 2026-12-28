@@ -2,11 +2,13 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
-import json
 import hashlib
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +22,32 @@ REPO = "https://github.com/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC"
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, encoding="utf-8").strip()
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
 
 
 def python_summary(path):
@@ -122,12 +150,14 @@ def main():
         sha, date, author, subject = line.split("\x1f", 3)
         author = branch_map.get(author, author)
         commits.append({"hash": sha, "date": date, "author": author, "subject": subject})
-    branch = git("branch", "--show-current")
+    head = git("rev-parse", "HEAD")
+    branch = git("branch", "--show-current") or "detached"
     remote_head = remote_date = None
     if args.github_check:
         import requests
         from urllib.parse import quote
-        response = requests.get(f"https://api.github.com/repos/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commits/{quote(branch, safe='')}", timeout=20)
+        target_ref = branch if branch != "detached" else head
+        response = requests.get(f"https://api.github.com/repos/frankich99/PROYECTO_Algoritmos-Avanzados-UNSAAC/commits/{quote(target_ref, safe='')}", timeout=20)
         response.raise_for_status()
         remote_head = response.json()["sha"]
         remote_date = datetime.now(timezone.utc).isoformat()
@@ -136,7 +166,7 @@ def main():
         tests_block["mobile"] = mobile_tests
     report = {
         "schema_version": 1, "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "git": {"head": git("rev-parse", "HEAD"), "branch": branch, "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "git": {"head": head, "branch": branch, "dirty": bool(git("status", "--porcelain")),
                 "github_head": remote_head, "github_checked_at": remote_date},
         "tests": tests_block,
         "pilot": {"generated_at_utc": pilot["generated_at_utc"], "protocol": pilot["protocol"], "environment": pilot["environment"],
@@ -160,19 +190,24 @@ def main():
                  "- Registro generado automáticamente desde el historial Git y los reportes de pruebas de Python, Web y Flutter (cuando se adjunta).",
                  "- Mantiene separados los conteos de pruebas, el piloto de revisión, el banco histórico, el perfil de memoria con `tracemalloc` y el informe compilado en PDF."]
     bitacora_text = "\n".join(bitacora) + "\n"
-    (ROOT / "docs/BITACORA_GITHUB.md").write_text(bitacora_text, encoding="utf-8")
+    _atomic_write_text(ROOT / "docs/BITACORA_GITHUB.md", bitacora_text)
     segunda_entrega_text = (ROOT / "docs/SEGUNDA_ENTREGA.md").read_text(encoding="utf-8")
-    for folder in (ROOT / "python/data/processed", ROOT / "web/public/data", ROOT / "data", ROOT / "web/dist/data"):
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "delivery_evidence.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        (folder / "delivery_pilot.json").write_text(json.dumps(pilot, ensure_ascii=False, indent=2), encoding="utf-8")
-    for folder in (ROOT / "web/public/data", ROOT / "data", ROOT / "web/dist/data"):
-        (folder / "bitacora_github.md").write_text(bitacora_text, encoding="utf-8")
-        (folder / "segunda_entrega.md").write_text(segunda_entrega_text, encoding="utf-8")
+    report_json = json.dumps(report, ensure_ascii=False, indent=2)
+    pilot_json = json.dumps(pilot, ensure_ascii=False, indent=2)
+    json_folders = [ROOT / "python/data/processed", ROOT / "web/public/data", ROOT / "data"]
+    md_folders = [ROOT / "web/public/data", ROOT / "data"]
+    if (ROOT / "web/dist").is_dir():
+        json_folders.append(ROOT / "web/dist/data")
+        md_folders.append(ROOT / "web/dist/data")
+    for folder in json_folders:
+        _atomic_write_text(folder / "delivery_evidence.json", report_json)
+        _atomic_write_text(folder / "delivery_pilot.json", pilot_json)
+    for folder in md_folders:
+        _atomic_write_text(folder / "bitacora_github.md", bitacora_text)
+        _atomic_write_text(folder / "segunda_entrega.md", segunda_entrega_text)
     mobile_docs = ROOT / "mobile/assets/docs"
-    mobile_docs.mkdir(parents=True, exist_ok=True)
-    (mobile_docs / "delivery_evidence.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    (mobile_docs / "segunda_entrega.md").write_text(segunda_entrega_text, encoding="utf-8")
+    _atomic_write_text(mobile_docs / "delivery_evidence.json", report_json)
+    _atomic_write_text(mobile_docs / "segunda_entrega.md", segunda_entrega_text)
     mobile_msg = f", {mobile_tests['passed']} móvil" if mobile_tests is not None else ""
     print(f"Evidencia guardada: {python_tests['passed']} Python, {web_tests['passed']} web{mobile_msg}; {sum(row['sample_count'] for row in rows)} tiempos piloto; {len(commits)} commits.")
 

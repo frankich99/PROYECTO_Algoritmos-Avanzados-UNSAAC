@@ -214,7 +214,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryBenchmarkResponse"
+                }
               }
             }
           }
@@ -1192,6 +1194,20 @@
           "display_limited": {
             "type": "boolean",
             "title": "Display Limited"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
           }
         },
         "type": "object",
@@ -1208,6 +1224,290 @@
           "display_limited"
         ],
         "title": "InstanceValidateResponse"
+      },
+      "MemoryBenchmarkResponse": {
+        "properties": {
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "protocol": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Protocol"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "profiles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MemorySeriesModel"
+            },
+            "propertyNames": {
+              "enum": [
+                "sparse",
+                "dense"
+              ]
+            },
+            "type": "object",
+            "title": "Profiles"
+          },
+          "osm_center": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryOsmCenterModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MemorySummaryItemModel"
+            },
+            "propertyNames": {
+              "enum": [
+                "binary_heap",
+                "4ary_heap",
+                "fibonacci_heap"
+              ]
+            },
+            "type": "object",
+            "title": "Summary"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "protocol",
+          "profiles",
+          "summary"
+        ],
+        "title": "MemoryBenchmarkResponse"
+      },
+      "MemoryOsmCenterModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          },
+          "edges": {
+            "type": "integer",
+            "title": "Edges"
+          },
+          "queues": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MemoryQueueMetricsModel"
+            },
+            "propertyNames": {
+              "enum": [
+                "binary_heap",
+                "4ary_heap",
+                "fibonacci_heap"
+              ]
+            },
+            "type": "object",
+            "title": "Queues"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "nodes",
+          "edges",
+          "queues"
+        ],
+        "title": "MemoryOsmCenterModel"
+      },
+      "MemoryQueueMetricsModel": {
+        "properties": {
+          "solver_peak_kib_median": {
+            "type": "number",
+            "title": "Solver Peak Kib Median"
+          },
+          "solver_bytes_per_node": {
+            "type": "number",
+            "title": "Solver Bytes Per Node"
+          },
+          "solver_ratio_vs_binary": {
+            "type": "number",
+            "title": "Solver Ratio Vs Binary"
+          },
+          "structure_peak_kib_median": {
+            "type": "number",
+            "title": "Structure Peak Kib Median"
+          },
+          "structure_bytes_per_node": {
+            "type": "number",
+            "title": "Structure Bytes Per Node"
+          },
+          "structure_ratio_vs_binary": {
+            "type": "number",
+            "title": "Structure Ratio Vs Binary"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "solver_peak_kib_median",
+          "solver_bytes_per_node",
+          "solver_ratio_vs_binary",
+          "structure_peak_kib_median",
+          "structure_bytes_per_node",
+          "structure_ratio_vs_binary"
+        ],
+        "title": "MemoryQueueMetricsModel"
+      },
+      "MemoryRowModel": {
+        "properties": {
+          "solver_peak_kib_median": {
+            "type": "number",
+            "title": "Solver Peak Kib Median"
+          },
+          "solver_bytes_per_node": {
+            "type": "number",
+            "title": "Solver Bytes Per Node"
+          },
+          "solver_ratio_vs_binary": {
+            "type": "number",
+            "title": "Solver Ratio Vs Binary"
+          },
+          "structure_peak_kib_median": {
+            "type": "number",
+            "title": "Structure Peak Kib Median"
+          },
+          "structure_bytes_per_node": {
+            "type": "number",
+            "title": "Structure Bytes Per Node"
+          },
+          "structure_ratio_vs_binary": {
+            "type": "number",
+            "title": "Structure Ratio Vs Binary"
+          },
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          },
+          "edges": {
+            "type": "number",
+            "title": "Edges"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "solver_peak_kib_median",
+          "solver_bytes_per_node",
+          "solver_ratio_vs_binary",
+          "structure_peak_kib_median",
+          "structure_bytes_per_node",
+          "structure_ratio_vs_binary",
+          "nodes",
+          "edges"
+        ],
+        "title": "MemoryRowModel"
+      },
+      "MemorySeriesModel": {
+        "properties": {
+          "scales": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scales"
+          },
+          "data": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MemoryRowModel"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "binary_heap",
+                "4ary_heap",
+                "fibonacci_heap"
+              ]
+            },
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "scales",
+          "data"
+        ],
+        "title": "MemorySeriesModel"
+      },
+      "MemorySummaryItemModel": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "median_structure_bytes_per_node": {
+            "type": "number",
+            "title": "Median Structure Bytes Per Node"
+          },
+          "median_structure_ratio_vs_binary": {
+            "type": "number",
+            "title": "Median Structure Ratio Vs Binary"
+          },
+          "median_solver_ratio_vs_binary": {
+            "type": "number",
+            "title": "Median Solver Ratio Vs Binary"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "label",
+          "median_structure_bytes_per_node",
+          "median_structure_ratio_vs_binary",
+          "median_solver_ratio_vs_binary"
+        ],
+        "title": "MemorySummaryItemModel"
       },
       "PilotResponse": {
         "properties": {

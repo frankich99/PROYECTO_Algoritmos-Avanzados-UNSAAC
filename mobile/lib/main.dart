@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,35 +18,51 @@ import 'data/repositories/route_repository.dart';
 import 'data/repositories/server_repository.dart';
 import 'data/repositories/settings_repository.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settingsRepository = SettingsRepository();
-  final apiClient = ApiClient(baseUrl: AppConfig.configuredBaseUrl);
+  final savedBaseUrl = await settingsRepository.loadBaseUrl();
+  final apiClient = ApiClient(baseUrl: savedBaseUrl);
   final database = AppDatabase();
   final serverRepository = ServerRepository(
     apiClient: apiClient,
     settingsRepository: settingsRepository,
-  )..initialize();
+  );
   final instanceRepository = InstanceRepository(
     apiClient: apiClient,
     database: database,
-  )..initialize();
+  );
   final routeRepository = RouteRepository(
     apiClient: apiClient,
     database: database,
-  )..initialize();
+  );
   final conditionsRepository = ConditionsRepository(
     apiClient: apiClient,
     settingsRepository: settingsRepository,
-  )..initialize();
+  );
   final analysisRepository = AnalysisRepository(
     apiClient: apiClient,
     database: database,
-  )..initialize();
-  final docsRepository = DocsRepository()..initialize();
+  );
+  final docsRepository = DocsRepository();
+
+  serverRepository.onServerChanged = () {
+    instanceRepository.clearServerPreview();
+    conditionsRepository.clearLiveConditions();
+    unawaited(analysisRepository.loadBenchmarks());
+  };
+
+  unawaited(serverRepository.initialize());
+  unawaited(instanceRepository.initialize());
+  unawaited(routeRepository.initialize());
+  unawaited(conditionsRepository.initialize());
+  unawaited(analysisRepository.initialize());
+  unawaited(docsRepository.initialize());
 
   runApp(
     RutasCuscoApp(
+      apiClient: apiClient,
+      database: database,
       serverRepository: serverRepository,
       settingsRepository: settingsRepository,
       instanceRepository: instanceRepository,
@@ -61,6 +79,9 @@ void main() {
 class RutasCuscoApp extends StatefulWidget {
   const RutasCuscoApp({
     super.key,
+    this.apiClient,
+    this.database,
+    this.builder,
     required this.serverRepository,
     required this.settingsRepository,
     required this.instanceRepository,
@@ -72,6 +93,9 @@ class RutasCuscoApp extends StatefulWidget {
     required this.locationService,
   });
 
+  final ApiClient? apiClient;
+  final AppDatabase? database;
+  final TransitionBuilder? builder;
   final ServerRepository serverRepository;
   final SettingsRepository settingsRepository;
   final InstanceRepository instanceRepository;
@@ -88,6 +112,14 @@ class RutasCuscoApp extends StatefulWidget {
 
 class _RutasCuscoAppState extends State<RutasCuscoApp> {
   late final _router = createAppRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    widget.apiClient?.dispose();
+    unawaited(widget.database?.close());
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +151,7 @@ class _RutasCuscoAppState extends State<RutasCuscoApp> {
         title: AppConfig.appTitle,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
+        builder: widget.builder,
         routerConfig: _router,
       ),
     );

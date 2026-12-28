@@ -61,9 +61,16 @@ class _ImportGenerateTabState extends State<ImportGenerateTab> {
   }
 
   Future<void> _parseAndLoad() async {
-    final raw = _textCtrl.text.trim();
+    final raw = _textCtrl.text.replaceFirst('\uFEFF', '').trim();
     if (raw.isEmpty) {
       setState(() => _importError = 'Pega un JSON o lista de aristas.');
+      return;
+    }
+    if (raw.startsWith('[')) {
+      setState(
+        () => _importError =
+            "El JSON debe ser un objeto con las claves 'nodes' y 'edges', no una lista.",
+      );
       return;
     }
     try {
@@ -79,8 +86,10 @@ class _ImportGenerateTabState extends State<ImportGenerateTab> {
       setState(() => _importError = null);
       await widget.onImportParsed(graph, raw.startsWith('{') ? 'json' : 'text');
     } on FormatException catch (err) {
+      if (!mounted) return;
       setState(() => _importError = err.message);
     } catch (err) {
+      if (!mounted) return;
       setState(() => _importError = err.toString());
     }
   }
@@ -88,10 +97,11 @@ class _ImportGenerateTabState extends State<ImportGenerateTab> {
   Future<void> _pickDeviceFile() async {
     try {
       final content = await widget.onPickFile();
-      if (content == null) return;
-      _textCtrl.text = content;
+      if (content == null || !mounted) return;
+      _textCtrl.text = content.replaceFirst('\uFEFF', '');
       await _parseAndLoad();
     } catch (err) {
+      if (!mounted) return;
       setState(() => _importError = err.toString());
     }
   }
@@ -282,7 +292,12 @@ class _ImportGenerateTabState extends State<ImportGenerateTab> {
                     IconButton.outlined(
                       tooltip: 'Semilla aleatoria',
                       onPressed: () {
-                        _seedCtrl.text = Random().nextInt(100000).toString();
+                        final span = limits.seedMax - limits.seedMin;
+                        final range =
+                            span <= 0 ? 1 : (span < 100000 ? span + 1 : 100000);
+                        _seedCtrl.text =
+                            (limits.seedMin + Random().nextInt(range))
+                                .toString();
                       },
                       icon: const Icon(Icons.casino_outlined),
                     ),

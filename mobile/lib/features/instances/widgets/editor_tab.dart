@@ -58,329 +58,62 @@ class _EditorTabState extends State<EditorTab> {
     final g = widget.graph;
     if (g == null) return;
     final existing = editIndex != null ? g.nodes[editIndex] : null;
-    final idCtrl = TextEditingController(text: existing?.idText ?? '');
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final xCtrl = TextEditingController(
-      text: existing?.x?.toString() ?? existing?.lon?.toString() ?? '',
-    );
-    final yCtrl = TextEditingController(
-      text: existing?.y?.toString() ?? existing?.lat?.toString() ?? '',
-    );
-    String? error;
-
     final saved = await showDialog<EditableNode>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Agregar vértice' : 'Editar vértice'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: idCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Identificador (ej. A o 1)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre descriptivo (opcional)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: xCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          signed: true,
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(labelText: 'X / Lon'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: yCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          signed: true,
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(labelText: 'Y / Lat'),
-                      ),
-                    ),
-                  ],
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    error!,
-                    style: const TextStyle(color: AppTheme.errorRed),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final rawId = idCtrl.text.trim();
-                if (rawId.isEmpty) {
-                  setDialogState(() => error = 'Ingresa un identificador.');
-                  return;
-                }
-                final duplicate = g.nodes.asMap().entries.any(
-                  (entry) =>
-                      entry.key != editIndex && entry.value.idText == rawId,
-                );
-                if (duplicate) {
-                  setDialogState(
-                    () => error = 'Ya existe un vértice con el ID «$rawId».',
-                  );
-                  return;
-                }
-                final xVal = xCtrl.text.trim().isEmpty
-                    ? null
-                    : double.tryParse(xCtrl.text.trim());
-                final yVal = yCtrl.text.trim().isEmpty
-                    ? null
-                    : double.tryParse(yCtrl.text.trim());
-                if ((xCtrl.text.trim().isNotEmpty && xVal == null) ||
-                    (yCtrl.text.trim().isNotEmpty && yVal == null)) {
-                  setDialogState(
-                    () => error = 'Las coordenadas deben ser numéricas.',
-                  );
-                  return;
-                }
-
-                final resolvedId = existing != null && existing.idText == rawId
-                    ? existing.id
-                    : g.resolveTypedId(rawId);
-                Navigator.pop(
-                  context,
-                  EditableNode(
-                    id: resolvedId,
-                    name: nameCtrl.text.trim().isEmpty
-                        ? null
-                        : nameCtrl.text.trim(),
-                    x: existing?.lon == null ? xVal : null,
-                    y: existing?.lat == null ? yVal : null,
-                    lon: existing?.lon != null ? xVal : null,
-                    lat: existing?.lat != null ? yVal : null,
-                  ),
-                );
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
+      builder: (context) => _NodeEditorDialog(
+        graph: g,
+        editIndex: editIndex,
+        existing: existing,
       ),
     );
 
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     final nextNodes = List<EditableNode>.from(g.nodes);
+    var nextEdges = g.edges;
+    Object? nextDefaultSource = g.defaultSource;
+
     if (editIndex == null) {
       nextNodes.add(saved);
     } else {
+      final oldIdStr = g.nodes[editIndex].idText;
       nextNodes[editIndex] = saved;
+      if (oldIdStr != saved.idText) {
+        nextEdges = g.edges.map((e) {
+          final originMatch = e.origin.toString() == oldIdStr;
+          final destMatch = e.destination.toString() == oldIdStr;
+          if (!originMatch && !destMatch) return e;
+          return e.copyWith(
+            origin: originMatch ? saved.id : e.origin,
+            destination: destMatch ? saved.id : e.destination,
+          );
+        }).toList();
+        if (g.defaultSource != null && g.defaultSource.toString() == oldIdStr) {
+          nextDefaultSource = saved.id;
+        }
+      }
     }
-    widget.onChanged(g.copyWith(nodes: nextNodes));
+    widget.onChanged(
+      g.copyWith(
+        nodes: nextNodes,
+        edges: nextEdges,
+        defaultSource: nextDefaultSource,
+      ),
+    );
   }
 
   Future<void> _showEdgeDialog({int? editIndex}) async {
     final g = widget.graph;
     if (g == null) return;
     final existing = editIndex != null ? g.edges[editIndex] : null;
-    final originCtrl = TextEditingController(
-      text:
-          existing?.origin.toString() ??
-          (g.nodes.isNotEmpty ? g.nodes.first.idText : ''),
-    );
-    final destCtrl = TextEditingController(
-      text:
-          existing?.destination.toString() ??
-          (g.nodes.length > 1 ? g.nodes[1].idText : ''),
-    );
-    final weightCtrl = TextEditingController(
-      text: existing?.weight?.toString() ?? '1',
-    );
-    final lengthCtrl = TextEditingController(
-      text: existing?.lengthM?.toString() ?? '',
-    );
-    final gradientCtrl = TextEditingController(
-      text: existing?.gradientPct?.toString() ?? '0',
-    );
-    final streetCtrl = TextEditingController(text: existing?.streetName ?? '');
-    var streetType = existing?.streetType ?? 'calle_centro';
-    var roadMode = existing?.isRoadEdge ?? g.isRoadBased;
-    String? error;
-
     final saved = await showDialog<EditableEdge>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Agregar arista' : 'Editar arista'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: originCtrl,
-                  decoration: const InputDecoration(labelText: 'Origen'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: destCtrl,
-                  decoration: const InputDecoration(labelText: 'Destino'),
-                ),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Atributos viales (m / pendiente)'),
-                  value: roadMode,
-                  onChanged: (v) => setDialogState(() => roadMode = v),
-                ),
-                if (!roadMode)
-                  TextField(
-                    controller: weightCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      signed: true,
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Peso (>= 0)'),
-                  )
-                else ...[
-                  TextField(
-                    controller: lengthCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Longitud (m)',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  AppSelectField<String>(
-                    label: 'Tipo de vía',
-                    value: streetType,
-                    options: const [
-                      SelectOption(
-                        value: 'avenida',
-                        label: 'Avenida (35 km/h)',
-                        subtitle: 'Vía principal de mayor velocidad nominal',
-                      ),
-                      SelectOption(
-                        value: 'calle_centro',
-                        label: 'Calle centro (15 km/h)',
-                        subtitle: 'Calzada urbana intermedia',
-                      ),
-                      SelectOption(
-                        value: 'peatonal',
-                        label: 'Peatonal (8 km/h)',
-                        subtitle: 'Pasaje o vía restringida',
-                      ),
-                    ],
-                    onChanged: (v) => setDialogState(() => streetType = v),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: gradientCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      signed: true,
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Pendiente (%)',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: streetCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre de calle (opcional)',
-                    ),
-                  ),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    error!,
-                    style: const TextStyle(color: AppTheme.errorRed),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final uRaw = originCtrl.text.trim();
-                final vRaw = destCtrl.text.trim();
-                if (uRaw.isEmpty || vRaw.isEmpty) {
-                  setDialogState(
-                    () => error = 'Origen y destino son obligatorios.',
-                  );
-                  return;
-                }
-                final u = g.resolveTypedId(uRaw);
-                final v = g.resolveTypedId(vRaw);
-                if (roadMode) {
-                  final len = double.tryParse(lengthCtrl.text.trim());
-                  final grad = double.tryParse(gradientCtrl.text.trim()) ?? 0.0;
-                  if (len == null || !len.isFinite || len < 0) {
-                    setDialogState(
-                      () => error = 'Ingresa una longitud >= 0 en metros.',
-                    );
-                    return;
-                  }
-                  Navigator.pop(
-                    context,
-                    EditableEdge(
-                      origin: u,
-                      destination: v,
-                      lengthM: len,
-                      streetType: streetType,
-                      gradientPct: grad,
-                      streetName: streetCtrl.text.trim().isEmpty
-                          ? null
-                          : streetCtrl.text.trim(),
-                    ),
-                  );
-                } else {
-                  final w = double.tryParse(weightCtrl.text.trim());
-                  if (w == null || !w.isFinite || w < 0) {
-                    setDialogState(
-                      () => error = 'El peso debe ser un número finito >= 0.',
-                    );
-                    return;
-                  }
-                  Navigator.pop(
-                    context,
-                    EditableEdge(origin: u, destination: v, weight: w),
-                  );
-                }
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
+      builder: (context) => _EdgeEditorDialog(
+        graph: g,
+        existing: existing,
       ),
     );
 
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     final nextEdges = List<EditableEdge>.from(g.edges);
     if (editIndex == null) {
       nextEdges.add(saved);
@@ -527,11 +260,14 @@ class _EditorTabState extends State<EditorTab> {
                           ? '${g.nodes[i].idText} · ${g.nodes[i].name}'
                           : g.nodes[i].idText,
                     ),
-                    subtitle: g.nodes[i].x != null
-                        ? Text('(${g.nodes[i].x}, ${g.nodes[i].y})')
-                        : g.nodes[i].lat != null
-                        ? Text('lat ${g.nodes[i].lat}, lon ${g.nodes[i].lon}')
-                        : null,
+                    subtitle:
+                        (g.nodes[i].x != null && g.nodes[i].y != null)
+                            ? Text('(${g.nodes[i].x}, ${g.nodes[i].y})')
+                            : (g.nodes[i].lat != null && g.nodes[i].lon != null)
+                                ? Text(
+                                    'lat ${g.nodes[i].lat}, lon ${g.nodes[i].lon}',
+                                  )
+                                : null,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -555,7 +291,12 @@ class _EditorTabState extends State<EditorTab> {
                                 )
                                 .toList();
                             widget.onChanged(
-                              g.copyWith(nodes: nextNodes, edges: nextEdges),
+                              g.copyWith(
+                                nodes: nextNodes,
+                                edges: nextEdges,
+                                clearDefaultSource:
+                                    g.defaultSource?.toString() == removedId,
+                              ),
                             );
                           },
                         ),
@@ -635,6 +376,387 @@ class _EditorTabState extends State<EditorTab> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _NodeEditorDialog extends StatefulWidget {
+  const _NodeEditorDialog({
+    required this.graph,
+    this.editIndex,
+    this.existing,
+  });
+
+  final EditableGraph graph;
+  final int? editIndex;
+  final EditableNode? existing;
+
+  @override
+  State<_NodeEditorDialog> createState() => _NodeEditorDialogState();
+}
+
+class _NodeEditorDialogState extends State<_NodeEditorDialog> {
+  late final TextEditingController _idCtrl;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _xCtrl;
+  late final TextEditingController _yCtrl;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _idCtrl = TextEditingController(text: existing?.idText ?? '');
+    _nameCtrl = TextEditingController(text: existing?.name ?? '');
+    _xCtrl = TextEditingController(
+      text: existing?.x?.toString() ?? existing?.lon?.toString() ?? '',
+    );
+    _yCtrl = TextEditingController(
+      text: existing?.y?.toString() ?? existing?.lat?.toString() ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    _nameCtrl.dispose();
+    _xCtrl.dispose();
+    _yCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final g = widget.graph;
+    final existing = widget.existing;
+    final rawId = _idCtrl.text.trim();
+    if (rawId.isEmpty) {
+      setState(() => _error = 'Ingresa un identificador.');
+      return;
+    }
+    final duplicate = g.nodes.asMap().entries.any(
+      (entry) => entry.key != widget.editIndex && entry.value.idText == rawId,
+    );
+    if (duplicate) {
+      setState(() => _error = 'Ya existe un vértice con el ID «$rawId».');
+      return;
+    }
+    final xText = _xCtrl.text.trim();
+    final yText = _yCtrl.text.trim();
+    if (xText.isNotEmpty != yText.isNotEmpty) {
+      setState(
+        () => _error =
+            'Completa ambas coordenadas (X/Lon e Y/Lat) o deja ambas vacías.',
+      );
+      return;
+    }
+    final xVal = xText.isEmpty ? null : double.tryParse(xText);
+    final yVal = yText.isEmpty ? null : double.tryParse(yText);
+    if ((xText.isNotEmpty && (xVal == null || !xVal.isFinite)) ||
+        (yText.isNotEmpty && (yVal == null || !yVal.isFinite))) {
+      setState(() => _error = 'Las coordenadas deben ser numéricas finitas.');
+      return;
+    }
+
+    final resolvedId = existing != null && existing.idText == rawId
+        ? existing.id
+        : g.resolveTypedId(rawId);
+    final isGeo = existing?.lon != null || existing?.lat != null;
+    Navigator.pop(
+      context,
+      EditableNode(
+        id: resolvedId,
+        name: _nameCtrl.text.trim().isEmpty ? null : _nameCtrl.text.trim(),
+        x: isGeo ? null : xVal,
+        y: isGeo ? null : yVal,
+        lon: isGeo ? xVal : null,
+        lat: isGeo ? yVal : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.existing == null ? 'Agregar vértice' : 'Editar vértice',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _idCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Identificador (ej. A o 1)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Nombre descriptivo (opcional)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _xCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(labelText: 'X / Lon'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _yCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(labelText: 'Y / Lat'),
+                  ),
+                ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+class _EdgeEditorDialog extends StatefulWidget {
+  const _EdgeEditorDialog({
+    required this.graph,
+    this.existing,
+  });
+
+  final EditableGraph graph;
+  final EditableEdge? existing;
+
+  @override
+  State<_EdgeEditorDialog> createState() => _EdgeEditorDialogState();
+}
+
+class _EdgeEditorDialogState extends State<_EdgeEditorDialog> {
+  late final TextEditingController _originCtrl;
+  late final TextEditingController _destCtrl;
+  late final TextEditingController _weightCtrl;
+  late final TextEditingController _lengthCtrl;
+  late final TextEditingController _gradientCtrl;
+  late final TextEditingController _streetCtrl;
+  late String _streetType;
+  late bool _roadMode;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final g = widget.graph;
+    final existing = widget.existing;
+    _originCtrl = TextEditingController(
+      text: existing?.origin.toString() ??
+          (g.nodes.isNotEmpty ? g.nodes.first.idText : ''),
+    );
+    _destCtrl = TextEditingController(
+      text: existing?.destination.toString() ??
+          (g.nodes.length > 1 ? g.nodes[1].idText : ''),
+    );
+    _weightCtrl = TextEditingController(
+      text: existing?.weight?.toString() ?? '1',
+    );
+    _lengthCtrl = TextEditingController(
+      text: existing?.lengthM?.toString() ?? '',
+    );
+    _gradientCtrl = TextEditingController(
+      text: existing?.gradientPct?.toString() ?? '0',
+    );
+    _streetCtrl = TextEditingController(text: existing?.streetName ?? '');
+    _streetType = existing?.streetType ?? 'calle_centro';
+    _roadMode = existing?.isRoadEdge ?? g.isRoadBased;
+  }
+
+  @override
+  void dispose() {
+    _originCtrl.dispose();
+    _destCtrl.dispose();
+    _weightCtrl.dispose();
+    _lengthCtrl.dispose();
+    _gradientCtrl.dispose();
+    _streetCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final g = widget.graph;
+    final uRaw = _originCtrl.text.trim();
+    final vRaw = _destCtrl.text.trim();
+    if (uRaw.isEmpty || vRaw.isEmpty) {
+      setState(() => _error = 'Origen y destino son obligatorios.');
+      return;
+    }
+    final u = g.resolveTypedId(uRaw);
+    final v = g.resolveTypedId(vRaw);
+    if (_roadMode) {
+      final len = double.tryParse(_lengthCtrl.text.trim());
+      if (len == null || !len.isFinite || len < 0) {
+        setState(() => _error = 'Ingresa una longitud >= 0 en metros.');
+        return;
+      }
+      final gradText = _gradientCtrl.text.trim();
+      final double grad;
+      if (gradText.isEmpty) {
+        grad = 0.0;
+      } else {
+        final parsedGrad = double.tryParse(gradText);
+        if (parsedGrad == null || !parsedGrad.isFinite) {
+          setState(() => _error = 'La pendiente debe ser un número finito.');
+          return;
+        }
+        grad = parsedGrad;
+      }
+      Navigator.pop(
+        context,
+        EditableEdge(
+          origin: u,
+          destination: v,
+          lengthM: len,
+          streetType: _streetType,
+          gradientPct: grad,
+          streetName: _streetCtrl.text.trim().isEmpty
+              ? null
+              : _streetCtrl.text.trim(),
+        ),
+      );
+    } else {
+      final w = double.tryParse(_weightCtrl.text.trim());
+      if (w == null || !w.isFinite || w < 0) {
+        setState(() => _error = 'El peso debe ser un número finito >= 0.');
+        return;
+      }
+      Navigator.pop(
+        context,
+        EditableEdge(origin: u, destination: v, weight: w),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.existing == null ? 'Agregar arista' : 'Editar arista'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _originCtrl,
+              decoration: const InputDecoration(labelText: 'Origen'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _destCtrl,
+              decoration: const InputDecoration(labelText: 'Destino'),
+            ),
+            const SizedBox(height: 10),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Atributos viales (m / pendiente)'),
+              value: _roadMode,
+              onChanged: (v) => setState(() => _roadMode = v),
+            ),
+            if (!_roadMode)
+              TextField(
+                controller: _weightCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Peso (>= 0)'),
+              )
+            else ...[
+              TextField(
+                controller: _lengthCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Longitud (m)'),
+              ),
+              const SizedBox(height: 10),
+              AppSelectField<String>(
+                label: 'Tipo de vía',
+                value: _streetType,
+                options: const [
+                  SelectOption(
+                    value: 'avenida',
+                    label: 'Avenida (35 km/h)',
+                    subtitle: 'Vía principal de mayor velocidad nominal',
+                  ),
+                  SelectOption(
+                    value: 'calle_centro',
+                    label: 'Calle centro (15 km/h)',
+                    subtitle: 'Calzada urbana intermedia',
+                  ),
+                  SelectOption(
+                    value: 'calle_residencial',
+                    label: 'Calle residencial',
+                    subtitle: 'Vía barrial con menor sensibilidad al tráfico',
+                  ),
+                  SelectOption(
+                    value: 'peatonal',
+                    label: 'Peatonal (8 km/h)',
+                    subtitle: 'Pasaje o vía restringida',
+                  ),
+                ],
+                onChanged: (v) => setState(() => _streetType = v),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _gradientCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Pendiente (%)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _streetCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre de calle (opcional)',
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
       ],
     );
   }

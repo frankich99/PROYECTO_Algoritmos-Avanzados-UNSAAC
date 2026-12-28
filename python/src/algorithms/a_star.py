@@ -9,7 +9,7 @@ import time
 from typing import Any, Callable, Dict, Hashable, List, Optional, Tuple
 
 from src.datastructures.registry import create_queue, normalize_queue_name
-from src.io.graph_io import InvalidInstanceError, validate_graph
+from src.io.graph_io import InvalidInstanceError, _as_weight, validate_graph
 
 Coords = Dict[Hashable, Tuple[float, float]]
 Adjacency = Dict[Hashable, List[Tuple[Hashable, float]]]
@@ -23,17 +23,23 @@ def admissible_scale(nodes: List[Hashable], adj: Adjacency, coords: Coords) -> f
     """Calcula lambda=min(w(u,v)/||x_u-x_v||) para todas las aristas útiles.
 
     Entonces h(v)=lambda*||x_v-x_t|| es consistente por desigualdad
-    triangular. Cualquier falta de coordenadas desactiva la heurística.
+    triangular. Se reduce en 1 ULP hacia cero para proteger frente a redondeo.
+    Cualquier falta de coordenadas desactiva la heurística.
     """
     if any(node not in coords for node in nodes):
         return 0.0
     scale = math.inf
     for u in nodes:
-        for v, weight in adj.get(u, []):
+        for v, raw_weight in adj.get(u, []):
+            weight = _as_weight(raw_weight, f"Arista {u!r}->{v!r}")
+            if weight < 0:
+                raise InvalidInstanceError(f"Arista {u!r}->{v!r}: peso negativo ({weight}).")
             geometric = euclidean_distance(coords[u], coords[v])
             if geometric > 0:
-                scale = min(scale, float(weight) / geometric)
-    return 0.0 if math.isinf(scale) else scale
+                scale = min(scale, weight / geometric)
+    if math.isinf(scale) or scale <= 0.0:
+        return 0.0
+    return math.nextafter(scale, 0.0)
 
 
 def make_consistent_heuristic(
@@ -55,6 +61,40 @@ def make_consistent_heuristic(
     return heuristic, scale
 
 
+def _validated_heuristic_values(
+    nodes: List[Hashable],
+    adj: Adjacency,
+    target: Hashable,
+    heuristic: Callable[[Hashable], float],
+    eps: float = 1e-9,
+) -> Dict[Hashable, float]:
+    """Valida la heurística (no negativa, finita y consistente) y devuelve valores cacheados."""
+    values: Dict[Hashable, float] = {}
+    for node in nodes:
+        raw_value = heuristic(node)
+        if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+            raise InvalidInstanceError(f"Heurística inválida en {node!r}: {raw_value!r}.")
+        value = float(raw_value)
+        if not math.isfinite(value) or value < -eps:
+            raise InvalidInstanceError(f"Heurística inválida en {node!r}: {raw_value!r}.")
+        values[node] = max(0.0, value)
+    if abs(values[target]) > eps:
+        raise InvalidInstanceError("Una heurística consistente debe cumplir h(target)=0.")
+    for u in nodes:
+        for v, raw_weight in adj.get(u, []):
+            weight = _as_weight(raw_weight, f"Arista {u!r}->{v!r}")
+            if weight < 0:
+                raise InvalidInstanceError(f"Arista {u!r}->{v!r}: peso negativo ({weight}).")
+            rhs = weight + values[v]
+            tol = eps * max(1.0, values[u], rhs)
+            if values[u] > rhs + tol:
+                raise InvalidInstanceError(
+                    f"Heurística inconsistente en {u!r}->{v!r}: "
+                    f"h(u)={values[u]:.6g} > w+h(v)={rhs:.6g}."
+                )
+    return values
+
+
 def validate_heuristic_consistency(
     nodes: List[Hashable],
     adj: Adjacency,
@@ -63,21 +103,7 @@ def validate_heuristic_consistency(
     eps: float = 1e-9,
 ) -> None:
     """Rechaza heurísticas negativas, no finitas o inconsistentes."""
-    values: Dict[Hashable, float] = {}
-    for node in nodes:
-        value = float(heuristic(node))
-        if not math.isfinite(value) or value < -eps:
-            raise InvalidInstanceError(f"Heurística inválida en {node!r}: {value!r}.")
-        values[node] = max(0.0, value)
-    if abs(values[target]) > eps:
-        raise InvalidInstanceError("Una heurística consistente debe cumplir h(target)=0.")
-    for u in nodes:
-        for v, weight in adj.get(u, []):
-            if values[u] > float(weight) + values[v] + eps:
-                raise InvalidInstanceError(
-                    f"Heurística inconsistente en {u!r}->{v!r}: "
-                    f"h(u)={values[u]:.6g} > w+h(v)={float(weight) + values[v]:.6g}."
-                )
+    _validated_heuristic_values(nodes, adj, target, heuristic, eps=eps)
 
 
 def a_star_solver(
@@ -107,7 +133,7 @@ def a_star_solver(
     else:
         heuristic = lambda _node: 0.0
         heuristic_kind = "zero"
-    validate_heuristic_consistency(nodes, adj, target, heuristic)
+    h_values = _validated_heuristic_values(nodes, adj, target, heuristic)
 
     started_ns = time.perf_counter_ns()
     infinity = float("inf")
@@ -115,7 +141,7 @@ def a_star_solver(
     f_score: Dict[Hashable, float] = {node: infinity for node in nodes}
     predecessors: Dict[Hashable, Optional[Hashable]] = {node: None for node in nodes}
     g_score[source] = 0.0
-    f_score[source] = heuristic(source)
+    f_score[source] = h_values[source]
 
     queue = create_queue(queue_type)
     queue.insert(source, f_score[source])
@@ -140,11 +166,11 @@ def a_star_solver(
             stats["relax_attempts"] += 1
             if v in closed:
                 continue
-            candidate = g_score[u] + weight
+            candidate = g_score[u] + float(weight)
             if candidate < g_score[v]:
                 predecessors[v] = u
                 g_score[v] = candidate
-                f_score[v] = candidate + heuristic(v)
+                f_score[v] = candidate + h_values[v]
                 if v in queue:
                     queue.decrease_key(v, f_score[v])
                     stats["decrease_key_ops"] += 1

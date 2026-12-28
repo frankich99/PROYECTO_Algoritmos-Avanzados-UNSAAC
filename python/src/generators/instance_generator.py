@@ -9,6 +9,7 @@ Generación de instancias sintéticas reproducibles (semilla fija).
 - road_grid_network: cuadrícula con longitudes y pendientes, pesada con el
   modelo de impedancia andina (CuscoCostModel).
 """
+import math
 import random
 from typing import Dict, Hashable, List, Tuple
 
@@ -24,6 +25,12 @@ def _check_positive_int(value, name: str, minimum: int = 1) -> int:
     return value
 
 
+def _check_finite_number(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise InvalidInstanceError(f"'{name}' debe ser un número finito (se recibió {value!r}).")
+    return float(value)
+
+
 def generate_synthetic_road_network(num_nodes: int, avg_degree: float = 3.5,
                                     seed: int = 42) -> Tuple[List[str], Adj]:
     """
@@ -31,6 +38,7 @@ def generate_synthetic_road_network(num_nodes: int, avg_degree: float = 3.5,
     aristas locales (|i-j| <= 3) hasta llegar al grado promedio.
     """
     _check_positive_int(num_nodes, "num_nodes")
+    avg_degree = _check_finite_number(avg_degree, "avg_degree")
     if avg_degree <= 0:
         raise InvalidInstanceError("'avg_degree' debe ser positivo.")
     rng = random.Random(seed)
@@ -93,13 +101,27 @@ def random_directed_network(
         adj[u].append((v, round(rng.uniform(1.0, 1_000.0), 3)))
         existing.add((index, index + 1))
 
-    while len(existing) < target_edges:
-        u_index = rng.randrange(num_nodes)
-        v_index = rng.randrange(num_nodes)
-        if u_index == v_index or (u_index, v_index) in existing:
-            continue
-        existing.add((u_index, v_index))
-        adj[nodes[u_index]].append((nodes[v_index], round(rng.uniform(1.0, 1_000.0), 3)))
+    remaining = target_edges - len(existing)
+    if remaining > 0:
+        if target_edges > maximum // 2:
+            # En grafos casi completos evita el estancamiento por muestreo con rechazo.
+            candidates = [
+                (u_index, v_index)
+                for u_index in range(num_nodes)
+                for v_index in range(num_nodes)
+                if u_index != v_index and (u_index, v_index) not in existing
+            ]
+            for u_index, v_index in rng.sample(candidates, remaining):
+                existing.add((u_index, v_index))
+                adj[nodes[u_index]].append((nodes[v_index], round(rng.uniform(1.0, 1_000.0), 3)))
+        else:
+            while len(existing) < target_edges:
+                u_index = rng.randrange(num_nodes)
+                v_index = rng.randrange(num_nodes)
+                if u_index == v_index or (u_index, v_index) in existing:
+                    continue
+                existing.add((u_index, v_index))
+                adj[nodes[u_index]].append((nodes[v_index], round(rng.uniform(1.0, 1_000.0), 3)))
 
     for node in nodes:
         adj[node].sort(key=lambda item: (str(item[0]), item[1]))
@@ -114,6 +136,7 @@ def random_directed_network(
 
 def benchmark_network(num_nodes: int, profile: str, seed: int = 42) -> GraphInstance:
     """Perfiles canónicos: disperso O(V) y denso con 8% de aristas posibles."""
+    _check_positive_int(num_nodes, "num_nodes")
     if profile == "sparse":
         target = min(num_nodes * (num_nodes - 1), max(num_nodes - 1, 4 * num_nodes))
     elif profile == "dense":
@@ -129,6 +152,10 @@ def grid_network(rows: int, cols: int, weight_mode: str = "unit", seed: int = 7,
     _check_positive_int(cols, "cols")
     if weight_mode not in ("unit", "random"):
         raise InvalidInstanceError("weight_mode debe ser 'unit' o 'random'.")
+    low = _check_finite_number(low, "low")
+    high = _check_finite_number(high, "high")
+    if low < 0.0 or high < 0.0 or low > high:
+        raise InvalidInstanceError(f"Rango de pesos inválido: low={low!r}, high={high!r} (se requiere 0 <= low <= high).")
     rng = random.Random(seed)
     name = lambda r, c: f"{r}_{c}"
     nodes = [name(r, c) for r in range(rows) for c in range(cols)]
@@ -151,6 +178,8 @@ def road_grid_network(rows: int, cols: int, seed: int = 7, metric: str = "time")
     """Cuadrícula con calles de 80-220 m, pendientes de -8% a +12% y tipos de vía mixtos."""
     _check_positive_int(rows, "rows")
     _check_positive_int(cols, "cols")
+    if metric not in ("time", "distance"):
+        raise InvalidInstanceError(f"Métrica no soportada: {metric!r} (use 'time' o 'distance').")
     rng = random.Random(seed)
     types = ["calle_centro", "calle_centro", "calle_residencial", "avenida"]
     name = lambda r, c: f"{r}_{c}"

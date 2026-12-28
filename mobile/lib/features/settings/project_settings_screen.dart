@@ -44,6 +44,7 @@ class _ProjectSettingsScreenState extends State<ProjectSettingsScreen> {
     setState(() => _applying = true);
     try {
       await context.read<ServerRepository>().updateServerUrl(raw);
+      if (!mounted) return;
     } catch (_) {
       if (mounted) {
         setState(

@@ -178,10 +178,28 @@ class AppDatabase {
   final DatabaseFactory? factory;
   final String? customPath;
   Database? _db;
+  Future<Database>? _openFuture;
 
-  Future<Database> open() async {
-    if (_db != null && _db!.isOpen) return _db!;
+  Future<Database> open() {
+    final current = _db;
+    if (current != null && current.isOpen) return Future.value(current);
+    if (current != null && !current.isOpen) {
+      _db = null;
+      _openFuture = null;
+    }
+    return _openFuture ??= _openAndTrack();
+  }
 
+  Future<Database> _openAndTrack() async {
+    try {
+      return await _openInternal();
+    } catch (_) {
+      _openFuture = null;
+      rethrow;
+    }
+  }
+
+  Future<Database> _openInternal() async {
     final effectiveFactory = factory ?? databaseFactory;
     final String path;
     if (customPath != null) {
@@ -191,20 +209,18 @@ class AppDatabase {
       path = p.join(dbDir, defaultDbName);
     }
 
-    _db = await effectiveFactory.openDatabase(
+    final db = await effectiveFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: schemaVersion,
         onCreate: (db, version) async => _createSchema(db),
         onUpgrade: (db, oldVersion, newVersion) async {
           // Preparado para migraciones incrementales sin perder datos del usuario.
-          if (oldVersion < 1) {
-            await _createSchema(db);
-          }
         },
       ),
     );
-    return _db!;
+    _db = db;
+    return db;
   }
 
   Future<void> _createSchema(Database db) async {
@@ -324,9 +340,24 @@ class AppDatabase {
   }
 
   Future<void> close() async {
+    final pending = _openFuture;
+    _openFuture = null;
+    if (pending != null) {
+      try {
+        final opened = await pending;
+        if (opened.isOpen) {
+          await opened.close();
+        }
+      } catch (_) {
+        // Si falló la apertura no hay conexión que cerrar.
+      } finally {
+        _db = null;
+      }
+      return;
+    }
     if (_db != null && _db!.isOpen) {
       await _db!.close();
-      _db = null;
     }
+    _db = null;
   }
 }

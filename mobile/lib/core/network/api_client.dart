@@ -76,6 +76,8 @@ class ApiClient {
     void Function()? onSlowRequest,
   }) async {
     final uri = buildUri(path, queryParameters: queryParameters);
+    final failedOrigin =
+        uri.hasScheme && uri.hasAuthority ? uri.origin : uri.toString();
     final effectiveTimeout = timeout ?? _defaultTimeout;
     Timer? slowTimer;
     if (onSlowRequest != null) {
@@ -102,7 +104,8 @@ class ApiClient {
       }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        final decoded = _tryDecodeJson(response.body);
+        final bodyText = utf8.decode(response.bodyBytes);
+        final decoded = _tryDecodeJson(bodyText);
         if (decoded is Map<String, dynamic>) {
           return decoded;
         }
@@ -124,12 +127,12 @@ class ApiClient {
     } on SocketException {
       throw ApiException(
         kind: ApiErrorKind.offline,
-        message: _offlineHint(_baseUrl),
+        message: _offlineHint(failedOrigin),
       );
     } on http.ClientException catch (err) {
       throw ApiException(
         kind: ApiErrorKind.offline,
-        message: '${_offlineHint(_baseUrl)} (${err.message})',
+        message: '${_offlineHint(failedOrigin)} (${err.message})',
       );
     } on FormatException {
       throw const ApiException(
@@ -157,8 +160,17 @@ class ApiClient {
     }
   }
 
+  bool _looksLikeHtml(http.Response response, String bodyText) {
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
+    if (contentType.contains('text/html')) return true;
+    final trimmed = bodyText.trimLeft().toLowerCase();
+    return trimmed.startsWith('<!doctype html') || trimmed.startsWith('<html');
+  }
+
   ApiException _mapHttpError(http.Response response) {
-    final decoded = _tryDecodeJson(response.body);
+    final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
+    final isHtml = _looksLikeHtml(response, bodyText);
+    final decoded = _tryDecodeJson(bodyText);
     String? detailMessage;
     if (decoded is Map<String, dynamic> && decoded.containsKey('detail')) {
       final detail = decoded['detail'];
@@ -175,12 +187,25 @@ class ApiClient {
       }
     }
 
+    if (response.statusCode == 429) {
+      return ApiException(
+        kind: ApiErrorKind.server,
+        statusCode: 429,
+        message: detailMessage ??
+            (isHtml
+                ? 'El servidor o proxy limitó temporalmente las solicitudes (HTTP 429, respuesta HTML). Espera unos segundos y reintenta.'
+                : 'Demasiadas solicitudes al servidor (HTTP 429). Espera unos segundos y reintenta.'),
+      );
+    }
+
     if (response.statusCode >= 500) {
       return ApiException(
         kind: ApiErrorKind.server,
         statusCode: response.statusCode,
         message: detailMessage ??
-            'El servidor backend devolvió HTTP ${response.statusCode}. Si está despertando en Render, intenta de nuevo en unos segundos.',
+            (isHtml
+                ? 'El servidor o proxy intermedio devolvió una página de error (HTTP ${response.statusCode}). Si usa Render gratuito, intenta de nuevo en unos segundos.'
+                : 'El servidor backend devolvió HTTP ${response.statusCode}. Si está despertando en Render, intenta de nuevo en unos segundos.'),
       );
     }
 
@@ -188,7 +213,9 @@ class ApiClient {
       kind: ApiErrorKind.validation,
       statusCode: response.statusCode,
       message: detailMessage ??
-          'La solicitud fue rechazada (HTTP ${response.statusCode}).',
+          (isHtml
+              ? 'El servicio intermedio rechazó la solicitud con una respuesta HTML (HTTP ${response.statusCode}).'
+              : 'La solicitud fue rechazada (HTTP ${response.statusCode}).'),
     );
   }
 

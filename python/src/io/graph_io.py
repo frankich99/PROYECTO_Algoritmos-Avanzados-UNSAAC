@@ -19,7 +19,9 @@ Toda instancia pasa por validate_graph antes de ejecutar un algoritmo.
 from dataclasses import dataclass, field
 import json
 import math
+import os
 from pathlib import Path
+import tempfile
 from typing import Any, Dict, Hashable, Iterable, List, Optional, Tuple
 
 from src.utils.cost_model import CuscoCostModel, RoadSegment
@@ -29,6 +31,51 @@ Adjacency = Dict[Hashable, List[Tuple[Hashable, float]]]
 
 class InvalidInstanceError(ValueError):
     """Entrada inválida: el mensaje explica qué falló y dónde."""
+
+
+def _write_json_atomic(
+    path: str | Path,
+    payload: Any,
+    *,
+    indent: int = 2,
+    default: Any = None,
+    trailing_newline: bool = False,
+) -> Path:
+    """Escribe JSON estricto (sin NaN/Infinity) de forma atómica con archivo temporal + os.replace."""
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(
+        payload,
+        indent=indent,
+        ensure_ascii=False,
+        allow_nan=False,
+        default=default,
+    )
+    if trailing_newline:
+        serialized += "\n"
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=out.parent,
+            prefix=f".{out.name}.",
+            suffix=".tmp",
+            delete=False,
+            newline="\n",
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(serialized)
+            tmp.flush()
+        os.replace(tmp_path, out)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+    return out
 
 
 @dataclass
@@ -80,25 +127,52 @@ class GraphInstance:
         return item
 
     def save_json(self, path: str) -> Path:
-        out = Path(path)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
-        return out
+        return _write_json_atomic(path, self.to_dict(), indent=2)
 
 
 # ---------------------------------------------------------------------------
 # Validación
 # ---------------------------------------------------------------------------
-def _as_weight(raw: Any, where: str) -> float:
+def _as_weight(raw: Any, where: str, *, allow_str: bool = False) -> float:
     if isinstance(raw, bool):
         raise InvalidInstanceError(f"{where}: el peso {raw!r} no es numérico.")
-    try:
+    if allow_str and isinstance(raw, str):
+        try:
+            w = float(raw)
+        except ValueError:
+            raise InvalidInstanceError(f"{where}: el peso {raw!r} no es numérico.") from None
+    elif isinstance(raw, (int, float)):
         w = float(raw)
-    except (TypeError, ValueError):
-        raise InvalidInstanceError(f"{where}: el peso {raw!r} no es numérico.") from None
-    if math.isnan(w) or math.isinf(w):
+    else:
+        raise InvalidInstanceError(f"{where}: el peso {raw!r} no es numérico.")
+    if not math.isfinite(w):
         raise InvalidInstanceError(f"{where}: el peso debe ser finito (se recibió {raw!r}).")
     return w
+
+
+def _as_node_id(raw: Any, where: str) -> Hashable:
+    if raw is None or isinstance(raw, bool) or not isinstance(raw, (str, int)):
+        raise InvalidInstanceError(f"{where}: identificador de vértice inválido ({raw!r}); debe ser texto o entero.")
+    try:
+        hash(raw)
+    except TypeError:
+        raise InvalidInstanceError(f"{where}: identificador de vértice no hashable ({raw!r}).") from None
+    return raw
+
+
+def _as_coord(raw: Any, where: str) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise InvalidInstanceError(f"{where}: coordenada no numérica ({raw!r}).")
+    value = float(raw)
+    if not math.isfinite(value):
+        raise InvalidInstanceError(f"{where}: coordenada no finita ({raw!r}).")
+    return value
+
+
+def _as_bool(raw: Any, where: str) -> bool:
+    if not isinstance(raw, bool):
+        raise InvalidInstanceError(f"{where}: se esperaba un booleano JSON (se recibió {raw!r}).")
+    return raw
 
 
 def validate_graph(
@@ -117,12 +191,27 @@ def validate_graph(
     """
     if not nodes:
         raise InvalidInstanceError("El grafo no tiene vértices.")
-    node_set = set(nodes)
-    if len(node_set) != len(nodes):
-        dups = sorted({str(n) for n in nodes if nodes.count(n) > 1})
-        raise InvalidInstanceError(f"Identificadores de vértice repetidos: {', '.join(dups)}.")
+    node_set = set()
+    dup_set = set()
+    for n in nodes:
+        if n is None or isinstance(n, bool):
+            raise InvalidInstanceError(f"Identificador de vértice inválido: {n!r}.")
+        try:
+            is_dup = n in node_set
+        except TypeError:
+            raise InvalidInstanceError(f"Identificador de vértice no hashable: {n!r}.") from None
+        if is_dup:
+            dup_set.add(str(n))
+        else:
+            node_set.add(n)
+    if dup_set:
+        raise InvalidInstanceError(f"Identificadores de vértice repetidos: {', '.join(sorted(dup_set))}.")
     for u in adj:
-        if u not in node_set:
+        try:
+            known_u = u in node_set
+        except TypeError:
+            known_u = False
+        if not known_u:
             raise InvalidInstanceError(f"La lista de adyacencia contiene el vértice no declarado {u!r}.")
     for u in nodes:
         for item in adj.get(u, []):
@@ -131,7 +220,11 @@ def validate_graph(
             except (TypeError, ValueError):
                 raise InvalidInstanceError(f"Arista mal formada desde {u!r}: {item!r}.") from None
             where = f"Arista {u!r}->{v!r}"
-            if v not in node_set:
+            try:
+                known_v = v in node_set
+            except TypeError:
+                known_v = False
+            if not known_v:
                 raise InvalidInstanceError(f"{where}: el destino {v!r} no existe en el grafo.")
             w = _as_weight(w, where)
             if w < 0 and not allow_negative:
@@ -139,8 +232,13 @@ def validate_graph(
                     f"{where}: peso negativo ({w}). Dijkstra requiere pesos no negativos; "
                     f"use el algoritmo de referencia 'bellman_ford' si la instancia los necesita."
                 )
-    if source is not None and source not in node_set:
-        raise InvalidInstanceError(f"El vértice origen {source!r} no existe en el grafo.")
+    if source is not None:
+        try:
+            known_source = source in node_set
+        except TypeError:
+            known_source = False
+        if not known_source:
+            raise InvalidInstanceError(f"El vértice origen {source!r} no existe en el grafo.")
 
 
 # ---------------------------------------------------------------------------
@@ -162,23 +260,52 @@ def build_instance(
     edges = list(edges)
     if declared_nodes is not None:
         nodes = list(declared_nodes)
-        if len(set(nodes)) != len(nodes):
-            validate_graph(nodes, {})  # lanza el error de duplicados
-        node_set = set(nodes)
+        node_set = set()
+        dup_set = set()
+        for n in nodes:
+            if n is None or isinstance(n, bool):
+                raise InvalidInstanceError(f"Identificador de vértice inválido: {n!r}.")
+            try:
+                is_dup = n in node_set
+            except TypeError:
+                raise InvalidInstanceError(f"Identificador de vértice no hashable: {n!r}.") from None
+            if is_dup:
+                dup_set.add(str(n))
+            else:
+                node_set.add(n)
+        if dup_set:
+            raise InvalidInstanceError(f"Identificadores de vértice repetidos: {', '.join(sorted(dup_set))}.")
         for i, (u, v, _) in enumerate(edges, 1):
             for x in (u, v):
-                if x not in node_set:
+                try:
+                    known = x in node_set
+                except TypeError:
+                    known = False
+                if not known:
                     raise InvalidInstanceError(f"Arista #{i} ({u!r}->{v!r}): el vértice {x!r} no fue declarado en 'nodes'.")
     else:
         nodes = []
-        seen = set()
+        node_set = set()
         for u, v, _ in edges:
             for x in (u, v):
-                if x not in seen:
-                    seen.add(x)
+                if x is None or isinstance(x, bool):
+                    raise InvalidInstanceError(f"Identificador de vértice inválido: {x!r}.")
+                try:
+                    seen = x in node_set
+                except TypeError:
+                    raise InvalidInstanceError(f"Identificador de vértice no hashable: {x!r}.") from None
+                if not seen:
+                    node_set.add(x)
                     nodes.append(x)
     for x in extra_nodes:
-        if x not in set(nodes):
+        if x is None or isinstance(x, bool):
+            raise InvalidInstanceError(f"Identificador de vértice inválido: {x!r}.")
+        try:
+            seen = x in node_set
+        except TypeError:
+            raise InvalidInstanceError(f"Identificador de vértice no hashable: {x!r}.") from None
+        if not seen:
+            node_set.add(x)
             nodes.append(x)
 
     adj: Adjacency = {v: [] for v in nodes}
@@ -198,18 +325,24 @@ def build_instance(
         coords=dict(coords or {}),
         metadata=dict(metadata or {}),
     )
-    if default_source is not None and default_source not in adj:
-        raise InvalidInstanceError(f"El origen por defecto {default_source!r} no existe en el grafo.")
+    if default_source is not None:
+        try:
+            known_default = default_source in adj
+        except TypeError:
+            known_default = False
+        if not known_default:
+            raise InvalidInstanceError(f"El origen por defecto {default_source!r} no existe en el grafo.")
     return inst
 
 
-def _parse_edge_line(line: str, lineno: int) -> Tuple[str, str, Any]:
+def _parse_edge_line(line: str, lineno: int) -> Tuple[str, str, float]:
     parts = [p for p in line.replace(",", " ").replace(";", " ").split() if p]
     if len(parts) != 3:
         raise InvalidInstanceError(
             f"Línea {lineno}: se esperaban 3 campos 'origen destino peso' y se encontraron {len(parts)}: {line!r}."
         )
-    return parts[0], parts[1], parts[2]
+    weight = _as_weight(parts[2], f"Línea {lineno} ({parts[0]!r}->{parts[1]!r})", allow_str=True)
+    return parts[0], parts[1], weight
 
 
 def parse_edge_list(text: str, name: str = "lista_aristas") -> GraphInstance:
@@ -218,23 +351,32 @@ def parse_edge_list(text: str, name: str = "lista_aristas") -> GraphInstance:
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
-        low = line.lower()
-        if low in ("undirected", "no_dirigido", "nodirigido"):
+        directive_parts = [p for p in line.replace(",", " ").replace("\t", " ").split() if p]
+        head = directive_parts[0].lower()
+        rest = directive_parts[1:]
+        if len(directive_parts) == 1 and head in ("undirected", "no_dirigido", "nodirigido"):
             undirected = True
             continue
-        if low in ("directed", "dirigido"):
+        if len(directive_parts) == 1 and head in ("directed", "dirigido"):
+            undirected = False
             continue
-        head, _, rest = line.partition(" ")
-        if head.lower() in ("node", "nodo") and rest.strip():
-            extra.extend(rest.split())
+        if head in ("node", "nodo") and rest:
+            extra.extend(rest)
             continue
-        if head.lower() in ("source", "origen") and rest.strip():
-            source = rest.strip()
+        if head in ("source", "origen") and rest:
+            if len(rest) != 1:
+                raise InvalidInstanceError(
+                    f"Línea {lineno}: la directiva '{head}' acepta un solo vértice origen."
+                )
+            source = rest[0]
             continue
-        edges.append(_parse_edge_line(line, lineno))
+        u, v, weight = _parse_edge_line(line, lineno)
+        edges.append((u, v, weight))
+        if undirected and u != v:
+            edges.append((v, u, weight))
     if not edges and not extra:
         raise InvalidInstanceError("La lista de aristas está vacía.")
-    return build_instance(edges, extra_nodes=extra, undirected=undirected, name=name, default_source=source)
+    return build_instance(edges, extra_nodes=extra, undirected=False, name=name, default_source=source)
 
 
 def parse_inline(spec: str) -> GraphInstance:
@@ -249,6 +391,7 @@ def _instance_from_json(data: Any, metric: str, name: str) -> GraphInstance:
         raise InvalidInstanceError("El JSON debe ser un objeto con las claves 'nodes' y 'edges'.")
     if "edges" not in data:
         raise InvalidInstanceError("El JSON no contiene la clave 'edges'.")
+    directed = _as_bool(data["directed"], "Campo 'directed'") if "directed" in data else True
     raw_nodes = data.get("nodes")
     names: Dict[Hashable, str] = {}
     coords: Dict[Hashable, Tuple[float, float]] = {}
@@ -261,23 +404,22 @@ def _instance_from_json(data: Any, metric: str, name: str) -> GraphInstance:
             if isinstance(n, dict):
                 if "id" not in n:
                     raise InvalidInstanceError(f"Vértice #{i} sin campo 'id'.")
-                declared.append(n["id"])
+                nid = _as_node_id(n["id"], f"Vértice #{i}")
+                declared.append(nid)
                 if "name" in n:
-                    names[n["id"]] = str(n["name"])
+                    names[nid] = str(n["name"])
                 if "x" in n and "y" in n:
-                    try:
-                        coords[n["id"]] = (float(n["x"]), float(n["y"]))
-                    except (TypeError, ValueError):
-                        raise InvalidInstanceError(f"Vértice #{i}: coordenadas 'x'/'y' no numéricas.") from None
+                    coords[nid] = (
+                        _as_coord(n["x"], f"Vértice #{i} ('x')"),
+                        _as_coord(n["y"], f"Vértice #{i} ('y')"),
+                    )
                 elif "lon" in n and "lat" in n:
-                    try:
-                        coords[n["id"]] = (float(n["lon"]), float(n["lat"]))
-                    except (TypeError, ValueError):
-                        raise InvalidInstanceError(f"Vértice #{i}: coordenadas 'lon'/'lat' no numéricas.") from None
-            elif isinstance(n, (str, int)) and not isinstance(n, bool):
-                declared.append(n)
+                    coords[nid] = (
+                        _as_coord(n["lon"], f"Vértice #{i} ('lon')"),
+                        _as_coord(n["lat"], f"Vértice #{i} ('lat')"),
+                    )
             else:
-                raise InvalidInstanceError(f"Vértice #{i} con formato no reconocido: {n!r}.")
+                declared.append(_as_node_id(n, f"Vértice #{i}"))
 
     if not isinstance(data["edges"], list):
         raise InvalidInstanceError("'edges' debe ser una lista.")
@@ -287,40 +429,57 @@ def _instance_from_json(data: Any, metric: str, name: str) -> GraphInstance:
         if isinstance(e, (list, tuple)):
             if len(e) != 3:
                 raise InvalidInstanceError(f"Arista #{i}: se esperaba [origen, destino, peso], se recibió {e!r}.")
-            edges.append(tuple(e))
+            u = _as_node_id(e[0], f"Arista #{i} origen")
+            v = _as_node_id(e[1], f"Arista #{i} destino")
+            w = _as_weight(e[2], f"Arista #{i} ({u!r}->{v!r})")
+            edges.append((u, v, w))
         elif isinstance(e, dict):
-            u = e.get("origin", e.get("u", e.get("from")))
-            v = e.get("destination", e.get("v", e.get("to")))
-            if u is None or v is None:
+            u_raw = e.get("origin", e.get("u", e.get("from")))
+            v_raw = e.get("destination", e.get("v", e.get("to")))
+            if u_raw is None or v_raw is None:
                 raise InvalidInstanceError(f"Arista #{i}: faltan 'origin'/'destination'.")
+            u = _as_node_id(u_raw, f"Arista #{i} origen")
+            v = _as_node_id(v_raw, f"Arista #{i} destino")
             if "length_m" in e and metric in ("time", "distance"):
                 road_based = True
-                try:
-                    seg = RoadSegment(u, v, float(e["length_m"]), e.get("street_type", "calle_centro"),
-                                      float(e.get("gradient_pct", 0.0)), e.get("street_name", ""))
-                except (TypeError, ValueError):
-                    raise InvalidInstanceError(f"Arista #{i}: atributos viales no numéricos.") from None
-                if seg.length_m < 0:
-                    raise InvalidInstanceError(f"Arista #{i} ({u!r}->{v!r}): longitud negativa ({seg.length_m}).")
+                length_m = _as_weight(e["length_m"], f"Arista #{i} ('length_m')")
+                gradient_pct = _as_weight(e.get("gradient_pct", 0.0), f"Arista #{i} ('gradient_pct')")
+                street_type = e.get("street_type", "calle_centro")
+                if not isinstance(street_type, str) or street_type not in CuscoCostModel.NOMINAL_SPEED_KMH:
+                    raise InvalidInstanceError(
+                        f"Arista #{i} ({u!r}->{v!r}): street_type inválido ({street_type!r}); "
+                        f"válidos: {', '.join(sorted(CuscoCostModel.NOMINAL_SPEED_KMH))}."
+                    )
+                if length_m < 0:
+                    raise InvalidInstanceError(f"Arista #{i} ({u!r}->{v!r}): longitud negativa ({length_m}).")
+                seg = RoadSegment(u, v, length_m, street_type, gradient_pct, str(e.get("street_name", "")))
                 if metric == "time" and "travel_time_sec" in e:
-                    edges.append((u, v, e["travel_time_sec"]))
+                    edges.append((u, v, _as_weight(e["travel_time_sec"], f"Arista #{i} ('travel_time_sec')")))
                 else:
-                    edges.append((u, v, CuscoCostModel.calculate_cost(seg, metric=metric)))
+                    try:
+                        cost = CuscoCostModel.calculate_cost(seg, metric=metric)
+                    except ValueError as exc:
+                        raise InvalidInstanceError(f"Arista #{i} ({u!r}->{v!r}): {exc}") from None
+                    edges.append((u, v, cost))
             elif "weight" in e:
-                edges.append((u, v, e["weight"]))
+                edges.append((u, v, _as_weight(e["weight"], f"Arista #{i} ('weight')")))
             elif "travel_time_sec" in e:
-                edges.append((u, v, e["travel_time_sec"]))
+                edges.append((u, v, _as_weight(e["travel_time_sec"], f"Arista #{i} ('travel_time_sec')")))
             else:
                 raise InvalidInstanceError(f"Arista #{i}: no tiene 'weight' ni atributos viales.")
         else:
             raise InvalidInstanceError(f"Arista #{i} con formato no reconocido: {e!r}.")
 
+    default_source = None
+    if data.get("source") is not None:
+        default_source = _as_node_id(data["source"], "Campo 'source'")
+
     return build_instance(
         edges,
-        undirected=not bool(data.get("directed", True)),
+        undirected=not directed,
         name=str(data.get("name", name)),
         names=names,
-        default_source=data.get("source"),
+        default_source=default_source,
         declared_nodes=declared,
         metric=metric if road_based else str(data.get("metric", "weight")),
         coords=coords,
@@ -332,21 +491,6 @@ def parse_instance_json(data: Any, metric: str = "time") -> GraphInstance:
     """Carga y valida un objeto JSON en memoria, sin archivos temporales."""
     if metric not in ("time", "distance"):
         raise InvalidInstanceError(f"Métrica no soportada: {metric!r}.")
-    if isinstance(data, dict):
-        for index, node in enumerate(data.get("nodes", []) if isinstance(data.get("nodes"), list) else [], 1):
-            identifier = node.get("id") if isinstance(node, dict) else node
-            if isinstance(identifier, bool) or not isinstance(identifier, (str, int)):
-                raise InvalidInstanceError(f"Vértice #{index}: ID debe ser texto o entero.")
-        for index, edge in enumerate(data.get("edges", []) if isinstance(data.get("edges"), list) else [], 1):
-            if isinstance(edge, dict):
-                endpoints = (edge.get("origin", edge.get("u", edge.get("from"))),
-                             edge.get("destination", edge.get("v", edge.get("to"))))
-            elif isinstance(edge, list) and len(edge) == 3:
-                endpoints = edge[:2]
-            else:
-                continue
-            if any(isinstance(end, bool) or not isinstance(end, (str, int)) for end in endpoints):
-                raise InvalidInstanceError(f"Arista #{index}: IDs de extremos deben ser texto o entero.")
     instance = _instance_from_json(data, metric, "instancia_web")
     validate_graph(instance.nodes, instance.adj, instance.default_source)
     for node, point in instance.coords.items():
@@ -366,7 +510,7 @@ def load_instance(path: str, metric: str = "time") -> GraphInstance:
         raise InvalidInstanceError(f"Métrica no soportada: {metric!r} (use 'time' o 'distance').")
     suffix = p.suffix.lower()
     try:
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise InvalidInstanceError(f"El archivo {path} no es texto UTF-8 válido.") from None
     if suffix == ".json":

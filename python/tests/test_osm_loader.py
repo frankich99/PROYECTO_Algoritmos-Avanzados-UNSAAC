@@ -70,3 +70,40 @@ def test_invalid_snapshot_and_graph_are_rejected(tmp_path):
     malformed.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
     with pytest.raises(InvalidInstanceError, match="listas"):
         load_snapshot(malformed)
+
+
+def test_osm_loader_strict_validation_bom_and_negative_maxspeed(tmp_path):
+    from src.io.osm_loader import _parse_speed_kmh, download_cusco_network
+
+    assert _parse_speed_kmh("-30") is None
+    assert _parse_speed_kmh("-30 km/h") is None
+    assert _parse_speed_kmh("25 mph") == pytest.approx(40.2336)
+
+    with pytest.raises(InvalidInstanceError):
+        snapshot_to_instance(["not", "a", "dict"])
+    with pytest.raises(InvalidInstanceError):
+        snapshot_to_instance({"schema_version": True, "nodes": [], "edges": []})
+
+    base_nodes = [{"id": 1, "lon": -71.98, "lat": -13.52}, {"id": 2, "lon": -71.97, "lat": -13.51}]
+    for bad_weight in (float("nan"), float("inf"), -1.0, True, "5"):
+        payload = {
+            "schema_version": 1,
+            "nodes": base_nodes,
+            "edges": [
+                {"origin": 1, "destination": 2, "travel_time_sec": 10.0, "length_m": 10.0},
+                {"origin": 1, "destination": 2, "travel_time_sec": bad_weight, "length_m": bad_weight},
+            ],
+        }
+        with pytest.raises(InvalidInstanceError):
+            snapshot_to_instance(payload, metric="time")
+
+    bom_snap = tmp_path / "bom_osm.json"
+    bom_snap.write_bytes(b"\xef\xbb\xbf" + json.dumps(graph_to_snapshot(tiny_osm_graph())).encode("utf-8"))
+    assert load_snapshot(bom_snap, metric="time").num_nodes == 3
+
+    with pytest.raises(ValueError):
+        save_snapshot(tmp_path / "nan_osm.json", {"bad": float("nan")})
+    with pytest.raises(ValueError):
+        download_cusco_network(tmp_path / "unused.json", center=(999.0, -71.9))
+    with pytest.raises(ValueError):
+        download_cusco_network(tmp_path / "unused.json", radius_m=float("nan"))

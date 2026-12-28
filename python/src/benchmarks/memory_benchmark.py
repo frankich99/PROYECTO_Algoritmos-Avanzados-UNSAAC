@@ -3,8 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import gc
-import json
-import math
+import os
 from pathlib import Path
 import platform
 import statistics
@@ -15,7 +14,7 @@ from typing import Any, Dict, List, Optional
 from src.algorithms.dijkstra import dijkstra_solver
 from src.datastructures.registry import available_queues, create_queue
 from src.generators.instance_generator import benchmark_network
-from src.io.graph_io import GraphInstance
+from src.io.graph_io import GraphInstance, _write_json_atomic
 from src.io.osm_loader import load_snapshot as load_osm_snapshot
 
 QUEUE_LABELS = {
@@ -31,22 +30,33 @@ DEFAULT_DENSE_SCALES = [50, 100, 200, 400, 800]
 def measure_structure_peak_bytes(nodes: List[Any], queue_type: str) -> int:
     """Mide memoria pico al insertar todos los vértices en la cola aislada."""
     gc.collect()
-    tracemalloc.start()
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+    else:
+        tracemalloc.reset_peak()
     try:
         queue = create_queue(queue_type)
         for idx, node in enumerate(nodes):
             queue.insert(node, float(idx))
         _, peak = tracemalloc.get_traced_memory()
     finally:
-        tracemalloc.stop()
+        if not was_tracing:
+            tracemalloc.stop()
     return int(peak)
 
 
 def measure_solver_peak_bytes(instance: GraphInstance, queue_type: str) -> int:
     """Mide memoria pico de Dijkstra (solo núcleo, sin validación ni rutas)."""
+    if not instance.nodes:
+        raise ValueError("El grafo no tiene vértices.")
     source = instance.default_source if instance.default_source is not None else instance.nodes[0]
     gc.collect()
-    tracemalloc.start()
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+    else:
+        tracemalloc.reset_peak()
     try:
         dijkstra_solver(
             instance.nodes,
@@ -58,7 +68,8 @@ def measure_solver_peak_bytes(instance: GraphInstance, queue_type: str) -> int:
         )
         _, peak = tracemalloc.get_traced_memory()
     finally:
-        tracemalloc.stop()
+        if not was_tracing:
+            tracemalloc.stop()
     return int(peak)
 
 
@@ -69,6 +80,11 @@ def _measure_profile(
     seed: int,
     queue_types: List[str],
 ) -> Dict[str, Any]:
+    if isinstance(instances_per_size, bool) or not isinstance(instances_per_size, int) or instances_per_size < 1:
+        raise ValueError("instances_per_size debe ser un entero >= 1.")
+    if not queue_types:
+        raise ValueError("Se requiere al menos una cola de prioridad.")
+    base_queue = "binary_heap" if "binary_heap" in queue_types else queue_types[0]
     data: Dict[str, List[Dict[str, Any]]] = {queue: [] for queue in queue_types}
     for n in scales:
         solver_samples = {queue: [] for queue in queue_types}
@@ -85,8 +101,8 @@ def _measure_profile(
                 solver_samples[queue].append(measure_solver_peak_bytes(instance, queue))
 
         edges_mean = round(statistics.fmean(edge_counts), 1)
-        binary_solver_med = statistics.median(solver_samples["binary_heap"])
-        binary_struct_med = statistics.median(struct_samples["binary_heap"])
+        binary_solver_med = statistics.median(solver_samples[base_queue])
+        binary_struct_med = statistics.median(struct_samples[base_queue])
 
         for queue in queue_types:
             solver_med = float(statistics.median(solver_samples[queue]))
@@ -117,14 +133,17 @@ def run_memory_benchmark(
     osm_snapshot_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Ejecuta el perfilado completo de memoria con tracemalloc."""
+    if isinstance(instances_per_size, bool) or not isinstance(instances_per_size, int) or instances_per_size < 1:
+        raise ValueError("instances_per_size debe ser un entero >= 1.")
     queue_types = list(available_queues())
-    sparse_scales = sparse_scales or list(DEFAULT_SPARSE_SCALES)
-    dense_scales = dense_scales or list(DEFAULT_DENSE_SCALES)
+    sparse_scales = list(DEFAULT_SPARSE_SCALES) if sparse_scales is None else list(sparse_scales)
+    dense_scales = list(DEFAULT_DENSE_SCALES) if dense_scales is None else list(dense_scales)
 
-    profiles = {
-        "sparse": _measure_profile("sparse", sparse_scales, instances_per_size, seed, queue_types),
-        "dense": _measure_profile("dense", dense_scales, instances_per_size, seed, queue_types),
-    }
+    profiles: Dict[str, Dict[str, Any]] = {}
+    if sparse_scales:
+        profiles["sparse"] = _measure_profile("sparse", sparse_scales, instances_per_size, seed, queue_types)
+    if dense_scales:
+        profiles["dense"] = _measure_profile("dense", dense_scales, instances_per_size, seed, queue_types)
 
     osm_summary: Optional[Dict[str, Any]] = None
     if osm_snapshot_path is not None and Path(osm_snapshot_path).is_file():
@@ -159,16 +178,14 @@ def run_memory_benchmark(
 
     summary = {}
     for queue in queue_types:
-        sp_ratios = [row["structure_ratio_vs_binary"] for row in profiles["sparse"]["data"][queue]]
-        dn_ratios = [row["structure_ratio_vs_binary"] for row in profiles["dense"]["data"][queue]]
-        sp_sol = [row["solver_ratio_vs_binary"] for row in profiles["sparse"]["data"][queue]]
-        dn_sol = [row["solver_ratio_vs_binary"] for row in profiles["dense"]["data"][queue]]
-        all_bpn = [row["structure_bytes_per_node"] for p in ("sparse", "dense") for row in profiles[p]["data"][queue]]
+        struct_ratios = [row["structure_ratio_vs_binary"] for p in profiles.values() for row in p["data"][queue]]
+        solver_ratios = [row["solver_ratio_vs_binary"] for p in profiles.values() for row in p["data"][queue]]
+        all_bpn = [row["structure_bytes_per_node"] for p in profiles.values() for row in p["data"][queue]]
         summary[queue] = {
             "label": QUEUE_LABELS.get(queue, queue),
-            "median_structure_bytes_per_node": round(float(statistics.median(all_bpn)), 2),
-            "median_structure_ratio_vs_binary": round(float(statistics.median(sp_ratios + dn_ratios)), 3),
-            "median_solver_ratio_vs_binary": round(float(statistics.median(sp_sol + dn_sol)), 3),
+            "median_structure_bytes_per_node": round(float(statistics.median(all_bpn)), 2) if all_bpn else 0.0,
+            "median_structure_ratio_vs_binary": round(float(statistics.median(struct_ratios)), 3) if struct_ratios else 0.0,
+            "median_solver_ratio_vs_binary": round(float(statistics.median(solver_ratios)), 3) if solver_ratios else 0.0,
         }
 
     return {
@@ -195,8 +212,7 @@ def run_memory_benchmark(
 
 
 def save_memory_benchmark(report: Dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _write_json_atomic(path, report, indent=2, trailing_newline=True)
 
 
 def export_memory_latex_table(report: Dict[str, Any], path: Path) -> None:
@@ -216,9 +232,12 @@ def export_memory_latex_table(report: Dict[str, Any], path: Path) -> None:
         r"        \textbf{(Perfil, $|V|$)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} & \textbf{Cola (KiB)} & \textbf{Solver (KiB)} \\",
         r"        \midrule",
     ]
+    profiles = report.get("profiles") or {}
     for profile_key, label in (("sparse", "Disperso"), ("dense", "Denso")):
-        pdata = report["profiles"][profile_key]["data"]
-        n_rows = len(pdata["binary_heap"])
+        if profile_key not in profiles:
+            continue
+        pdata = profiles[profile_key]["data"]
+        n_rows = len(pdata.get("binary_heap", []))
         for idx in range(n_rows):
             b = pdata["binary_heap"][idx]
             f4 = pdata["4ary_heap"][idx]
@@ -262,7 +281,8 @@ def export_memory_latex_table(report: Dict[str, Any], path: Path) -> None:
 def generate_memory_plot(report: Dict[str, Any], path: Path) -> None:
     """Genera gráfico de memoria pico (300 DPI) con paleta institucional UNSAAC."""
     import matplotlib
-    matplotlib.use("Agg")
+    if "matplotlib.pyplot" not in sys.modules and not os.environ.get("MPLBACKEND"):
+        matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     colors = {
@@ -273,37 +293,45 @@ def generate_memory_plot(report: Dict[str, Any], path: Path) -> None:
     markers = {"binary_heap": "o", "4ary_heap": "s", "fibonacci_heap": "^"}
 
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2), dpi=300)
-    fig.patch.set_facecolor("white")
+    try:
+        fig.patch.set_facecolor("white")
 
-    # Panel izquierdo: memoria pico de la estructura aislada en perfil disperso (hasta 5000 nodos)
-    ax0 = axes[0]
-    sp = report["profiles"]["sparse"]["data"]
-    for q in ("binary_heap", "4ary_heap", "fibonacci_heap"):
-        xs = [row["nodes"] for row in sp[q]]
-        ys = [row["structure_peak_kib_median"] for row in sp[q]]
-        ax0.plot(xs, ys, marker=markers[q], linewidth=2.0, markersize=5.5,
-                 color=colors[q], label=QUEUE_LABELS[q])
-    ax0.set_title("Memoria pico de la estructura aislada (|V| vértices)", fontsize=10, fontweight="bold", color="#1F1B1C")
-    ax0.set_xlabel("Número de vértices |V|", fontsize=9)
-    ax0.set_ylabel("Memoria pico tracemalloc (KiB)", fontsize=9)
-    ax0.grid(True, linestyle="--", alpha=0.35)
-    ax0.legend(frameon=True, facecolor="white", fontsize=8.5)
+        # Panel izquierdo: memoria pico de la estructura aislada en perfil disperso (hasta 5000 nodos)
+        ax0 = axes[0]
+        profiles = report.get("profiles") or {}
+        curve_profile = "sparse" if "sparse" in profiles else next(iter(profiles), None)
+        if curve_profile is not None:
+            sp = profiles[curve_profile]["data"]
+            for q in ("binary_heap", "4ary_heap", "fibonacci_heap"):
+                if q not in sp:
+                    continue
+                xs = [row["nodes"] for row in sp[q]]
+                ys = [row["structure_peak_kib_median"] for row in sp[q]]
+                ax0.plot(xs, ys, marker=markers[q], linewidth=2.0, markersize=5.5,
+                         color=colors[q], label=QUEUE_LABELS[q])
+            ax0.legend(frameon=True, facecolor="white", fontsize=8.5)
+        ax0.set_title("Memoria pico de la estructura aislada (|V| vértices)", fontsize=10, fontweight="bold", color="#1F1B1C")
+        ax0.set_xlabel("Número de vértices |V|", fontsize=9)
+        ax0.set_ylabel("Memoria pico tracemalloc (KiB)", fontsize=9)
+        ax0.grid(True, linestyle="--", alpha=0.35)
 
-    # Panel derecho: bytes por vértice (estructura) vs solver en caso OSM Cusco
-    ax1 = axes[1]
-    queues = ["binary_heap", "4ary_heap", "fibonacci_heap"]
-    labels = [QUEUE_LABELS[q] for q in queues]
-    bpn = [report["summary"][q]["median_structure_bytes_per_node"] for q in queues]
-    bars = ax1.bar(labels, bpn, color=[colors[q] for q in queues], width=0.52, edgecolor="#1F1B1C", linewidth=0.6)
-    for bar, val in zip(bars, bpn):
-        ax1.text(bar.get_x() + bar.get_width() / 2.0, val + max(bpn) * 0.025,
-                 f"{val:.0f} B/v", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#1F1B1C")
-    ax1.set_title("Costo espacial mediano por vértice en cola", fontsize=10, fontweight="bold", color="#1F1B1C")
-    ax1.set_ylabel("Bytes por vértice (tracemalloc)", fontsize=9)
-    ax1.set_ylim(0, max(bpn) * 1.18)
-    ax1.grid(True, axis="y", linestyle="--", alpha=0.35)
+        # Panel derecho: bytes por vértice (estructura) vs solver
+        ax1 = axes[1]
+        queues = [q for q in ("binary_heap", "4ary_heap", "fibonacci_heap") if q in report["summary"]]
+        labels = [QUEUE_LABELS[q] for q in queues]
+        bpn = [report["summary"][q]["median_structure_bytes_per_node"] for q in queues]
+        max_bpn = max(bpn) if bpn and max(bpn) > 0 else 1.0
+        bars = ax1.bar(labels, bpn, color=[colors[q] for q in queues], width=0.52, edgecolor="#1F1B1C", linewidth=0.6)
+        for bar, val in zip(bars, bpn):
+            ax1.text(bar.get_x() + bar.get_width() / 2.0, val + max_bpn * 0.025,
+                     f"{val:.0f} B/v", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#1F1B1C")
+        ax1.set_title("Costo espacial mediano por vértice en cola", fontsize=10, fontweight="bold", color="#1F1B1C")
+        ax1.set_ylabel("Bytes por vértice (tracemalloc)", fontsize=9)
+        ax1.set_ylim(0, max_bpn * 1.18)
+        ax1.grid(True, axis="y", linestyle="--", alpha=0.35)
 
-    fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+        fig.tight_layout()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=300, bbox_inches="tight")
+    finally:
+        plt.close(fig)

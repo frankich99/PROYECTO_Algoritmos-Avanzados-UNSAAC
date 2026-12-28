@@ -6,24 +6,30 @@ admite Infinity) y puede volver a cargarse con load_result_json para la
 verificación independiente (comando `verify`).
 """
 import json
+import math
 from pathlib import Path
 from typing import Any, Dict, Hashable, Iterable, List
 
-from src.io.graph_io import GraphInstance
+from src.io.graph_io import GraphInstance, _write_json_atomic
 
 INF = float("inf")
 
 
 def fmt_num(x: float, nd: int = 2) -> str:
-    return "inf" if x == INF else f"{x:.{nd}f}"
+    if math.isnan(x):
+        return "nan"
+    if math.isinf(x):
+        return "inf" if x > 0 else "-inf"
+    return f"{x:.{nd}f}"
 
 
 def table(headers: List[str], rows: Iterable[List[Any]]) -> str:
-    rows = [[str(c) for c in r] for r in rows]
-    widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h) for i, h in enumerate(headers)]
+    num_cols = len(headers)
+    norm_rows = [[str(r[i]) if i < len(r) else "" for i in range(num_cols)] for r in rows]
+    widths = [max(len(h), *(len(r[i]) for r in norm_rows)) if norm_rows else len(h) for i, h in enumerate(headers)]
     sep = "-+-".join("-" * w for w in widths)
     out = [" | ".join(h.ljust(w) for h, w in zip(headers, widths)), sep]
-    out += [" | ".join(c.ljust(w) for c, w in zip(r, widths)) for r in rows]
+    out += [" | ".join(c.ljust(w) for c, w in zip(r, widths)) for r in norm_rows]
     return "\n".join(out)
 
 
@@ -57,7 +63,7 @@ def trace_text(instance: GraphInstance, result: Dict[str, Any]) -> str:
 
 
 def _jsonable_dist(d: float):
-    return None if d == INF else d
+    return None if not math.isfinite(d) else d
 
 
 def result_to_dict(instance: GraphInstance, result: Dict[str, Any]) -> Dict[str, Any]:
@@ -76,21 +82,37 @@ def result_to_dict(instance: GraphInstance, result: Dict[str, Any]) -> Dict[str,
 
 
 def save_results_json(path: str, payload: Any) -> Path:
-    out = Path(path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-    return out
+    return _write_json_atomic(path, payload, indent=2, default=str)
 
 
 def _deserialize_result(data: Dict[str, Any], instance: GraphInstance) -> Dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ValueError("Cada entrada de resultado debe ser un objeto JSON.")
+    if "distances" not in data or not isinstance(data["distances"], dict):
+        raise ValueError("El resultado JSON debe contener el objeto 'distances'.")
+    if "source" not in data:
+        raise ValueError("El resultado JSON debe contener la clave 'source'.")
     by_str: Dict[str, Hashable] = {str(n): n for n in instance.nodes}
     back = lambda x: by_str.get(str(x), x) if x is not None else None
-    dist = {back(k): (INF if v is None else float(v)) for k, v in data["distances"].items()}
+    dist = {}
+    for k, v in data["distances"].items():
+        if v is None:
+            dist[back(k)] = INF
+        elif isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"Distancia no numérica en JSON para {k!r}: {v!r}.")
+        else:
+            dist[back(k)] = float(v)
+    raw_prev = data.get("predecessors") or {}
+    if not isinstance(raw_prev, dict):
+        raise ValueError("El campo 'predecessors' del JSON debe ser un objeto.")
+    raw_paths = data.get("paths") or {}
+    if not isinstance(raw_paths, dict):
+        raise ValueError("El campo 'paths' del JSON debe ser un objeto.")
     return {
         "source": back(data["source"]),
         "distances": dist,
-        "predecessors": {back(k): back(v) for k, v in data.get("predecessors", {}).items()},
-        "paths": {back(k): [back(x) for x in p] for k, p in data.get("paths", {}).items()},
+        "predecessors": {back(k): back(v) for k, v in raw_prev.items()},
+        "paths": {back(k): [back(x) for x in p] for k, p in raw_paths.items()},
         "algorithm": data.get("algorithm"),
         "queue": data.get("queue"),
     }
@@ -98,7 +120,7 @@ def _deserialize_result(data: Dict[str, Any], instance: GraphInstance) -> Dict[s
 
 def load_results_json(path: str, instance: GraphInstance) -> Dict[str, Dict[str, Any]]:
     """Lee todos los métodos de un resultado exportado (simple o multimétodo)."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if isinstance(data, dict) and "results" in data:
         raw_results = data["results"]
         if not isinstance(raw_results, dict) or not raw_results:

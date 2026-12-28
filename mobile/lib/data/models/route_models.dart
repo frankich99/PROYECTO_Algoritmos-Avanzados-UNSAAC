@@ -45,6 +45,26 @@ class ScenarioSpec {
     }
     return map;
   }
+
+  factory ScenarioSpec.fromJson(Map<String, dynamic> json) {
+    final rawObs = json['weather_observation'];
+    final rawPoint = json['weather_request_point'];
+    return ScenarioSpec(
+      weather: json['weather']?.toString() ?? 'none',
+      weatherProvider: json['weather_provider']?.toString() ?? 'open-meteo',
+      weatherKey: json['weather_key']?.toString(),
+      weatherObservation: rawObs is Map<String, dynamic>
+          ? Map<String, dynamic>.from(rawObs)
+          : null,
+      weatherRequestPoint: rawPoint is Map<String, dynamic>
+          ? PointCoord.fromJson(rawPoint)
+          : null,
+      trafficHour: (json['traffic_hour'] as num?)?.toDouble(),
+      trafficMode: json['traffic_mode']?.toString(),
+      trafficLive: json['traffic_live'] == true,
+      trafficLiveKey: json['traffic_live_key']?.toString(),
+    );
+  }
 }
 
 class RouteRequest {
@@ -86,6 +106,34 @@ class RouteRequest {
     if (sourcePoint != null) map['source_point'] = sourcePoint!.toJson();
     if (targetPoint != null) map['target_point'] = targetPoint!.toJson();
     return map;
+  }
+
+  factory RouteRequest.fromJson(Map<String, dynamic> json) {
+    final rawInstance = json['instance'];
+    if (rawInstance is! Map<String, dynamic>) {
+      throw const FormatException('Falta el campo instance en la solicitud.');
+    }
+    final rawSourcePoint = json['source_point'];
+    final rawTargetPoint = json['target_point'];
+    final rawScenario = json['scenario'];
+    return RouteRequest(
+      instance: InstanceSpec.fromJson(rawInstance),
+      metric: json['metric']?.toString() ?? 'time',
+      source: json['source'],
+      target: json['target'],
+      sourcePoint: rawSourcePoint is Map<String, dynamic>
+          ? PointCoord.fromJson(rawSourcePoint)
+          : null,
+      targetPoint: rawTargetPoint is Map<String, dynamic>
+          ? PointCoord.fromJson(rawTargetPoint)
+          : null,
+      algorithm: json['algorithm']?.toString() ?? 'dijkstra',
+      queue: json['queue']?.toString() ?? 'binary_heap',
+      compare: json['compare'] != false,
+      scenario: rawScenario is Map<String, dynamic>
+          ? ScenarioSpec.fromJson(rawScenario)
+          : const ScenarioSpec(),
+    );
   }
 }
 

@@ -13,10 +13,15 @@ import 'settings_repository.dart';
 enum ServerLoadState { initial, loading, ready, empty, offline, error, saved }
 
 class ServerRepository extends ChangeNotifier {
-  ServerRepository({required this.apiClient, required this.settingsRepository});
+  ServerRepository({
+    required this.apiClient,
+    required this.settingsRepository,
+    this.onServerChanged,
+  });
 
   final ApiClient apiClient;
   final SettingsRepository settingsRepository;
+  VoidCallback? onServerChanged;
   final RequestGuard _guard = RequestGuard();
 
   ServerLoadState _state = ServerLoadState.initial;
@@ -81,7 +86,8 @@ class ServerRepository extends ChangeNotifier {
     final error = AppConfig.validateBaseUrl(url);
     if (error != null) throw ArgumentError(error);
     final normalized = AppConfig.normalizeBaseUrl(url);
-    if (normalized != baseUrl) {
+    final changed = normalized != baseUrl;
+    if (changed) {
       _guard.invalidateAll();
       await settingsRepository.clearCachedServerMetadata();
       _catalog = null;
@@ -91,6 +97,9 @@ class ServerRepository extends ChangeNotifier {
     }
     await settingsRepository.saveBaseUrl(normalized);
     apiClient.updateBaseUrl(normalized);
+    if (changed) {
+      onServerChanged?.call();
+    }
     await refreshStatus();
   }
 
@@ -158,6 +167,12 @@ class ServerRepository extends ChangeNotifier {
       } else {
         _state = ServerLoadState.error;
       }
+      notifyListeners();
+    } catch (err) {
+      if (!_guard.isCurrent(token)) return;
+      _slowWakeup = false;
+      _errorMessage = 'Respuesta inesperada del servicio: $err';
+      _state = ServerLoadState.error;
       notifyListeners();
     }
   }

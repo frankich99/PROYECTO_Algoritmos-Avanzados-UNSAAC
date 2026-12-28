@@ -26,10 +26,12 @@ COPY python/data/processed ./python/data/processed
 COPY python/data/instances ./python/data/instances
 COPY --from=web-builder /app/web/dist ./web/dist
 
-RUN useradd --create-home --shell /bin/sh appuser \
-    && chown -R appuser:appuser /app
+RUN useradd --create-home --shell /bin/sh appuser
 
 USER appuser
 EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn web_api:app --app-dir python --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=*"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health', timeout=3).read()"]
+
+CMD ["sh", "-c", "exec uvicorn web_api:app --app-dir python --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

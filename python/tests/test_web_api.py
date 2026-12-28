@@ -212,7 +212,6 @@ def test_uniform_scenario_does_not_claim_new_path():
 
 def test_current_cusco_hour_uses_server_clock_and_same_nominal_path(monkeypatch):
     from datetime import datetime, timezone
-    from zoneinfo import ZoneInfo
     import web_api
 
     class FixedDatetime(datetime):
@@ -418,7 +417,7 @@ def test_contract_versions_limits_and_explicit_openapi_schemas():
     schemas = spec["components"]["schemas"]
     for name in ("VersionResponse", "CatalogResponse", "InstanceValidateResponse",
                  "InstanceExportResponse", "RouteSolveResponse", "BenchmarkResponse",
-                 "PilotResponse", "ExperimentResponse", "ConditionsResponse"):
+                 "PilotResponse", "MemoryBenchmarkResponse", "ExperimentResponse", "ConditionsResponse"):
         assert name in schemas
     assert "/api/v1/instances/export" in spec["paths"]
     for bad_sizes in ([4], [201], [10, 10], [5, 10, 15, 20, 25]):
@@ -459,3 +458,190 @@ def test_export_instance_is_complete_and_reimportable_without_truncation():
     assert "length_m" in road_export["instance"]["edges"][0]
     back = client.post("/api/v1/routes/solve", json={"instance": {"kind": "custom", "data": road_export["instance"]}, "source": "B", "target": "A", "metric": "distance", "compare": False}).json()
     assert back["unit"] == "m" and back["result"]["cost"] == pytest.approx(100)
+
+
+def test_api_version_matches_version_file_and_example_labels():
+    root_version = (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
+    assert client.get("/api/v1/version").json()["version"] == root_version
+    preview = client.post("/api/v1/instances/validate", json={"kind": "example"}).json()
+    assert preview["labels"]["A"] == "Plaza Mayor del Cusco"
+
+
+def test_security_headers_and_oversized_body_413():
+    health = client.get("/api/v1/health")
+    assert health.headers.get("x-content-type-options") == "nosniff"
+    assert health.headers.get("referrer-policy") == "same-origin"
+
+    oversized = b'{"x":"' + b"a" * 2_200_050 + b'"}'
+    response = client.post(
+        "/api/v1/instances/validate",
+        content=oversized,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert "detail" in response.json()
+
+    def chunked_body():
+        for _ in range(23):
+            yield b"a" * 100_000
+
+    chunked_response = client.post(
+        "/api/v1/instances/validate",
+        content=chunked_body(),
+        headers={"content-type": "application/json"},
+    )
+    assert chunked_response.status_code == 413
+    assert "detail" in chunked_response.json()
+
+
+def test_route_solve_compare_avoids_duplicate_execution(monkeypatch):
+    import web_api
+
+    calls = []
+    real_dijkstra = web_api.dijkstra_solver
+    real_astar = web_api.a_star_solver
+
+    def counting_dijkstra(*args, **kwargs):
+        calls.append(("dijkstra", kwargs.get("queue_type")))
+        return real_dijkstra(*args, **kwargs)
+
+    def counting_astar(*args, **kwargs):
+        calls.append(("astar", kwargs.get("queue_type")))
+        return real_astar(*args, **kwargs)
+
+    monkeypatch.setattr(web_api, "dijkstra_solver", counting_dijkstra)
+    monkeypatch.setattr(web_api, "a_star_solver", counting_astar)
+
+    response = client.post("/api/v1/routes/solve", json={
+        "instance": {"kind": "example"},
+        "source": "A",
+        "target": "E",
+        "metric": "distance",
+        "algorithm": "astar",
+        "queue": "4ary_heap",
+        "compare": True,
+    })
+    assert response.status_code == 200, response.text
+    assert len(calls) == 4
+    assert calls.count(("astar", "4ary_heap")) == 1
+    assert response.json()["result"]["algorithm"] == "astar"
+    assert response.json()["result"]["queue"] == "4ary_heap"
+
+
+def test_upstream_error_returns_502_and_redacts_api_keys(monkeypatch):
+    from src.services.weather import WeatherServiceError
+
+    def failing_owm(_self, _lat, _lon):
+        raise WeatherServiceError("Fallo con clave secreta-owm-123")
+
+    monkeypatch.setattr("web_api.OpenWeatherMapClient.fetch_current", failing_owm)
+    cond = client.post("/api/v1/conditions", json={"provider": "openweathermap", "key": "secreta-owm-123"})
+    assert cond.status_code == 502
+    assert "secreta-owm-123" not in cond.text
+    assert "[REDACTED]" in cond.json()["detail"]
+
+    route = client.post("/api/v1/routes/solve", json={
+        "instance": {"kind": "example"},
+        "source": "A",
+        "target": "E",
+        "metric": "time",
+        "scenario": {"weather": "live", "weather_provider": "openweathermap", "weather_key": "secreta-owm-123"},
+    })
+    assert route.status_code == 502
+    assert "secreta-owm-123" not in route.text
+    assert "[REDACTED]" in route.json()["detail"]
+
+
+def test_experiment_concurrency_semaphore_and_bounds(monkeypatch):
+    import threading
+    import web_api
+
+    assert client.post("/api/v1/experiments", json={"profile": "sparse", "sizes": [10], "runs": 1}).status_code == 422
+    assert client.post("/api/v1/experiments", json={"profile": "sparse", "sizes": [10], "runs": 11}).status_code == 422
+    assert client.post("/api/v1/experiments", json={"profile": "sparse", "sizes": [10], "seed": -1}).status_code == 422
+    assert client.post("/api/v1/conditions", json={"point": {"lat": 91, "lon": 0}}).status_code == 422
+    assert client.post("/api/v1/conditions", json={"key": "x" * 201}).status_code == 422
+
+    saturated = threading.BoundedSemaphore(2)
+    assert saturated.acquire(blocking=False)
+    assert saturated.acquire(blocking=False)
+    monkeypatch.setattr(web_api, "_EXPERIMENT_SEMAPHORE", saturated)
+    res = client.post("/api/v1/experiments", json={"profile": "sparse", "sizes": [10], "runs": 2})
+    assert res.status_code == 503
+    assert res.headers.get("retry-after") == "2"
+
+
+def test_lima_tz_fallback_when_tzdata_missing(monkeypatch):
+    from datetime import timedelta, timezone
+    from zoneinfo import ZoneInfoNotFoundError
+    import web_api
+
+    def missing_tz(_name):
+        raise ZoneInfoNotFoundError("no tzdata")
+
+    monkeypatch.setattr(web_api, "ZoneInfo", missing_tz)
+    tz = web_api._lima_tz()
+    assert tz == timezone(timedelta(hours=-5))
+
+
+def test_cors_origins_trailing_slash_and_spa_hardening(tmp_path, monkeypatch):
+    import importlib.util
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "data").mkdir(parents=True)
+    (dist / "index.html").write_text("<div id='root'></div>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok')", encoding="utf-8")
+    (dist / "data" / "ok.json").write_text('{"ok":true}', encoding="utf-8")
+
+    monkeypatch.setenv("RUTAS_CORS_ORIGINS", "https://frankich99.github.io/ , https://otro.example.com//")
+    monkeypatch.setenv("RUTAS_WEB_DIST", str(dist))
+    module_path = Path(__file__).resolve().parents[1] / "web_api.py"
+    spec = importlib.util.spec_from_file_location("web_api_isolated_test", module_path)
+    assert spec is not None and spec.loader is not None
+    isolated = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(isolated)
+
+    assert isolated._cors_origins == ["https://frankich99.github.io", "https://otro.example.com"]
+    iso_client = TestClient(isolated.app)
+
+    allowed = iso_client.options(
+        "/api/v1/instances/validate",
+        headers={
+            "Origin": "https://frankich99.github.io",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert allowed.headers.get("access-control-allow-origin") == "https://frankich99.github.io"
+
+    denied = iso_client.options(
+        "/api/v1/instances/validate",
+        headers={
+            "Origin": "https://evil.example.com",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert denied.headers.get("access-control-allow-origin") is None
+
+    assert iso_client.get("/..%2f..%2fVERSION").status_code == 404
+    assert iso_client.get("/API/v1/missing").status_code == 404
+    assert iso_client.get("/data/no-existe.json").status_code == 404
+    assert iso_client.get("/assets/no-existe.js").status_code == 404
+    assert iso_client.get("/data/ok.json").status_code == 200
+    assert '<div id="root">' not in iso_client.get("/data/no-existe.json").text
+    assert "<div id='root'></div>" in iso_client.get("/ruta-spa").text
+
+
+def test_route_solve_oserror_returns_503(monkeypatch):
+    def boom(*_args, **_kwargs):
+        raise OSError("disco no legible")
+
+    monkeypatch.setattr("web_api._load_cached_osm_snapshot", boom)
+    res = client.post("/api/v1/routes/solve", json={
+        "instance": {"kind": "center"},
+        "source": 1008097623,
+        "target": 995446309,
+    })
+    assert res.status_code == 503

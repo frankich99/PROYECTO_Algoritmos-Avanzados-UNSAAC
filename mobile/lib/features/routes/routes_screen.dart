@@ -49,13 +49,18 @@ class _RoutesScreenState extends State<RoutesScreen> {
   String? _syncedInstanceKey;
   ConditionsSelection _conditions = const ConditionsSelection();
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final instRepo = context.read<InstanceRepository>();
-    final active = instRepo.active;
-    final preview = instRepo.lastPreview;
-    final key = '${active?.title}|${preview?.nodes}|${preview?.edges}';
+  void _maybeSyncDefaults(
+    ActiveInstanceContext? active,
+    InstancePreview? preview,
+  ) {
+    final key = [
+      active?.savedRecordId ?? '',
+      active?.spec.kind ?? '',
+      active?.title ?? '',
+      preview?.nodes ?? active?.editableGraph?.nodes.length ?? 0,
+      preview?.edges ?? active?.editableGraph?.edges.length ?? 0,
+      preview?.metric ?? active?.editableGraph?.metric ?? '',
+    ].join('|');
     if (_syncedInstanceKey != key) {
       _syncedInstanceKey = key;
       _syncDefaults(active, preview);
@@ -175,6 +180,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
     var preview = instRepo.lastPreview;
     preview ??= await instRepo.validateActiveWithServer(metric: _metric);
+    if (!mounted) return;
 
     final isAbstract =
         (preview?.metric ?? active.editableGraph?.metric) == 'weight';
@@ -254,6 +260,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
     final active = instRepo.active;
     final preview = instRepo.lastPreview;
+    _maybeSyncDefaults(active, preview);
     final route = routeRepo.currentResponse;
     final ids =
         preview?.ids ??
@@ -608,25 +615,37 @@ class _RoutesScreenState extends State<RoutesScreen> {
             const SizedBox(height: 10),
             AppSelectField<String>(
               label: 'Métrica de costo',
-              value: _metric,
+              value: isAbstractWeights ? 'weight' : _metric,
+              enabled: !isAbstractWeights,
               leadingIcon: Icons.straighten_outlined,
               helperText: isAbstractWeights
-                  ? 'Pesos abstractos: se calcula sobre «peso» sin unidad física.'
+                  ? 'Pesos abstractos: selector deshabilitado; se calcula sobre «peso» sin unidad física.'
                   : null,
-              options: const [
-                SelectOption(
-                  value: 'time',
-                  label: 'Tiempo de viaje (segundos)',
-                  subtitle: 'Permite ajustar clima y horario en redes viales',
-                  icon: Icons.schedule,
-                ),
-                SelectOption(
-                  value: 'distance',
-                  label: 'Distancia vial (metros)',
-                  subtitle: 'Longitud acumulada nominal sin factores',
-                  icon: Icons.straighten,
-                ),
-              ],
+              options: isAbstractWeights
+                  ? const [
+                      SelectOption(
+                        value: 'weight',
+                        label: 'Peso abstracto (peso)',
+                        subtitle:
+                            'Instancia sin unidad física de tiempo ni distancia',
+                        icon: Icons.scale_outlined,
+                      ),
+                    ]
+                  : const [
+                      SelectOption(
+                        value: 'time',
+                        label: 'Tiempo de viaje (segundos)',
+                        subtitle:
+                            'Permite ajustar clima y horario en redes viales',
+                        icon: Icons.schedule,
+                      ),
+                      SelectOption(
+                        value: 'distance',
+                        label: 'Distancia vial (metros)',
+                        subtitle: 'Longitud acumulada nominal sin factores',
+                        icon: Icons.straighten,
+                      ),
+                    ],
               onChanged: (v) => setState(() => _metric = v),
             ),
             const SizedBox(height: 12),

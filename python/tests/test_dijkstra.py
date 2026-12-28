@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.models.cusco_network import get_cusco_adjacency, ROAD_SEGMENTS
+from src.models.cusco_network import get_cusco_adjacency
 from src.datastructures.indexed_min_heap import IndexedMinHeap
 from src.datastructures.d_ary_heap import DAryHeap
 from src.datastructures.fibonacci_heap import FibonacciHeap
@@ -192,16 +192,16 @@ class TestScaleAndEquivalence(unittest.TestCase):
     """Caso de Escala y Equivalencia Cruzada entre las tres Colas de Prioridad."""
 
     def test_cross_validation_random_synthetic_graph(self):
-        # Arrange: Grafo aleatorio de 50 nodos y 200 aristas con semilla fija
-        random.seed(42)
+        # Arrange: Grafo aleatorio de 50 nodos y 200 aristas con semilla local fija
+        rng = random.Random(42)
         n = 50
         nodes = [f"V_{i}" for i in range(n)]
         adj = {v: [] for v in nodes}
         for _ in range(200):
-            u = random.choice(nodes)
-            v = random.choice(nodes)
+            u = rng.choice(nodes)
+            v = rng.choice(nodes)
             if u != v:
-                w = round(random.uniform(5.0, 50.0), 2)
+                w = round(rng.uniform(5.0, 50.0), 2)
                 adj[u].append((v, w))
         source = "V_0"
 
