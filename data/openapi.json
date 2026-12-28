@@ -712,6 +712,11 @@
             "type": "string",
             "title": "Fetched At Utc"
           },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          },
           "multiplier": {
             "anyOf": [
               {

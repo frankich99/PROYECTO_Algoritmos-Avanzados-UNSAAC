@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import hashlib
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import math
@@ -27,8 +29,9 @@ from src.io.osm_loader import snapshot_to_instance
 from src.models.cusco_network import COORDS_CUSCO, NODES_CUSCO, load_cusco_instance
 from src.services.traffic import TomTomTrafficClient, calculate_traffic_multiplier, get_traffic_by_schedule
 from src.services.provider_keys import provider_key
-from src.services.weather import (OpenMeteoClient, OpenWeatherMapClient, WeatherObservation,
-                                  WeatherServiceError, load_snapshot as load_weather_snapshot,
+from src.services.weather import (CUSCO_LATITUDE, CUSCO_LONGITUDE, OpenMeteoClient, OpenWeatherMapClient,
+                                  WeatherObservation, WeatherServiceError,
+                                  load_snapshot as load_weather_snapshot,
                                   weather_contributions, weather_multiplier)
 from src.utils.cost_model import CuscoCostModel, RoadSegment
 from src.utils.measurement import summarize_samples
@@ -188,7 +191,55 @@ _MAX_OSM_CACHE_ENTRIES = 8
 _MAX_JSON_CACHE_ENTRIES = 16
 _OSM_SNAPSHOT_CACHE: OrderedDict[tuple[str, int, int, str], GraphInstance] = OrderedDict()
 _JSON_CACHE: OrderedDict[tuple[str, int, int], Any] = OrderedDict()
+_WEATHER_CACHE_LOCK = threading.Lock()
+WEATHER_CACHE_TTL_SEC = 300.0
+_MAX_WEATHER_CACHE_ENTRIES = 64
+_WEATHER_CACHE: OrderedDict[tuple[Any, ...], tuple[float, WeatherObservation]] = OrderedDict()
 _EXPERIMENT_SEMAPHORE = threading.BoundedSemaphore(2)
+
+
+def _fetch_weather_with_cache(
+    provider: Literal["open-meteo", "openweathermap"],
+    lat: float,
+    lon: float,
+    caller_key: str | None = None,
+) -> WeatherObservation:
+    trimmed_caller_key = (caller_key or "").strip()
+    use_cache = provider == "open-meteo" or not trimmed_caller_key
+    key_for_owm = ""
+    if provider == "openweathermap":
+        key_for_owm = trimmed_caller_key or provider_key("openweathermap")
+        if not key_for_owm:
+            raise InvalidInstanceError("OpenWeatherMap requiere clave para esta consulta.")
+    fetch_fn = OpenMeteoClient.fetch_current if provider == "open-meteo" else OpenWeatherMapClient.fetch_current
+    cache_key: tuple[Any, ...] | None = None
+    if use_cache:
+        key_scope = hashlib.sha256(key_for_owm.encode("utf-8")).hexdigest()[:16] if key_for_owm else ""
+        cache_key = (provider, round(lat, 4), round(lon, 4), fetch_fn, key_scope)
+        now = time.monotonic()
+        with _WEATHER_CACHE_LOCK:
+            entry = _WEATHER_CACHE.get(cache_key)
+            if entry is not None:
+                expires_at, cached_obs = entry
+                if now < expires_at:
+                    _WEATHER_CACHE.move_to_end(cache_key)
+                    return replace(cached_obs, cached=True)
+                _WEATHER_CACHE.pop(cache_key, None)
+
+    if provider == "openweathermap":
+        with OpenWeatherMapClient(api_key=key_for_owm) as client:
+            obs = client.fetch_current(lat, lon)
+    else:
+        with OpenMeteoClient() as client:
+            obs = client.fetch_current(lat, lon)
+
+    if use_cache and cache_key is not None:
+        with _WEATHER_CACHE_LOCK:
+            _WEATHER_CACHE[cache_key] = (time.monotonic() + WEATHER_CACHE_TTL_SEC, obs)
+            _WEATHER_CACHE.move_to_end(cache_key)
+            while len(_WEATHER_CACHE) > _MAX_WEATHER_CACHE_ENTRIES:
+                _WEATHER_CACHE.popitem(last=False)
+    return obs
 
 
 def _lru_get(cache: dict, key: Any) -> Any:
@@ -638,6 +689,7 @@ class ConditionsResponse(BaseModel):
     kind: Literal["point_traffic_not_network", "model_weather_not_station"]
     requested: Point
     fetched_at_utc: str
+    cached: bool = False
     multiplier: float | None = None
     contributions: dict[str, float] | None = None
     observation: WeatherObservationModel | None = None
@@ -845,9 +897,10 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
         requested: Point | None = None
         if value.weather in ("live", "saved") and value.weather_observation is not None:
             reading = value.weather_observation
-            if not source_point or not value.weather_request_point or (
-                abs(source_point.lat - value.weather_request_point.lat) > 0.00001 or
-                abs(source_point.lon - value.weather_request_point.lon) > 0.00001
+            effective_point = source_point or Point(lat=CUSCO_LATITUDE, lon=CUSCO_LONGITUDE)
+            if not value.weather_request_point or (
+                abs(effective_point.lat - value.weather_request_point.lat) > 0.00001 or
+                abs(effective_point.lon - value.weather_request_point.lon) > 0.00001
             ):
                 raise InvalidInstanceError("La lectura meteorológica no corresponde al origen actual. Actualícela.")
             requested = value.weather_request_point
@@ -866,23 +919,15 @@ def _scenario(value: Scenario, metric: str, source_point: Point | None) -> tuple
         elif value.weather == "historical":
             payload = _load_cached_json(DATA / "applied_results.json")
             obs = WeatherObservation.from_dict(payload["weather_sensitivity"]["observation"], cached=True)
-            requested = Point(lat=-13.5165, lon=-71.9788)
+            requested = Point(lat=CUSCO_LATITUDE, lon=CUSCO_LONGITUDE)
         elif value.weather == "snapshot":
             if not WEATHER.exists():
                 raise InvalidInstanceError("No existe el snapshot climático local.")
             obs = load_weather_snapshot(WEATHER)
         else:
-            coords = source_point or Point(lat=-13.5165, lon=-71.9788)
+            coords = source_point or Point(lat=CUSCO_LATITUDE, lon=CUSCO_LONGITUDE)
             requested = coords
-            if value.weather_provider == "openweathermap":
-                key = (value.weather_key or "").strip() or provider_key("openweathermap")
-                if not key:
-                    raise InvalidInstanceError("Se requiere una clave OpenWeatherMap para esta consulta.")
-                with OpenWeatherMapClient(api_key=key) as client:
-                    obs = client.fetch_current(coords.lat, coords.lon)
-            else:
-                with OpenMeteoClient() as client:
-                    obs = client.fetch_current(coords.lat, coords.lon)
+            obs = _fetch_weather_with_cache(value.weather_provider, coords.lat, coords.lon, value.weather_key)
         if value.weather not in ("live", "saved") or value.weather_observation is None:
             timezone_label = "America/Lima" if "Open-Meteo" in obs.source else "UTC"
         weather_factor = weather_multiplier(obs)
@@ -1289,16 +1334,10 @@ def conditions(request: ConditionRequest):
                 raise WeatherServiceError("No se obtuvo una lectura de tráfico puntual.")
             return {"kind": "point_traffic_not_network", "requested": {"lat": lat, "lon": lon},
                     "fetched_at_utc": datetime.now(timezone.utc).isoformat(), "flow": flow}
-        if provider == "openweathermap" and not key:
-            raise InvalidInstanceError("OpenWeatherMap requiere clave para esta consulta.")
-        if provider == "open-meteo":
-            with OpenMeteoClient() as client:
-                obs = client.fetch_current(lat, lon)
-        else:
-            with OpenWeatherMapClient(api_key=key) as client:
-                obs = client.fetch_current(lat, lon)
+        obs = _fetch_weather_with_cache(provider, lat, lon, request.key)
         return {"kind": "model_weather_not_station", "requested": {"lat": lat, "lon": lon},
                 "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+                "cached": obs.cached,
                 "multiplier": weather_multiplier(obs), "contributions": weather_contributions(obs),
                 "observation": {"temperature_c": obs.temperature_c, "relative_humidity_pct": obs.relative_humidity_pct,
                                 "precipitation_mm": obs.precipitation_mm, "visibility_m": obs.visibility_m,

@@ -7,6 +7,7 @@ import type { ApiStatus, Benchmark, Catalog, Condition, Experiment, InstanceSpec
 import { emptyKeys, forgetKeys, forgetWeather, readKeys, readWeather, saveKeys, saveWeather } from './localSettings'
 import type { ProviderKeys } from './localSettings'
 import WeatherReading from './WeatherReading'
+import { fetchOpenMeteoDirect, isWeatherFallbackError } from './weatherFallback'
 import TrafficReading from './TrafficReading'
 import EvidencePage from './EvidencePage'
 import ComplexityTable from './ComplexityTable'
@@ -255,6 +256,7 @@ function App() {
   const [savedReading, setSavedReading] = useState<Condition | null>(() => readWeather())
   const [weatherLoading, setWeatherLoading] = useState(false)
   const [weatherError, setWeatherError] = useState('')
+  const [weatherFallbackNote, setWeatherFallbackNote] = useState('')
   const [weatherRefresh, setWeatherRefresh] = useState(0)
   const [autoRefresh, setAutoRefresh] = useState(false)
   const [timeTick, setTimeTick] = useState(() => Date.now())
@@ -272,6 +274,7 @@ function App() {
   const [condition, setCondition] = useState<Condition | null>(null)
   const [conditionLoading, setConditionLoading] = useState(false)
   const [conditionError, setConditionError] = useState('')
+  const [conditionFallbackNote, setConditionFallbackNote] = useState('')
   const [saved, setSaved] = useState<Saved[]>([])
   const [profile, setProfile] = useState<'sparse' | 'dense'>('sparse')
   const [benchmark, setBenchmark] = useState<Benchmark | null>(null)
@@ -306,6 +309,7 @@ function App() {
   const experimentAbort = useRef<AbortController | null>(null)
   const openWeatherKeyRef = useRef(apiKeys.openweathermap)
   openWeatherKeyRef.current = apiKeys.openweathermap
+  const weatherQueryKeyRef = useRef('')
   const gpsRequest = useRef(0)
 
   const navigate = useCallback((item: Section) => {
@@ -354,11 +358,15 @@ function App() {
 
   const sourceCoords = preview?.geographic ? preview.coords[source] : undefined
   const conditionPoint = sourcePoint ?? (sourceCoords ? { lat: sourceCoords[1], lon: sourceCoords[0] } : { lat: -13.5165, lon: -71.9788 })
+  const hasPreview = Boolean(preview)
+  const previewMetric = preview?.metric
   const activeReading = weather === 'saved' ? savedReading : liveReading
   const observedAt = liveReading?.observation?.observed_at
   const zone = liveReading?.observation?.timezone === 'America/Lima' ? '-05:00' : 'Z'
   const observedTime = observedAt ? Date.parse(observedAt + (/[Z+-]\d\d:?\d\d$/.test(observedAt) || observedAt.endsWith('Z') ? '' : zone)) : NaN
-  const staleLive = weather === 'live' && (!Number.isFinite(observedTime) || Math.abs(timeTick - observedTime) > 30 * 60 * 1000)
+  const liveAgeMs = Number.isFinite(observedTime) ? Math.abs(timeTick - observedTime) : NaN
+  const staleWarn = weather === 'live' && !!liveReading && (!Number.isFinite(liveAgeMs) || liveAgeMs > 30 * 60 * 1000)
+  const staleLive = weather === 'live' && (!Number.isFinite(liveAgeMs) || liveAgeMs > 90 * 60 * 1000)
   const samePoint = !!activeReading && Math.abs(activeReading.requested.lat - conditionPoint.lat) < 0.00001 &&
     Math.abs(activeReading.requested.lon - conditionPoint.lon) < 0.00001
   const canApplyWeather = !weatherEnabled || weather === 'historical' || weather === 'snapshot' ||
@@ -415,19 +423,43 @@ function App() {
     }
   }, [rememberKeys, apiKeys])
   useEffect(() => {
-    if (!weatherEnabled || weather !== 'live' || metric !== 'time' || !preview || preview.metric === 'weight') {
+    if (!weatherEnabled || weather !== 'live' || metric !== 'time' || !hasPreview || previewMetric === 'weight') {
       setWeatherLoading(false)
+      setWeatherError('')
+      setWeatherFallbackNote('')
       return
     }
     const controller = new AbortController()
-    setWeatherLoading(true); setWeatherError(''); setLiveReading(null)
+    const queryKey = `${weatherProvider}:${conditionPoint.lat}:${conditionPoint.lon}`
+    const queryChanged = weatherQueryKeyRef.current !== queryKey
+    weatherQueryKeyRef.current = queryKey
+    setWeatherLoading(true); setWeatherError(''); setWeatherFallbackNote('')
+    if (queryChanged) setLiveReading(null)
     api<Condition>('/conditions', { point: conditionPoint, provider: weatherProvider,
       key: weatherProvider === 'openweathermap' ? openWeatherKeyRef.current.trim() || null : null }, controller.signal)
       .then(value => { if (!controller.signal.aborted) { setLiveReading(value); setTimeTick(Date.now()) } })
-      .catch(error => { if (!controller.signal.aborted) setWeatherError(error instanceof Error ? error.message : 'No se obtuvo el clima actual.') })
+      .catch(async error => {
+        if (controller.signal.aborted) return
+        if (weatherProvider === 'open-meteo' && isWeatherFallbackError(error)) {
+          try {
+            const direct = await fetchOpenMeteoDirect(conditionPoint, controller.signal)
+            if (!controller.signal.aborted) {
+              setLiveReading(direct)
+              setWeatherFallbackNote('El servidor no pudo consultar Open-Meteo; se obtuvo la lectura directamente desde el navegador.')
+              setTimeTick(Date.now())
+            }
+          } catch (fallbackError) {
+            if (!controller.signal.aborted) {
+              setWeatherError(fallbackError instanceof Error ? fallbackError.message : 'No se obtuvo el clima actual.')
+            }
+          }
+        } else {
+          setWeatherError(error instanceof Error ? error.message : 'No se obtuvo el clima actual.')
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setWeatherLoading(false) })
     return () => controller.abort()
-  }, [weatherEnabled, weather, metric, weatherProvider, conditionPoint.lat, conditionPoint.lon, preview, weatherRefresh])
+  }, [weatherEnabled, weather, metric, weatherProvider, conditionPoint.lat, conditionPoint.lon, hasPreview, previewMetric, weatherRefresh])
   useEffect(() => {
     if (!autoRefresh || !weatherEnabled || weather !== 'live') return
     const timer = window.setInterval(() => setWeatherRefresh(n => n + 1), 10 * 60 * 1000)
@@ -491,7 +523,7 @@ function App() {
     return () => controller.abort()
   }, [section, apiRetry])
   useEffect(() => { routeAbort.current?.abort(); setRouteLoading(false); setRoute(null) }, [algorithm, queue, weatherEnabled, weather, weatherProvider, liveReading, savedReading, traffic, trafficMode, simulatedTime, trafficUseTomTom, apiKeys.tomtom])
-  useEffect(() => { conditionAbort.current?.abort(); setConditionLoading(false); setCondition(null); setConditionError('') }, [sourcePoint, source, preview, conditionProvider, conditionKey])
+  useEffect(() => { conditionAbort.current?.abort(); setConditionLoading(false); setCondition(null); setConditionError(''); setConditionFallbackNote('') }, [sourcePoint, source, preview, conditionProvider, conditionKey])
   useEffect(() => { routeAbort.current?.abort(); setRouteLoading(false); setRoute(null); setRouteError('') }, [source, target, sourcePoint, targetPoint])
 
   const setInstance = (value: InstanceSpec) => {
@@ -585,12 +617,29 @@ function App() {
   }
   async function fetchConditions() {
     conditionAbort.current?.abort(); const controller = new AbortController(); conditionAbort.current = controller
-    setCondition(null); setConditionError(''); setConditionLoading(true)
+    setCondition(null); setConditionError(''); setConditionFallbackNote(''); setConditionLoading(true)
     try {
       const response = await api<Condition>('/conditions', { point: conditionPoint, provider: conditionProvider,
         key: conditionProvider === 'open-meteo' ? null : apiKeys[conditionProvider].trim() || null }, controller.signal)
       if (!controller.signal.aborted) setCondition(response)
-    } catch (e) { if (!controller.signal.aborted) setConditionError(e instanceof Error ? e.message : 'No se pudo consultar el proveedor.') }
+    } catch (e) {
+      if (controller.signal.aborted) return
+      if (conditionProvider === 'open-meteo' && isWeatherFallbackError(e)) {
+        try {
+          const direct = await fetchOpenMeteoDirect(conditionPoint, controller.signal)
+          if (!controller.signal.aborted) {
+            setCondition(direct)
+            setConditionFallbackNote('El servidor no pudo consultar Open-Meteo; se obtuvo la lectura directamente desde el navegador.')
+          }
+        } catch (fallbackError) {
+          if (!controller.signal.aborted) {
+            setConditionError(fallbackError instanceof Error ? fallbackError.message : 'No se pudo consultar el proveedor.')
+          }
+        }
+      } else {
+        setConditionError(e instanceof Error ? e.message : 'No se pudo consultar el proveedor.')
+      }
+    }
     finally { if (!controller.signal.aborted) setConditionLoading(false) }
   }
   const updateKey = (provider: keyof ProviderKeys, value: string) => setApiKeys(old => ({ ...old, [provider]: value }))
@@ -698,13 +747,21 @@ function App() {
                 </label>
                 {weatherEnabled && <div className="weather-content">
                   <div className="weather-grid">
-                    <label><span>Fuente climática</span><select value={weather} onChange={e => setWeather(e.target.value as typeof weather)}>
+                    <label><span>Fuente climática</span><select value={weather} onChange={e => {
+                      const next = e.target.value as typeof weather
+                      setWeather(next)
+                      if (next !== 'live') { setWeatherError(''); setWeatherFallbackNote('') }
+                    }}>
                       <option value="live">Condiciones actuales (en vivo)</option>
                       <option value="historical">Lectura histórica del informe</option>
                       <option value="snapshot">Snapshot incluido en el proyecto</option>
                       <option value="saved" disabled={!savedReading}>Lectura guardada en este navegador</option>
                     </select></label>
-                    {weather === 'live' && <label><span>Proveedor</span><select value={weatherProvider} onChange={e => setWeatherProvider(e.target.value as typeof weatherProvider)}>
+                    {weather === 'live' && <label><span>Proveedor</span><select value={weatherProvider} onChange={e => {
+                      setWeatherProvider(e.target.value as typeof weatherProvider)
+                      setWeatherError('')
+                      setWeatherFallbackNote('')
+                    }}>
                       <option value="open-meteo">Open-Meteo (Sin clave)</option>
                       <option value="openweathermap">OpenWeatherMap (Servidor)</option>
                     </select></label>}
@@ -731,11 +788,36 @@ function App() {
                       </label>
                     </div>
                     {weatherLoading && <p role="status" className="fineprint">Consultando las condiciones del origen…</p>}
-                    {weatherError && <p className="error" role="alert">{weatherError}</p>}
+                    {weatherError && (
+                      <div className="error weather-error-box" role="alert">
+                        <p style={{ margin: 0 }}>{weatherError}</p>
+                        <div className="weather-error-actions">
+                          <button type="button" className="btn-weather-recovery" onClick={() => setWeatherRefresh(n => n + 1)} disabled={weatherLoading}>
+                            Reintentar
+                          </button>
+                          {weatherProvider === 'openweathermap' && (
+                            <button type="button" className="btn-weather-recovery" onClick={() => { setWeatherProvider('open-meteo'); setWeatherError(''); setWeatherFallbackNote('') }}>
+                              Usar Open-Meteo (sin clave)
+                            </button>
+                          )}
+                          <button type="button" className="btn-weather-recovery" onClick={() => { setWeather('snapshot'); setWeatherError(''); setWeatherFallbackNote('') }}>
+                            Usar snapshot local
+                          </button>
+                          <button type="button" className="btn-weather-recovery" onClick={() => { setWeather('historical'); setWeatherError(''); setWeatherFallbackNote('') }}>
+                            Usar lectura histórica
+                          </button>
+                          <button type="button" className="btn-weather-recovery" onClick={() => { setWeatherEnabled(false); setWeatherError(''); setWeatherFallbackNote('') }}>
+                            Calcular sin clima
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {liveReading && <div className="weather-reading-card">
                       <WeatherReading data={liveReading} />
+                      {weatherFallbackNote && <p className="fineprint" role="status">{weatherFallbackNote}</p>}
                       {liveReading.multiplier == null && <p className="warning">Reinicia la API Python para habilitar el cálculo con esta lectura.</p>}
-                      {staleLive && <p className="warning">Esta lectura tiene más de 30 minutos o no tiene hora válida. Actualízala antes de calcular.</p>}
+                      {staleLive && <p className="warning">Esta lectura tiene más de 90 minutos o no tiene hora válida. Actualízala antes de calcular.</p>}
+                      {!staleLive && staleWarn && <p className="warning">Esta lectura tiene más de 30 minutos. Puedes calcular con ella o actualizarla si buscas un ciclo más reciente.</p>}
                       <button type="button" className="btn-center-origin" onClick={() => saveReading(liveReading)} disabled={liveReading.multiplier == null}>
                         Guardar esta lectura localmente
                       </button>
@@ -1042,9 +1124,20 @@ function App() {
               value={apiKeys[conditionProvider]} onChange={value => updateKey(conditionProvider, value)} />}
             <button type="button" onClick={fetchConditions} disabled={conditionLoading} className="secondary">{conditionLoading ? 'Consultando…' : 'Consultar este punto'}</button>
             {conditionLoading && <p role="status">Consultando al proveedor…</p>}
-            {conditionError && <p className="error" role="alert">{conditionError}</p>}
+            {conditionError && (
+              <div className="error weather-error-box" role="alert">
+                <p style={{ margin: 0 }}>{conditionError}</p>
+                {conditionProvider === 'openweathermap' && (
+                  <div className="weather-error-actions">
+                    <button type="button" className="btn-weather-recovery" onClick={() => { setConditionProvider('open-meteo'); setCondition(null); setConditionError(''); setConditionFallbackNote('') }}>
+                      Usar Open-Meteo (sin clave)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             {!condition && !conditionLoading && !conditionError && <p className="fineprint">Aún no hay lectura. Elige el proveedor y consulta el origen seleccionado.</p>}
-            {condition?.observation && <><WeatherReading data={condition} /><button type="button" disabled={condition.multiplier == null || metric !== 'time' || preview?.metric === 'weight'} onClick={() => {
+            {condition?.observation && <><WeatherReading data={condition} />{conditionFallbackNote && <p className="fineprint" role="status">{conditionFallbackNote}</p>}<button type="button" disabled={condition.multiplier == null || metric !== 'time' || preview?.metric === 'weight'} onClick={() => {
               if (saveReading(condition)) { setWeather('saved'); setWeatherEnabled(true); navigate('Rutas') }
             }}>Guardar y aplicar en Rutas</button></>}
             {condition?.flow && <TrafficReading flow={condition.flow} requested={condition.requested} fetchedAt={condition.fetched_at_utc} />}

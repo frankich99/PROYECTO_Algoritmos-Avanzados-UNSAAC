@@ -645,3 +645,119 @@ def test_route_solve_oserror_returns_503(monkeypatch):
         "target": 995446309,
     })
     assert res.status_code == 503
+
+
+def test_example_and_custom_time_accept_default_cusco_session_weather(monkeypatch):
+    from src.services.weather import WeatherObservation
+
+    calls = []
+
+    def fake_fetch(_self, lat, lon):
+        calls.append((lat, lon))
+        return WeatherObservation("2026-11-06T09:00", lat, lon, 14, 1.5, 5000, 5, 18, 61,
+                                  relative_humidity_pct=70)
+
+    monkeypatch.setattr("web_api.OpenMeteoClient.fetch_current", fake_fetch)
+    default_point = {"lat": -13.5165, "lon": -71.9788}
+    reading = client.post("/api/v1/conditions", json={"point": default_point})
+    assert reading.status_code == 200, reading.text
+    payload = reading.json()
+    scenario = {
+        "weather": "live",
+        "weather_observation": payload["observation"],
+        "weather_request_point": default_point,
+    }
+
+    for instance_spec in (
+        {"kind": "example"},
+        {"kind": "custom", "data": {"nodes": ["A", "B"], "edges": [
+            {"origin": "A", "destination": "B", "length_m": 120, "street_type": "avenida", "gradient_pct": 0},
+        ]}},
+    ):
+        for mode in ("live", "saved"):
+            solved = client.post("/api/v1/routes/solve", json={
+                "instance": instance_spec,
+                "source": "A",
+                "target": "B",
+                "metric": "time",
+                "scenario": {**scenario, "weather": mode},
+            })
+            assert solved.status_code == 200, solved.text
+            assert solved.json()["scenario"]["factor"] == payload["multiplier"]
+            assert solved.json()["scenario"]["weather_session_supplied"] is True
+
+        wrong_point = {**scenario, "weather_request_point": {"lat": default_point["lat"] + 0.01, "lon": default_point["lon"]}}
+        rejected = client.post("/api/v1/routes/solve", json={
+            "instance": instance_spec,
+            "source": "A",
+            "target": "B",
+            "metric": "time",
+            "scenario": wrong_point,
+        })
+        assert rejected.status_code == 422
+
+    assert calls == [(-13.5165, -71.9788)]
+
+
+def test_weather_cache_reuses_open_meteo_and_skips_caller_key(monkeypatch):
+    import time as std_time
+    import web_api
+    from src.services.weather import WeatherObservation
+
+    om_calls = []
+    owm_calls = []
+
+    def fake_om(_self, lat, lon):
+        om_calls.append((lat, lon))
+        return WeatherObservation("2026-11-06T10:00", lat, lon, 15, 0.5, 8000, 4, 12, 61,
+                                  relative_humidity_pct=68)
+
+    def fake_owm(self, lat, lon):
+        owm_calls.append((self.api_key, lat, lon))
+        return WeatherObservation("2026-11-06T10:00", lat, lon, 16, 0.0, 9000, 3, 10, 0,
+                                  relative_humidity_pct=55, source="OpenWeatherMap REST API")
+
+    monkeypatch.setattr("web_api.OpenMeteoClient.fetch_current", fake_om)
+    monkeypatch.setattr("web_api.OpenWeatherMapClient.fetch_current", fake_owm)
+    monkeypatch.setattr(web_api, "provider_key", lambda provider: "server-owm-key" if provider == "openweathermap" else "")
+
+    first = client.post("/api/v1/conditions", json={"point": {"lat": -13.5165, "lon": -71.9788}})
+    second = client.post("/api/v1/conditions", json={"point": {"lat": -13.5165, "lon": -71.9788}})
+    route = client.post("/api/v1/routes/solve", json={
+        "instance": {"kind": "example"},
+        "source": "A",
+        "target": "B",
+        "metric": "time",
+        "scenario": {"weather": "live", "weather_provider": "open-meteo"},
+    })
+    assert first.status_code == second.status_code == route.status_code == 200
+    assert first.json()["cached"] is False
+    assert second.json()["cached"] is True
+    assert route.json()["scenario"]["weather_cached"] is True
+    assert len(om_calls) == 1
+
+    # Expirar solo la entrada asociada a fake_om para validar TTL sin tocar el reloj global.
+    with web_api._WEATHER_CACHE_LOCK:
+        for key, (_exp, obs) in list(web_api._WEATHER_CACHE.items()):
+            if key[3] is fake_om:
+                web_api._WEATHER_CACHE[key] = (std_time.monotonic() - 1.0, obs)
+    after_ttl = client.post("/api/v1/conditions", json={"point": {"lat": -13.5165, "lon": -71.9788}})
+    assert after_ttl.status_code == 200
+    assert after_ttl.json()["cached"] is False
+    assert len(om_calls) == 2
+
+    # Clave personal del cliente nunca se cachea.
+    c1 = client.post("/api/v1/conditions", json={"provider": "openweathermap", "key": "caller-key-1"})
+    c2 = client.post("/api/v1/conditions", json={"provider": "openweathermap", "key": "caller-key-1"})
+    assert c1.status_code == c2.status_code == 200
+    assert c1.json()["cached"] is False and c2.json()["cached"] is False
+    assert len(owm_calls) == 2
+    assert "caller-key-1" not in c1.text + c2.text
+
+    # Clave configurada en el servidor sí reutiliza caché.
+    s1 = client.post("/api/v1/conditions", json={"provider": "openweathermap"})
+    s2 = client.post("/api/v1/conditions", json={"provider": "openweathermap"})
+    assert s1.status_code == s2.status_code == 200
+    assert s1.json()["cached"] is False and s2.json()["cached"] is True
+    assert len(owm_calls) == 3
+    assert "server-owm-key" not in s1.text + s2.text

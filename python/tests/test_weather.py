@@ -327,3 +327,133 @@ def test_weather_clients_close_owned_session_only():
     # Sesión inyectada sin close() no debe fallar al salir del context manager.
     with OpenWeatherMapClient(api_key="clave", session=FakeOWMSession()):
         pass
+
+
+def test_open_meteo_diagnostic_messages_and_no_leak(monkeypatch):
+    monkeypatch.setattr("src.services.weather.time.sleep", lambda _s: None)
+
+    class ErrorSession:
+        def __init__(self, error=None, status_code=None, payload_error=None):
+            self._error = error
+            self._status_code = status_code
+            self._payload_error = payload_error
+
+        def get(self, *_args, **_kwargs):
+            if self._error is not None:
+                raise self._error
+            if self._status_code is not None:
+                return FakeOWMResponse(status_code=self._status_code)
+            resp = FakeResponse()
+            resp.json = lambda: (_ for _ in ()).throw(self._payload_error)
+            return resp
+
+    cases = [
+        (ErrorSession(status_code=429), "HTTP 429 (límite temporal del proveedor)"),
+        (ErrorSession(status_code=503), "HTTP 503"),
+        (ErrorSession(error=requests.Timeout("https://api.open-meteo.com/v1/forecast?token=secreto")), "tiempo de espera agotado"),
+        (ErrorSession(error=requests.ConnectionError("https://api.open-meteo.com/?secret=abc")), "error de conexión"),
+        (ErrorSession(payload_error=ValueError("JSON corrupto")), "respuesta inválida"),
+    ]
+    for session, expected in cases:
+        with pytest.raises(WeatherServiceError) as exc_info:
+            OpenMeteoClient(session=session, retries=1).fetch_current()
+        msg = str(exc_info.value)
+        assert msg.startswith("No se pudieron obtener las condiciones meteorológicas actuales")
+        assert expected in msg
+        assert "https://" not in msg
+        assert "secreto" not in msg
+        assert "secret=abc" not in msg
+        assert exc_info.value.__cause__ is None
+
+    with pytest.raises(WeatherServiceError) as owm_exc:
+        OpenWeatherMapClient(
+            api_key="clave-owm-secreta",
+            session=ErrorSession(status_code=429),
+            retries=1,
+        ).fetch_current()
+    assert "HTTP 429" in str(owm_exc.value)
+    assert "clave-owm-secreta" not in str(owm_exc.value)
+    assert owm_exc.value.__cause__ is None
+
+
+def test_open_meteo_respects_bounded_retry_after_on_429(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("src.services.weather.time.sleep", lambda s: sleeps.append(s))
+
+    class Header429Response(FakeOWMResponse):
+        def __init__(self, retry_after):
+            super().__init__(status_code=429)
+            self.headers = {"Retry-After": retry_after}
+
+    class Header429Session:
+        def __init__(self, retry_after):
+            self._retry_after = retry_after
+
+        def get(self, *_args, **_kwargs):
+            return Header429Response(self._retry_after)
+
+    for raw_header, expected in (("1.2", 1.2), ("60", 2.0), ("invalid", 0.25)):
+        sleeps.clear()
+        with pytest.raises(WeatherServiceError):
+            OpenMeteoClient(session=Header429Session(raw_header), retries=2).fetch_current()
+        assert len(sleeps) == 1
+        assert sleeps[0] == pytest.approx(expected)
+
+
+def test_open_meteo_handles_non_finite_visibility_and_null_gust_fallback():
+    class PayloadResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class PayloadSession:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def get(self, *_args, **_kwargs):
+            return PayloadResponse(self._payload)
+
+    for bad_visibility in (None, float("nan"), float("inf"), -5.0):
+        payload = {
+            "latitude": -13.51,
+            "longitude": -71.97,
+            "current": {
+                "time": "2026-10-28T12:00",
+                "temperature_2m": 15.0,
+                "precipitation": 0.0,
+                "visibility": bad_visibility,
+                "wind_speed_10m": 14.5,
+                "wind_gusts_10m": None,
+                "weather_code": 0,
+            },
+        }
+        obs = OpenMeteoClient(PayloadSession(payload), retries=1).fetch_current()
+        assert obs.visibility_m == 10_000.0
+        assert obs.wind_gusts_kmh == pytest.approx(14.5)
+
+
+def test_owned_session_sets_user_agent_without_breaking_strict_mock():
+    with OpenMeteoClient() as om_client:
+        assert om_client.session.headers.get("User-Agent") == "RutasCuscoUNSAAC/1.5.0"
+    with OpenWeatherMapClient(api_key="clave") as owm_client:
+        assert owm_client.session.headers.get("User-Agent") == "RutasCuscoUNSAAC/1.5.0"
+
+    class StrictMockSession:
+        def __init__(self, response):
+            self._response = response
+
+        def get(self, url, params=None, timeout=None):
+            assert url and isinstance(params, dict) and timeout is not None
+            return self._response
+
+    assert OpenMeteoClient(session=StrictMockSession(FakeResponse()), retries=1).fetch_current().temperature_c == 17.5
+    assert OpenWeatherMapClient(
+        api_key="clave",
+        session=StrictMockSession(FakeOWMResponse()),
+        retries=1,
+    ).fetch_current().temperature_c == pytest.approx(16.4)

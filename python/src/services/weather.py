@@ -20,6 +20,8 @@ import requests
 OPEN_METEO_ENDPOINT = "https://api.open-meteo.com/v1/forecast"
 CUSCO_LATITUDE = -13.5165
 CUSCO_LONGITUDE = -71.9788
+WEATHER_USER_AGENT = "RutasCuscoUNSAAC/1.5.0"
+MAX_RETRY_AFTER_SEC = 2.0
 
 
 class WeatherServiceError(RuntimeError):
@@ -80,10 +82,60 @@ def _int_value(value: Any, field: str, default: int = 0) -> int:
     return int(value)
 
 
+def _safe_float_or_default(value: Any, default: float) -> float:
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(number) or number < 0:
+        return default
+    return number
+
+
 def _is_retryable_http_status(status_code: Optional[int]) -> bool:
     if status_code is None:
         return True
     return status_code == 429 or status_code >= 500
+
+
+def _retry_delay_seconds(exc: Exception, attempt: int) -> float:
+    if isinstance(exc, requests.HTTPError):
+        response = getattr(exc, "response", None)
+        if getattr(response, "status_code", None) == 429:
+            headers = getattr(response, "headers", None)
+            if headers is not None and hasattr(headers, "get"):
+                raw_retry = headers.get("Retry-After")
+                if raw_retry is None:
+                    raw_retry = headers.get("retry-after")
+                if raw_retry is not None:
+                    try:
+                        parsed = float(str(raw_retry).strip())
+                        if math.isfinite(parsed) and parsed >= 0:
+                            return min(parsed, MAX_RETRY_AFTER_SEC)
+                    except (TypeError, ValueError):
+                        pass
+    return 0.25 * (2**attempt)
+
+
+def _safe_error_reason(exc: Optional[Exception]) -> str:
+    if isinstance(exc, requests.HTTPError):
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status == 429:
+            return "HTTP 429 (límite temporal del proveedor)"
+        if isinstance(status, int) and not isinstance(status, bool):
+            return f"HTTP {status}"
+        return "error HTTP del proveedor"
+    if isinstance(exc, requests.Timeout):
+        return "tiempo de espera agotado"
+    if isinstance(exc, requests.ConnectionError):
+        return "error de conexión"
+    if isinstance(exc, requests.RequestException):
+        return "error de red"
+    if isinstance(exc, (KeyError, TypeError, ValueError, OverflowError)):
+        return "respuesta inválida"
+    return "error inesperado"
 
 
 def _atomic_write_text(destination: Path, content: str) -> Path:
@@ -251,6 +303,8 @@ class OpenMeteoClient:
     ) -> None:
         self._owns_session = session is None
         self.session = session or requests.Session()
+        if self._owns_session and hasattr(self.session, "headers"):
+            self.session.headers.update({"User-Agent": WEATHER_USER_AGENT})
         self.timeout = timeout
         self.retries = max(1, retries)
 
@@ -302,7 +356,7 @@ class OpenMeteoClient:
                     longitude=_finite_float(raw.get("longitude"), "longitude", lon),
                     temperature_c=_finite_float(current.get("temperature_2m"), "temperature_2m", 0.0),
                     precipitation_mm=precipitation,
-                    visibility_m=_finite_float(current.get("visibility"), "visibility", 10_000.0),
+                    visibility_m=_safe_float_or_default(current.get("visibility"), 10_000.0),
                     wind_speed_kmh=wind_speed,
                     wind_gusts_kmh=_finite_float(current.get("wind_gusts_10m"), "wind_gusts_10m", wind_speed),
                     weather_code=weather_code,
@@ -322,15 +376,17 @@ class OpenMeteoClient:
                 if not _is_retryable_http_status(status):
                     break
                 if attempt + 1 < self.retries:
-                    time.sleep(0.25 * (2**attempt))
+                    time.sleep(_retry_delay_seconds(exc, attempt))
             except requests.RequestException as exc:
                 last_error = exc
                 if attempt + 1 < self.retries:
-                    time.sleep(0.25 * (2**attempt))
+                    time.sleep(_retry_delay_seconds(exc, attempt))
             except (KeyError, TypeError, ValueError) as exc:
                 last_error = exc
                 break
-        raise WeatherServiceError("No se pudieron obtener las condiciones meteorológicas actuales.") from last_error
+        raise WeatherServiceError(
+            f"No se pudieron obtener las condiciones meteorológicas actuales ({_safe_error_reason(last_error)})."
+        ) from None
 
     def fetch_or_cached(
         self,
@@ -374,6 +430,8 @@ class OpenWeatherMapClient:
         self.api_key = raw_key.strip()
         self._owns_session = session is None
         self.session = session or requests.Session()
+        if self._owns_session and hasattr(self.session, "headers"):
+            self.session.headers.update({"User-Agent": WEATHER_USER_AGENT})
         self.timeout = timeout
         self.retries = max(1, retries)
 
@@ -409,6 +467,7 @@ class OpenWeatherMapClient:
             "units": "metric",
             "lang": "es",
         }
+        last_error: Optional[Exception] = None
         for attempt in range(self.retries):
             try:
                 resp = self.session.get(OPENWEATHERMAP_ENDPOINT, params=params, timeout=self.timeout)
@@ -469,20 +528,23 @@ class OpenWeatherMapClient:
             except WeatherServiceError:
                 raise
             except requests.HTTPError as exc:
+                last_error = exc
                 status = getattr(getattr(exc, "response", None), "status_code", None)
                 if not _is_retryable_http_status(status):
                     break
                 if attempt + 1 < self.retries:
-                    time.sleep(0.25 * (2**attempt))
-            except requests.RequestException:
+                    time.sleep(_retry_delay_seconds(exc, attempt))
+            except requests.RequestException as exc:
+                last_error = exc
                 if attempt + 1 < self.retries:
-                    time.sleep(0.25 * (2**attempt))
-            except (KeyError, TypeError, ValueError, OverflowError):
+                    time.sleep(_retry_delay_seconds(exc, attempt))
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                last_error = exc
                 break
 
         # La excepción de requests puede incluir la URL con la clave en appid.
         raise WeatherServiceError(
-            "No se pudieron obtener las condiciones meteorológicas desde OpenWeatherMap."
+            f"No se pudieron obtener las condiciones meteorológicas desde OpenWeatherMap ({_safe_error_reason(last_error)})."
         ) from None
 
     def fetch_or_cached(
