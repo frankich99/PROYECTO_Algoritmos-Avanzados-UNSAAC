@@ -21,6 +21,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import tempfile
 from typing import Any, Dict, Hashable, Iterable, List, Optional, Tuple
 
@@ -345,7 +346,247 @@ def _parse_edge_line(line: str, lineno: int) -> Tuple[str, str, float]:
     return parts[0], parts[1], weight
 
 
+_TABLE_NODES_SECTION_RE = re.compile(r"^\s*---\s*NODOS\b.*$", re.IGNORECASE | re.MULTILINE)
+_TABLE_ARISTAS_SECTION_RE = re.compile(r"^\s*---\s*ARISTAS\b.*$", re.IGNORECASE | re.MULTILINE)
+_TABLE_NAMES_HEADER_RE = re.compile(r"^nombres\b([^:]*):(.*)$", re.IGNORECASE)
+_TABLE_TRAILING_RE = re.compile(
+    r"^(?:resultado\b|costo\b|ruta\b|nota\b|desglose\b|observaci[oó]n\b|ejemplo\b|resumen\b|\*|=+)",
+    re.IGNORECASE,
+)
+_TABLE_COORD_LAT_RE = re.compile(r"^(?:lat|latitud|latitude)\b", re.IGNORECASE)
+_TABLE_COORD_LON_RE = re.compile(r"^(?:lon|lng|longitud|longitude|x)\b", re.IGNORECASE)
+_TABLE_COORD_Y_RE = re.compile(r"^y\b", re.IGNORECASE)
+_TABLE_NODE_HEADERS = frozenset(("id", "nodo", "node", "vertice", "vértice"))
+_TABLE_EDGE_ORIGIN_HEADERS = frozenset(("origen", "origin", "from", "u", "source", "inicio"))
+_TABLE_EDGE_DEST_HEADERS = frozenset(("destino", "destination", "to", "v", "target", "fin"))
+_TABLE_EDGE_WEIGHT_HEADERS = frozenset((
+    "peso", "weight", "costo", "cost", "tiempo", "time", "distancia", "distance", "w", "duracion", "duración",
+))
+
+
+def _split_table_row(line: str) -> List[str]:
+    if "|" in line:
+        return [part.strip() for part in line.split("|")]
+    if "\t" in line:
+        return [part.strip() for part in line.split("\t")]
+    if "," in line:
+        return [part.strip() for part in line.split(",")]
+    return line.split()
+
+
+def _normalize_header_token(token: str) -> str:
+    return re.sub(r"\s*\(.*\)\s*$", "", token.strip()).strip().lower()
+
+
+def _is_table_node_header(parts: List[str]) -> Optional[str]:
+    if not parts:
+        return None
+    head = _normalize_header_token(parts[0])
+    if head not in _TABLE_NODE_HEADERS:
+        return None
+    if len(parts) == 1:
+        return "lat_lon"
+    if len(parts) == 3:
+        p1 = _normalize_header_token(parts[1])
+        p2 = _normalize_header_token(parts[2])
+        if _TABLE_COORD_LAT_RE.match(p1) and _TABLE_COORD_LON_RE.match(p2):
+            return "lat_lon"
+        if _TABLE_COORD_LON_RE.match(p1) and (_TABLE_COORD_LAT_RE.match(p2) or _TABLE_COORD_Y_RE.match(p2)):
+            return "lon_lat"
+    return None
+
+
+def _is_table_edge_header(parts: List[str]) -> bool:
+    if len(parts) != 3:
+        return False
+    return (
+        _normalize_header_token(parts[0]) in _TABLE_EDGE_ORIGIN_HEADERS
+        and _normalize_header_token(parts[1]) in _TABLE_EDGE_DEST_HEADERS
+        and _normalize_header_token(parts[2]) in _TABLE_EDGE_WEIGHT_HEADERS
+    )
+
+
+def _parse_table_coord(raw: str, where: str) -> float:
+    token = raw.strip()
+    if not token or token.lower() in ("true", "false"):
+        raise InvalidInstanceError(f"{where}: coordenada no numérica ({raw!r}).")
+    try:
+        value = float(token)
+    except ValueError:
+        raise InvalidInstanceError(f"{where}: coordenada no numérica ({raw!r}).") from None
+    if not math.isfinite(value):
+        raise InvalidInstanceError(f"{where}: coordenada no finita ({raw!r}).")
+    return value
+
+
+def _parse_name_assignments(content: str, lineno: int, names: Dict[Hashable, str]) -> None:
+    if "|" in content:
+        chunks = content.split("|")
+    elif ";" in content:
+        chunks = content.split(";")
+    else:
+        chunks = [content]
+    for chunk in chunks:
+        item = chunk.strip()
+        if not item:
+            continue
+        if ":" not in item:
+            raise InvalidInstanceError(
+                f"Línea {lineno}: formato de nombre inválido ({item!r}); use 'ID: Nombre'."
+            )
+        nid, label = item.split(":", 1)
+        nid = nid.strip()
+        label = label.strip()
+        if not nid or not label:
+            raise InvalidInstanceError(
+                f"Línea {lineno}: formato de nombre inválido ({item!r}); use 'ID: Nombre'."
+            )
+        names[nid] = label
+
+
+def _parse_sectioned_table(
+    text: str,
+    name: str = "tabla_importada",
+    *,
+    allow_negative: bool = False,
+) -> GraphInstance:
+    """Lee tablas con secciones '--- NODOS ---' y '--- ARISTAS ---'."""
+    nodes: List[Hashable] = []
+    seen_nodes: set[str] = set()
+    coords: Dict[Hashable, Tuple[float, float]] = {}
+    names: Dict[Hashable, str] = {}
+    edges: List[Tuple[str, str, float]] = []
+    title: Optional[str] = None
+    section: Optional[str] = None
+    in_names = False
+    undirected = False
+    coord_order = "lat_lon"
+    saw_edge = False
+
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if _TABLE_NODES_SECTION_RE.match(stripped):
+            section = "nodes"
+            in_names = False
+            coord_order = "lat_lon"
+            continue
+        if _TABLE_ARISTAS_SECTION_RE.match(stripped):
+            section = "edges"
+            in_names = False
+            low_header = stripped.lower()
+            undirected = any(
+                token in low_header
+                for token in ("no dirigid", "no_dirigid", "nodirigid", "undirected")
+            )
+            continue
+
+        if section is None:
+            if title is None and re.match(r"^instancia\b", stripped, re.IGNORECASE):
+                title = stripped
+            continue
+
+        if section == "nodes":
+            names_match = _TABLE_NAMES_HEADER_RE.match(stripped)
+            if names_match:
+                in_names = True
+                inline = names_match.group(2).strip()
+                if inline:
+                    _parse_name_assignments(inline, lineno, names)
+                continue
+            if in_names:
+                if set(stripped) == {"="}:
+                    in_names = False
+                    continue
+                _parse_name_assignments(stripped, lineno, names)
+                continue
+            clean_line = stripped.split("#", 1)[0].strip()
+            if not clean_line:
+                continue
+            parts = _split_table_row(clean_line)
+            if not nodes:
+                header_order = _is_table_node_header(parts)
+                if header_order is not None:
+                    coord_order = header_order
+                    continue
+            if len(parts) not in (1, 3):
+                raise InvalidInstanceError(
+                    f"Línea {lineno}: fila de nodo inválida ({clean_line!r}); "
+                    "use 'ID' o 'ID | Latitud | Longitud'."
+                )
+            node_id = parts[0].strip()
+            if not node_id:
+                raise InvalidInstanceError(f"Línea {lineno}: identificador de vértice vacío.")
+            if node_id in seen_nodes:
+                raise InvalidInstanceError(
+                    f"Línea {lineno}: identificador de vértice repetido: {node_id!r}."
+                )
+            seen_nodes.add(node_id)
+            nodes.append(node_id)
+            if len(parts) == 3:
+                first_coord = _parse_table_coord(parts[1], f"Línea {lineno} ({node_id!r})")
+                second_coord = _parse_table_coord(parts[2], f"Línea {lineno} ({node_id!r})")
+                lon, lat = (first_coord, second_coord) if coord_order == "lon_lat" else (second_coord, first_coord)
+                coords[node_id] = (lon, lat)
+            continue
+
+        if saw_edge and _TABLE_TRAILING_RE.match(stripped):
+            break
+        clean_line = stripped.split("#", 1)[0].strip()
+        if not clean_line:
+            continue
+        parts = _split_table_row(clean_line)
+        if not saw_edge and _is_table_edge_header(parts):
+            continue
+        if len(parts) != 3:
+            raise InvalidInstanceError(
+                f"Línea {lineno}: se esperaban 3 campos 'Origen | Destino | Peso' "
+                f"y se encontraron {len(parts)}: {clean_line!r}."
+            )
+        u, v, raw_weight = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        if not u or not v:
+            raise InvalidInstanceError(
+                f"Línea {lineno}: origen o destino vacío en la arista {clean_line!r}."
+            )
+        weight = _as_weight(raw_weight, f"Línea {lineno} ({u!r}->{v!r})", allow_str=True)
+        if weight < 0 and not allow_negative:
+            raise InvalidInstanceError(
+                f"Línea {lineno} ({u!r}->{v!r}): peso negativo ({weight}). "
+                "Dijkstra requiere pesos no negativos."
+            )
+        edges.append((u, v, weight))
+        if undirected and u != v:
+            edges.append((v, u, weight))
+        saw_edge = True
+
+    if not nodes:
+        raise InvalidInstanceError("La tabla no declara vértices en la sección '--- NODOS ---'.")
+    if not edges:
+        raise InvalidInstanceError("La tabla no declara aristas en la sección '--- ARISTAS ---'.")
+    for nid in names:
+        if nid not in seen_nodes:
+            raise InvalidInstanceError(f"El nombre de referencia corresponde a un vértice no declarado: {nid!r}.")
+
+    metadata: Dict[str, Any] = {"format": "nodos_aristas_tabla"}
+    if coords and all(-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0 for lon, lat in coords.values()):
+        metadata["coordinate_kind"] = "lon_lat_wgs84"
+
+    return build_instance(
+        edges,
+        undirected=False,
+        name=title or name,
+        names=names or None,
+        declared_nodes=nodes,
+        coords=coords or None,
+        metadata=metadata,
+    )
+
+
 def parse_edge_list(text: str, name: str = "lista_aristas") -> GraphInstance:
+    if _TABLE_NODES_SECTION_RE.search(text) and _TABLE_ARISTAS_SECTION_RE.search(text):
+        table_name = "tabla_importada" if name == "lista_aristas" else name
+        return _parse_sectioned_table(text, name=table_name)
     edges, extra, undirected, source = [], [], False, None
     for lineno, raw in enumerate(text.splitlines(), 1):
         line = raw.split("#", 1)[0].strip()

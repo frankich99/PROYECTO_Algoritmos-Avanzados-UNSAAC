@@ -2,15 +2,18 @@
 Casos adversos: manejo de entradas inválidas (lectura y validación).
 """
 import json
+from pathlib import Path
 
 import pytest
 
 from src.algorithms.dijkstra import dijkstra_solver
 from src.algorithms.reference import NegativeCycleError, bellman_ford
 from src.algorithms.registry import solve
-from src.io.graph_io import (InvalidInstanceError, load_instance, parse_inline, resolve_source,
-                             validate_graph)
+from src.io.graph_io import (InvalidInstanceError, load_instance, parse_edge_list, parse_inline,
+                             resolve_source, validate_graph)
 from src.verification.certificate import verify_shortest_paths
+
+INSTANCIAS_PRUEBAS = Path(__file__).resolve().parent.parent.parent / "instancias_pruebas"
 
 
 # ---------------------------------------------------------------- validación del grafo
@@ -337,3 +340,120 @@ def test_presentation_and_measurement_guards(tmp_path):
             summarize_samples(bad)
     with pytest.raises(ValueError):
         measure(lambda: 1, runs=1, warmup=-1)
+
+
+# ---------------------------------------------------------------- tablas por secciones (nodos_aristas)
+@pytest.mark.parametrize("fname, expected_nodes, expected_edges, source, target, expected_cost, has_names", [
+    ("01_simple_tabla.txt", 6, 9, "A", "F", 13.0, False),
+    ("02_intermedio_tabla.txt", 6, 9, "A", "F", 144.45, True),
+    ("03_complejo_tabla.txt", 10, 15, "A", "J", 187.0, True),
+])
+def test_sectioned_table_files_parse_and_solve(
+    fname, expected_nodes, expected_edges, source, target, expected_cost, has_names
+):
+    path = INSTANCIAS_PRUEBAS / "nodos_aristas" / fname
+    inst = load_instance(str(path))
+    assert inst.num_nodes == expected_nodes
+    assert inst.num_edges == expected_edges
+    assert len(inst.coords) == expected_nodes
+    assert inst.metadata["format"] == "nodos_aristas_tabla"
+    assert inst.metadata["coordinate_kind"] == "lon_lat_wgs84"
+    lon_a, lat_a = inst.coords["A"]
+    assert -72.0 < lon_a < -71.9 and -13.6 < lat_a < -13.4
+    assert bool(inst.names) is has_names
+    res = dijkstra_solver(inst.nodes, inst.adj, source, target=target)
+    assert res["distances"][target] == pytest.approx(expected_cost)
+    assert verify_shortest_paths(inst.nodes, inst.adj, source, res)["ok"]
+
+
+def test_sectioned_table_delimiters_undirected_and_optional_coords():
+    tsv = (
+        "--- NODOS ---\n"
+        "ID\n"
+        "A\n"
+        "B\n"
+        "--- ARISTAS NO DIRIGIDAS ---\n"
+        "Origen\tDestino\tPeso\n"
+        "A\tB\t3.5\n"
+        "Nota: ejemplo sin coordenadas\n"
+    )
+    inst = parse_edge_list(tsv)
+    assert inst.name == "tabla_importada"
+    assert inst.coords == {}
+    assert "coordinate_kind" not in inst.metadata
+    assert inst.num_nodes == 2 and inst.num_edges == 2
+    assert ("A", 3.5) in inst.adj["B"]
+
+    csv_table = (
+        "--- NODOS ---\n"
+        "ID, Longitud, Latitud\n"
+        "A, -71.978, -13.516\n"
+        "B, -71.976, -13.515\n"
+        "--- ARISTAS ---\n"
+        "Origin, Destination, Weight\n"
+        "A, B, 2\n"
+    )
+    inst_csv = parse_edge_list(csv_table)
+    assert inst_csv.coords["A"] == (-71.978, -13.516)
+    assert inst_csv.num_edges == 1
+
+
+@pytest.mark.parametrize("text, fragment", [
+    (
+        "--- NODOS ---\nID | Latitud | Longitud\nA | -13.5 | -71.9\n"
+        "--- ARISTAS ---\nOrigen | Destino | Peso\nA | Z | 4\n",
+        "no fue declarado",
+    ),
+    (
+        "--- NODOS ---\nA\nB\n"
+        "--- ARISTAS ---\nA | B | -2\n",
+        "peso negativo",
+    ),
+    (
+        "--- NODOS ---\nA\nA\n"
+        "--- ARISTAS ---\nA | A | 1\n",
+        "repetido",
+    ),
+    (
+        "--- NODOS ---\nA\nB\n"
+        "--- ARISTAS ---\nOrigen | Destino | Peso\n",
+        "no declara aristas",
+    ),
+    (
+        "--- NODOS ---\nID | Latitud | Longitud\n"
+        "--- ARISTAS ---\nA | B | 1\n",
+        "no declara vértices",
+    ),
+    (
+        "--- NODOS ---\nA | -13.5\nB\n"
+        "--- ARISTAS ---\nA | B | 1\n",
+        "fila de nodo inválida",
+    ),
+    (
+        "--- NODOS ---\nA | nan | -71.9\nB\n"
+        "--- ARISTAS ---\nA | B | 1\n",
+        "coordenada no finita",
+    ),
+    (
+        "--- NODOS ---\nA\nB\n"
+        "--- ARISTAS ---\nA | B | inf\n",
+        "finito",
+    ),
+])
+def test_sectioned_table_rejects_invalid_inputs(text, fragment):
+    with pytest.raises(InvalidInstanceError, match=fragment):
+        parse_edge_list(text)
+
+
+@pytest.mark.parametrize("subdir, fname", [
+    ("csv_txt", "01_simple_lineal.txt"),
+    ("csv_txt", "02_intermedio_cuadricula.csv"),
+    ("csv_txt", "03_complejo_topografia_cusco.txt"),
+    ("json", "01_simple_clrs.json"),
+    ("json", "02_intermedio_cusco_centro.json"),
+    ("json", "03_complejo_cusco_urbano.json"),
+])
+def test_existing_instancias_pruebas_csv_txt_and_json_pass(subdir, fname):
+    inst = load_instance(str(INSTANCIAS_PRUEBAS / subdir / fname))
+    validate_graph(inst.nodes, inst.adj, inst.default_source)
+    assert inst.num_nodes > 0 and inst.num_edges > 0

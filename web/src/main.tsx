@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import GraphView from './GraphView'
 import { api, apiUrl, getApiStatus, resetApiFallback, subscribeApiStatus } from './api'
@@ -11,6 +11,9 @@ import TrafficReading from './TrafficReading'
 import EvidencePage from './EvidencePage'
 import ComplexityTable from './ComplexityTable'
 import InstanceGenerator from './InstanceGenerator'
+import InstancesPanel from './InstancesPanel'
+import { makeEdgeRow, makeNodeRow } from './instanceFormats'
+import type { EdgeDraftRow, EditorMode, NodeDraftRow } from './instanceFormats'
 import { experimentInput } from './experimentInput'
 import { fmt } from './format'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -53,8 +56,6 @@ const team = [
 
 type Section = typeof menu[number]
 type Saved = { name: string; metric: string; network: string; nodes: number; edges: number; route: RouteResponse }
-type NodeDraftRow = { rowKey: string; id: string; lat: string; lon: string }
-type EdgeDraftRow = { rowKey: string; origin: string; destination: string; weight: string }
 type CoordDraft = { lat: string; lon: string }
 
 const sectionHashes: Record<Section, string> = {
@@ -83,16 +84,6 @@ function sectionFromHash(hash: string): Section | null {
   const match = (Object.entries(sectionHashes) as [Section, string][]).find(([, slug]) => slug === clean)
   return match ? match[0] : null
 }
-
-let draftSeq = 1
-const nextRowKey = () => `draft-${draftSeq++}`
-const makeNodeRow = (id = '', lat = '', lon = ''): NodeDraftRow => ({ rowKey: nextRowKey(), id, lat, lon })
-const makeEdgeRow = (origin = '', destination = '', weight = ''): EdgeDraftRow => ({ rowKey: nextRowKey(), origin, destination, weight })
-
-const NODE_HEADERS = new Set(['id', 'nodo', 'node', 'nombre', 'name', 'vertice', 'vértice'])
-const EDGE_HEADERS = new Set(['origen', 'origin', 'from', 'u', 'src', 'source'])
-const isFiniteNumberToken = (token: string | undefined): token is string =>
-  typeof token === 'string' && token.trim() !== '' && Number.isFinite(Number(token.trim()))
 
 function getCuscoTrafficFactor(h: number) {
   if ((7.25 <= h && h <= 9.0) || (18.0 <= h && h <= 20.25)) {
@@ -302,15 +293,12 @@ function App() {
     const digits = raw.replace(/[^0-9]/g, '')
     setRuns(digits === '' ? '' : digits.replace(/^0+(?=\d)/, ''))
   }
-  const [editorMode, setEditorMode] = useState<'tabla' | 'json' | 'archivo' | 'generar'>('tabla')
+  const [editorMode, setEditorMode] = useState<EditorMode>('tabla')
   const [nodeDraft, setNodeDraft] = useState<NodeDraftRow[]>(() => [makeNodeRow('A'), makeNodeRow('B'), makeNodeRow('C')])
   const [edgeDraft, setEdgeDraft] = useState<EdgeDraftRow[]>(() => [makeEdgeRow('A', 'B', '4'), makeEdgeRow('A', 'C', '10'), makeEdgeRow('B', 'C', '2')])
   const [jsonDraft, setJsonDraft] = useState(JSON.stringify(initialGraph, null, 2))
   const [textDraft, setTextDraft] = useState('A B 4\nA C 10\nB C 2')
   const [editorError, setEditorError] = useState('')
-  const [pasteFeedback, setPasteFeedback] = useState('')
-  const [pasteBox, setPasteBox] = useState<'nodes' | 'edges' | null>(null)
-  const [pasteBoxText, setPasteBoxText] = useState('')
   const [mapRequested, setMapRequested] = useState(0)
 
   const routeAbort = useRef<AbortController | null>(null)
@@ -318,17 +306,7 @@ function App() {
   const experimentAbort = useRef<AbortController | null>(null)
   const openWeatherKeyRef = useRef(apiKeys.openweathermap)
   openWeatherKeyRef.current = apiKeys.openweathermap
-  const pasteTimer = useRef<number | null>(null)
   const gpsRequest = useRef(0)
-
-  const showPasteFeedback = useCallback((message: string, ms = 4500) => {
-    if (pasteTimer.current !== null) window.clearTimeout(pasteTimer.current)
-    setPasteFeedback(message)
-    pasteTimer.current = window.setTimeout(() => {
-      setPasteFeedback('')
-      pasteTimer.current = null
-    }, ms)
-  }, [])
 
   const navigate = useCallback((item: Section) => {
     setSection(item)
@@ -372,75 +350,6 @@ function App() {
     else setTargetPoint(parsed.point)
     setCoordError(old => ({ ...old, [type]: parsed.error }))
     setRoute(null)
-  }
-
-  function handlePasteNodesText(rawText: string) {
-    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    const parsed: NodeDraftRow[] = []
-    let skipped = 0
-    for (const line of lines) {
-      if (line.startsWith('#') || line.startsWith('//') || line.startsWith('---') || line.startsWith('===')) continue
-      const tokens = line.split(/[|\t,]+/).map(t => t.trim()).filter(Boolean)
-      const cleanTokens = tokens.length > 1 ? tokens : line.split(/\s+/).filter(Boolean)
-      if (cleanTokens.length === 0) continue
-      const first = cleanTokens[0].toLowerCase()
-      if (NODE_HEADERS.has(first) && (cleanTokens.length < 2 || !isFiniteNumberToken(cleanTokens[1]))) continue
-      const id = cleanTokens[0]
-      if (!id) { skipped += 1; continue }
-      const lat = isFiniteNumberToken(cleanTokens[1]) ? cleanTokens[1].trim() : ''
-      const lon = isFiniteNumberToken(cleanTokens[2]) ? cleanTokens[2].trim() : ''
-      if ((cleanTokens[1] && !lat) || (cleanTokens[2] && !lon)) skipped += 1
-      parsed.push(makeNodeRow(id, lat, lon))
-    }
-    if (parsed.length > 0) {
-      setNodeDraft(parsed)
-      setEditorError('')
-      setPasteBox(null)
-      setPasteBoxText('')
-      showPasteFeedback(
-        skipped > 0
-          ? `${parsed.length} nodos importados a la tabla (${skipped} filas con coordenadas no numéricas ajustadas a vacío).`
-          : `${parsed.length} nodos importados a la tabla.`,
-      )
-    } else {
-      setEditorError('No se encontraron nodos válidos en el texto pegado.')
-    }
-  }
-
-  function handlePasteEdgesText(rawText: string) {
-    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    const parsed: EdgeDraftRow[] = []
-    let skipped = 0
-    for (const line of lines) {
-      if (line.startsWith('#') || line.startsWith('//') || line.startsWith('---') || line.startsWith('===')) continue
-      const tokens = line.split(/[|\t,]+/).map(t => t.trim()).filter(Boolean)
-      const cleanTokens = tokens.length > 1 ? tokens : line.split(/\s+/).filter(Boolean)
-      if (cleanTokens.length === 0) continue
-      const first = cleanTokens[0].toLowerCase()
-      if (EDGE_HEADERS.has(first) && (cleanTokens.length < 3 || !isFiniteNumberToken(cleanTokens[2]))) continue
-      if (cleanTokens.length >= 3 && isFiniteNumberToken(cleanTokens[2])) {
-        parsed.push(makeEdgeRow(cleanTokens[0], cleanTokens[1], cleanTokens[2].trim()))
-      } else {
-        skipped += 1
-      }
-    }
-    if (parsed.length > 0) {
-      setEdgeDraft(parsed)
-      setEditorError('')
-      setPasteBox(null)
-      setPasteBoxText('')
-      showPasteFeedback(
-        skipped > 0
-          ? `${parsed.length} aristas dirigidas importadas (${skipped} filas omitidas por no tener peso numérico válido).`
-          : `${parsed.length} aristas dirigidas importadas a la tabla.`,
-      )
-    } else {
-      setEditorError(
-        skipped > 0
-          ? `Se omitieron ${skipped} filas porque faltaba un peso numérico válido (formato: origen destino peso).`
-          : 'No se encontraron aristas válidas en el texto pegado.',
-      )
-    }
   }
 
   const sourceCoords = preview?.geographic ? preview.coords[source] : undefined
@@ -488,7 +397,6 @@ function App() {
     routeAbort.current?.abort()
     conditionAbort.current?.abort()
     experimentAbort.current?.abort()
-    if (pasteTimer.current !== null) window.clearTimeout(pasteTimer.current)
     gpsRequest.current += 1
   }, [])
   useEffect(() => {
@@ -684,46 +592,6 @@ function App() {
       if (!controller.signal.aborted) setCondition(response)
     } catch (e) { if (!controller.signal.aborted) setConditionError(e instanceof Error ? e.message : 'No se pudo consultar el proveedor.') }
     finally { if (!controller.signal.aborted) setConditionLoading(false) }
-  }
-  function applyTable() {
-    try {
-      const nodes = nodeDraft.map(row => {
-        if (!row.id.trim()) throw new Error('Cada nodo necesita un ID.')
-        const latStr = row.lat.trim()
-        const lonStr = row.lon.trim()
-        if (!latStr && !lonStr) return { id: row.id.trim() }
-        if (!latStr || !lonStr || !Number.isFinite(Number(latStr)) || !Number.isFinite(Number(lonStr))) {
-          throw new Error('Complete ambas coordenadas numéricas de cada nodo.')
-        }
-        return { id: row.id.trim(), lon: Number(lonStr), lat: Number(latStr) }
-      })
-      const edges = edgeDraft.map(row => {
-        if (!row.weight.trim() || !row.origin.trim() || !row.destination.trim()) {
-          throw new Error('Complete origen, destino y peso de cada arista.')
-        }
-        const weight = Number(row.weight.trim())
-        if (!Number.isFinite(weight) || weight < 0) {
-          throw new Error('Cada peso debe ser un número finito no negativo.')
-        }
-        return { origin: row.origin.trim(), destination: row.destination.trim(), weight }
-      })
-      setEditorError(''); setInstance({ kind: 'custom', data: { name: 'Instancia creada en la web', directed: true, nodes, edges } })
-    } catch (e) { setEditorError(e instanceof Error ? e.message : 'Tabla inválida.') }
-  }
-  function applyJson() {
-    try { const parsed = JSON.parse(jsonDraft) as Record<string, unknown>; setEditorError(''); setInstance({ kind: 'custom', data: parsed }) }
-    catch { setEditorError('JSON mal formado. Revise comas y comillas.') }
-  }
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]; if (!file) return
-    if (file.size > 2_000_000) { setEditorError('El archivo supera 2 MB.'); event.target.value = ''; return }
-    try {
-      const content = await file.text()
-      if (file.name.toLowerCase().endsWith('.json')) { setJsonDraft(content); setEditorMode('json') }
-      else { setTextDraft(content); setEditorMode('archivo') }
-      setEditorError(''); navigate('Instancias')
-    } catch { setEditorError('No se pudo leer el archivo como texto.') }
-    event.target.value = ''
   }
   const updateKey = (provider: keyof ProviderKeys, value: string) => setApiKeys(old => ({ ...old, [provider]: value }))
   const toggleRemember = (value: boolean) => {
@@ -1036,187 +904,24 @@ function App() {
           </div>
         </div>
       </>}
-      {section === 'Instancias' && <div className="reading-page"><p className="section-label">Preparar datos / 02</p><h1>Construye o importa una instancia</h1>
-        <p>El docente puede dictar una red nueva. Todos los métodos usarán las mismas aristas y pesos.</p>
-        <div className="segmented tabs">{(['tabla', 'json', 'archivo', 'generar'] as const).map(tab => <button type="button" aria-pressed={editorMode === tab} className={editorMode === tab ? 'active' : ''} onClick={() => { setEditorMode(tab); setEditorError('') }} key={tab}>{({ tabla: 'Nodos y aristas', json: 'JSON', archivo: 'CSV / TXT', generar: 'Generar' })[tab]}</button>)}</div>
-        {editorMode === 'tabla' && <div className="editor-grid">
-          <section>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Nodos</h2>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={async () => {
-                    try {
-                      const text = await navigator.clipboard.readText()
-                      if (text && text.trim()) handlePasteNodesText(text)
-                      else { setPasteBox('nodes'); setPasteBoxText('') }
-                    } catch {
-                      setPasteBox('nodes'); setPasteBoxText('')
-                    }
-                  }}
-                  title="Pega texto de nodos directamente desde el portapapeles"
-                >
-                  Pegar
-                </button>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={() => {
-                    setNodeDraft([])
-                    showPasteFeedback('Nodos limpiados. Puedes agregar o pegar nuevos.', 3000)
-                  }}
-                  title="Vaciar la lista de nodos"
-                >
-                  Limpiar
-                </button>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={() => setNodeDraft(old => [...old, makeNodeRow()])}
-                  title="Agregar un nodo individual"
-                >
-                  Agregar
-                </button>
-              </div>
-            </div>
-            {pasteBox === 'nodes' && (
-              <div className="paste-box">
-                <label>Pega aquí los nodos (ej. &quot;A | -13.516 | -71.978&quot; o un ID por línea)
-                  <textarea rows={4} value={pasteBoxText} onChange={e => setPasteBoxText(e.target.value)} />
-                </label>
-                <div className="paste-box-actions">
-                  <button type="button" className="btn-action" onClick={() => handlePasteNodesText(pasteBoxText)}>Importar nodos</button>
-                  <button type="button" className="btn-action" onClick={() => { setPasteBox(null); setPasteBoxText('') }}>Cancelar</button>
-                </div>
-              </div>
-            )}
-            <p className="fineprint">Coordenadas opcionales. Puedes presionar <strong>Ctrl+V</strong> en cualquier celda para pegar una tabla completa.</p>
-            {nodeDraft.map((node, i) => <div className="editor-row" key={node.rowKey}>
-              <label>ID<input aria-label={`Nodo ${i + 1} ID`} value={node.id}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteNodesText(clip)
-                  }
-                }}
-                onChange={e => setNodeDraft(old => old.map(n => n.rowKey === node.rowKey ? { ...n, id: e.target.value } : n))} /></label>
-              <label>Latitud<input aria-label={`Nodo ${i + 1} latitud`} value={node.lat}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteNodesText(clip)
-                  }
-                }}
-                onChange={e => setNodeDraft(old => old.map(n => n.rowKey === node.rowKey ? { ...n, lat: e.target.value } : n))} /></label>
-              <label>Longitud<input aria-label={`Nodo ${i + 1} longitud`} value={node.lon}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteNodesText(clip)
-                  }
-                }}
-                onChange={e => setNodeDraft(old => old.map(n => n.rowKey === node.rowKey ? { ...n, lon: e.target.value } : n))} /></label>
-              <button type="button" aria-label={`Eliminar nodo ${i + 1}`} onClick={() => setNodeDraft(old => old.filter(n => n.rowKey !== node.rowKey))}>Quitar</button></div>)}
-            <button type="button" onClick={() => setNodeDraft(old => [...old, makeNodeRow()])}>Agregar nodo</button>
-          </section>
-
-          <section>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Aristas dirigidas</h2>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={async () => {
-                    try {
-                      const text = await navigator.clipboard.readText()
-                      if (text && text.trim()) handlePasteEdgesText(text)
-                      else { setPasteBox('edges'); setPasteBoxText('') }
-                    } catch {
-                      setPasteBox('edges'); setPasteBoxText('')
-                    }
-                  }}
-                  title="Pega texto de aristas directamente desde el portapapeles"
-                >
-                  Pegar
-                </button>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={() => {
-                    setEdgeDraft([])
-                    showPasteFeedback('Aristas limpiadas. Puedes agregar o pegar nuevas.', 3000)
-                  }}
-                  title="Vaciar la lista de aristas"
-                >
-                  Limpiar
-                </button>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={() => setEdgeDraft(old => [...old, makeEdgeRow()])}
-                  title="Agregar una arista individual"
-                >
-                  Agregar
-                </button>
-              </div>
-            </div>
-            {pasteBox === 'edges' && (
-              <div className="paste-box">
-                <label>Pega aquí las aristas (ej. &quot;A | B | 4&quot; o &quot;A B 4&quot;)
-                  <textarea rows={4} value={pasteBoxText} onChange={e => setPasteBoxText(e.target.value)} />
-                </label>
-                <div className="paste-box-actions">
-                  <button type="button" className="btn-action" onClick={() => handlePasteEdgesText(pasteBoxText)}>Importar aristas</button>
-                  <button type="button" className="btn-action" onClick={() => { setPasteBox(null); setPasteBoxText('') }}>Cancelar</button>
-                </div>
-              </div>
-            )}
-            <p className="fineprint">Para dos sentidos, introduce dos aristas. Puedes presionar <strong>Ctrl+V</strong> en cualquier celda para pegar.</p>
-            {edgeDraft.map((edge, i) => <div className="editor-row" key={edge.rowKey}>
-              <label>Origen<input aria-label={`Arista ${i + 1} origen`} value={edge.origin}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteEdgesText(clip)
-                  }
-                }}
-                onChange={e => setEdgeDraft(old => old.map(n => n.rowKey === edge.rowKey ? { ...n, origin: e.target.value } : n))} /></label>
-              <label>Destino<input aria-label={`Arista ${i + 1} destino`} value={edge.destination}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteEdgesText(clip)
-                  }
-                }}
-                onChange={e => setEdgeDraft(old => old.map(n => n.rowKey === edge.rowKey ? { ...n, destination: e.target.value } : n))} /></label>
-              <label>Peso<input aria-label={`Arista ${i + 1} peso`} value={edge.weight}
-                onPaste={e => {
-                  const clip = e.clipboardData.getData('text')
-                  if (clip && (clip.includes('\n') || clip.includes('|') || clip.includes('\t'))) {
-                    e.preventDefault(); handlePasteEdgesText(clip)
-                  }
-                }}
-                onChange={e => setEdgeDraft(old => old.map(n => n.rowKey === edge.rowKey ? { ...n, weight: e.target.value } : n))} /></label>
-              <button type="button" aria-label={`Eliminar arista ${i + 1}`} onClick={() => setEdgeDraft(old => old.filter(n => n.rowKey !== edge.rowKey))}>Quitar</button></div>)}
-            <button type="button" onClick={() => setEdgeDraft(old => [...old, makeEdgeRow()])}>Agregar arista</button>
-          </section>
-
-          {pasteFeedback && <p className="paste-feedback" role="status" aria-live="polite">{pasteFeedback}</p>}
-
-          <button type="button" className="primary" onClick={applyTable}>Validar tabla y calcular</button>
-        </div>}
-        {editorMode === 'json' && <div className="editor-box"><label>Instancia JSON: nodos, aristas y pesos<textarea rows={16} spellCheck={false} value={jsonDraft} onChange={e => setJsonDraft(e.target.value)} /></label>
-          <button className="primary" type="button" onClick={applyJson}>Validar JSON y calcular</button></div>}
-        {editorMode === 'archivo' && <div className="editor-box"><label>Importar JSON, CSV o TXT<input type="file" accept=".json,.csv,.txt" onChange={importFile} /></label>
-          <label>Lista de aristas (origen destino peso, una por línea; CSV con cabecera opcional)<textarea rows={10} value={textDraft} onChange={e => setTextDraft(e.target.value)} /></label>
-          <button className="primary" type="button" onClick={() => { setEditorError(''); setInstance({ kind: 'text', text: textDraft }) }}>Validar lista y calcular</button></div>}
-        {editorMode === 'generar' && <InstanceGenerator onApply={setInstance} />}
-        {editorError && <p className="error" role="alert">{editorError}</p>}
-        <p className="fineprint">Para un grafo con pesos genéricos, «tiempo» y «distancia» son etiquetas de consulta, no unidades físicas verificadas. En el resultado solo se muestra el costo abstracto; no se inventa una longitud vial.</p>
-      </div>}
+      {section === 'Instancias' && (
+        <InstancesPanel
+          editorMode={editorMode}
+          onModeChange={setEditorMode}
+          nodeDraft={nodeDraft}
+          onNodeDraftChange={setNodeDraft}
+          edgeDraft={edgeDraft}
+          onEdgeDraftChange={setEdgeDraft}
+          jsonDraft={jsonDraft}
+          onJsonDraftChange={setJsonDraft}
+          textDraft={textDraft}
+          onTextDraftChange={setTextDraft}
+          editorError={editorError}
+          onEditorErrorChange={setEditorError}
+          onApplyInstance={setInstance}
+          onRenderGenerator={() => <InstanceGenerator onApply={setInstance} />}
+        />
+      )}
       {section === 'Comparar' && <div className="reading-page"><p className="section-label">Evidencia / 03</p><h1>Comparar sin mezclar experimentos</h1>
         <section className="section-space"><h2>Consultas guardadas en esta sesión</h2><p>Para comparar rutas de redes diferentes, primero calcula cada consulta en «Rutas» y agrégala aquí. Sus tiempos aislados no forman un benchmark.</p>
           {saved.length === 0 ? <p className="empty-state">Todavía no hay consultas guardadas. Calcula una ruta y pulsa «Agregar al comparador de consultas».</p> : <><Table headers={['Consulta', 'Unidad', 'Nodos', 'Aristas', 'Costo', 'Expandidos']} rows={saved.map(s => [s.name, s.metric, s.nodes, s.edges, fmt(s.route.result.cost, 3), s.route.result.expanded])} />
